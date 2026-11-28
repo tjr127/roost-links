@@ -260,9 +260,16 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
   if (op === 'answer') {
     // Challenge or decline: a player for himself, Ty for anyone, before the buy-ins are drawn.
     if (!st.ch || st.ch.phase !== 'offer') throw new Error('No challenge is open right now.');
-    if (!isAdmin && name !== who) throw new Error('You can only answer for yourself.');
-    if (ctpEligible_(st).indexOf(name) < 0) throw new Error(name + ' can\'t challenge this one.');
-    st.ch.ans[name] = b.yes ? 'yes' : 'no';
+    if (b.all) {   // Ty's Decline all (Nov 28): everyone declines at once, even anyone who had said Challenge
+      if (!isAdmin) throw new Error('Only Ty can do that.');
+      ctpEligible_(st).forEach(function (p) { st.ch.ans[p] = 'no'; });
+      name = '';
+    }
+    if (!b.all && !isAdmin && name !== who) throw new Error('You can only answer for yourself.');
+    if (!b.all) {
+      if (ctpEligible_(st).indexOf(name) < 0) throw new Error(name + ' can\'t challenge this one.');
+      st.ch.ans[name] = b.yes ? 'yes' : 'no';
+    }
   } else if (op === 'leadopt') {
     // The leader's choice after nobody took the randomizer: amount 0 = take the pot, 1 or 2 = flat challenge.
     if (!st.ch || st.ch.phase !== 'lead') throw new Error('That choice isn\'t open right now.');

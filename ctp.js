@@ -118,6 +118,7 @@
           '<button type="button" class="ctp-b' + (a === 'no' ? ' sel' : '') + '" data-ctp="chno" data-v="' + e(p) + '"' + (busy ? ' disabled' : '') + '>Decline</button></div>';
       });
       if (!el.length) html += '<div class="empty">Nobody left to challenge.</div>';
+      if (A && el.length) html += '<button type="button" class="en-save ctp-go" data-ctp="chnoall"' + (busy ? ' disabled' : '') + '>Decline all (everyone, even anyone who said Challenge)</button>';
       if (A) html += '<button type="button" class="en-save ctp-go" data-ctp="chgo"' + (busy ? ' disabled' : '') + '>Continue (anyone who hasn\'t answered declines)</button>';
       else if (el.indexOf(mine) < 0) html += '<div class="ctp-help">' + (mine === ch.leader ? 'You\'re the leader. Sit tight.' : 'Waiting on everyone to answer.') + '</div>';
     } else {
@@ -297,6 +298,7 @@
     if (k === 'chyes') { act({ op: 'answer', name: v, yes: true }, v + ' is challenging.'); return; }
     if (k === 'chno') { act({ op: 'answer', name: v, yes: false }, v + ' declined.'); return; }
     if (k === 'reveal') { act({ op: 'reveal', all: true }, 'Buy-ins revealed.'); return; }
+    if (k === 'chnoall') { act({ op: 'answer', all: true }, 'Everyone declined.'); return; }
     if (k === 'chgo') { act({ op: 'continue' }, 'Challenge answers closed.'); return; }
     if (k === 'lead0') { act({ op: 'leadopt', amount: 0 }, 'Pot taken.'); return; }
     if (k === 'lead1' || k === 'lead2') { var amt = k === 'lead1' ? 1 : 2; act({ op: 'leadopt', amount: amt }, '$' + amt + ' challenge offered.'); return; }
