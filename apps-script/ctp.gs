@@ -6,8 +6,8 @@
 //   another $1, same order.
 // - After a win: the winner goes first (and picks the distance), then the others with wins tonight (most wins first,
 //   ties to the more recent win), then everyone with no wins in random order. The first hole is random.
-// - Players can be added or removed at any time; a player removed before hitting forfeits that hole's dollar, a player
-//   removed after hitting keeps that shot and drops out at the next hole.
+// - Players can be added or removed at any time; a player removed before hitting gets that hole's dollar back (Ty, Nov 28;
+//   was forfeited before), a player removed after hitting is locked in: keeps that shot and dollar, drops out next hole.
 // State: Script Property CTP_STATE (JSON), with CTP_UNDO0..2 holding the last three states for Undo.
 // Each finished hole is also written to the "CTP Log" tab.
 // Wiring (Web.gs):
@@ -335,7 +335,16 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
       if (st.players.length - st.out.length <= 1 && st.out.indexOf(name) < 0) throw new Error('That would leave nobody. End CTP instead.');
       var hit = st.hole.shots.some(function (s) { return s.p === name; }) || (st.ch && (st.ch.leader === name || st.ch.shots.some(function (s) { return s.p === name; })));
       if (hit) { if (st.out.indexOf(name) < 0) st.out.push(name); }   // keeps his shot (and any lead), gone next hole
-      else ctpDrop_(st, name);                                        // forfeits this hole's dollar
+      else {                                                          // hasn't hit: out now, and this hole's $1 comes back (Ty, Nov 28)
+        ctpDrop_(st, name);
+        var ai = st.hole.ante.indexOf(name);
+        if (ai >= 0) {
+          st.hole.ante.splice(ai, 1);
+          st.money[name] = (st.money[name] || 0) + 1; st.pot -= 1;
+          if (st.potIn && st.potIn[name]) { st.potIn[name] -= 1; if (!st.potIn[name]) delete st.potIn[name]; }
+          if (st.money[name] === 0 && !st.wins[name]) delete st.money[name];
+        }
+      }
     } else if (op === 'order') {
       var want = [].concat(b.order || []).map(String);
       if (want.length !== st.order.length || want.some(function (p) { return st.order.indexOf(p) < 0; })) throw new Error('The order has to list the same players.');
