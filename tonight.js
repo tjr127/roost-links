@@ -84,7 +84,7 @@
     var mine = s.pts[y], p = '';
     if (mine) { var better = s.order.filter(function (q) { return s.pts[q].t > mine.t; }).length, tie = s.order.filter(function (q) { return s.pts[q].t === mine.t; }).length > 1; p = (tie ? 'T' : '') + (better + 1); }
     var fin = done && s.final, youLead = lead.indexOf(y) >= 0;
-    var big = mine ? ord(p) + ' · ' + mine.t + (mine.t === 1 ? ' pt' : ' pts') : (lead.length ? names(lead) + ' ' + top : 'Yet to Start');
+    var gp = window.garbPts || String, big = mine ? ord(p) + ' · ' + gp(mine.t) + (mine.t === 1 ? ' pt' : ' pts') : (lead.length ? names(lead) + ' ' + gp(top) : 'Yet to Start');
     var pot = '$' + s.pot;
     var sub = !s.holes.length ? s.ps.length + ' playing · pot ' + pot : fin ? (lead.length > 1 ? 'Tie (' + names(lead) + ') · ' + pot + ' carries to next week' : youLead ? 'You won ' + pot : names(lead) + ' won ' + pot + ' with ' + top)
       : (youLead && lead.length === 1 ? 'You lead' : 'Leading: ' + names(lead) + ' ' + top) + ' · pot ' + pot;

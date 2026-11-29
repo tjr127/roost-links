@@ -7,8 +7,10 @@
 //                      the longest Furthest Out shot of the whole round.
 //                      The shot onto the green can't be a mulligan replay. Penalty strokes don't matter.
 //   CTP Closest to Pin closest once on the green, with a shot played from off the green. A chip-in is 0.
+//   Ties (Ty, Nov 28): a tie that's still a tie after the tiebreaks splits the point between the tied players (hole fields
+//   foT / ctT / lpT list them, fo / ct / lp stay ''; pts can be fractions like 0.5). Pushed par-3 points split the same way.
 //   LP  Longest Putt   fewest putts; the longest first putt breaks ties. A chip-in takes CTP and LP.
-//   A tie that the tiebreaks can't split = nobody gets that point.
+//   A tie that the tiebreaks can't split: the tied players split the point (was: nobody got it, until Nov 28).
 // Worked out from the GSPro Log "Shots" column (R): [startLie, startYd, endLie, endYd, penaltyStrokes(, replay)]
 //   lies T F R S G X, H = holed (end only); yards to the pin; mulligans already left out.
 //   Element 6 (1 = this stroke was a mulligan replay) comes with a later agent update. Until then a player with
@@ -54,6 +56,13 @@ function garbHole_(players, rows, over) {
     var w = list.filter(function (x) { return x[key] === b; });
     return w.length === 1 ? w[0] : null;
   }
+  function tied(list, key, hi) {   // everyone sharing the best value, when that's more than one player (Ty, Nov 28: they split the point)
+    if (list.length < 2) return [];
+    var v = list.map(function (x) { return x[key]; }), b = hi ? Math.max.apply(null, v) : Math.min.apply(null, v);
+    var w = list.filter(function (x) { return x[key] === b; });
+    return w.length > 1 ? w : [];
+  }
+  function setTie(k, w, d, v) { out[k + 'T'] = w.map(function (x) { return x.p; }); out[k + 'D'] = d; out[k + 'V'] = v; }
   // Furthest Out
   var elig = P.filter(function (x) { return x.replay === false; });
   if (P.some(function (x) { return x.replay === null; })) out.note = 'mull';
@@ -61,25 +70,29 @@ function garbHole_(players, rows, over) {
   var fo = par === 3 ? one(tee, 'prox', false) : one(elig, 'start', true);
   if (par === 3 && !tee.length) { out.push = true; out.foD = 'nobody on from the tee'; }
   if (fo) { out.fo = fo.p; out.foD = par === 3 ? 'on from the tee, ' + (fo.chip ? 'holed' : garbFt_(fo.prox)) : Math.round(fo.start) + ' yd'; if (par !== 3) out.foV = fo.start; }
+  else { var foT = par === 3 ? tied(tee, 'prox', false) : tied(elig, 'start', true); if (foT.length) setTie('fo', foT, par === 3 ? 'on from the tee, ' + (foT[0].chip ? 'holed' : garbFt_(foT[0].prox)) : Math.round(foT[0].start) + ' yd', par === 3 ? null : foT[0].start); }
   var far = one(elig, 'start', true); if (far) out.far = { p: far.p, yd: far.start };   // this hole's longest shot onto the green (for pushed points)
   // Closest to Pin (several chip-ins: the longest one)
   var chips = P.filter(function (x) { return x.chip; });
   var ct = chips.length ? one(chips, 'start', true) : one(P, 'prox', false);
   if (ct) { out.ct = ct.p; out.ctD = ct.chip ? 'chip-in from ' + Math.round(ct.start) + ' yd' : garbFt_(ct.prox); out.ctV = ct.prox; }
+  else { var ctT = chips.length ? tied(chips, 'start', true) : tied(P, 'prox', false); if (ctT.length) setTie('ct', ctT, ctT[0].chip ? 'chip-in from ' + Math.round(ctT[0].start) + ' yd' : garbFt_(ctT[0].prox), ctT[0].prox); }
   // Longest Putt
-  var lp = null;
-  if (chips.length) lp = one(chips, 'start', true);
+  var lp = null, lpPool = [];
+  if (chips.length) { lpPool = chips; lp = one(chips, 'start', true); }
   else if (P.length) {
     var mn = Math.min.apply(null, P.map(function (x) { return x.putts; }));
-    lp = one(P.filter(function (x) { return x.putts === mn; }), 'prox', true);
+    lpPool = P.filter(function (x) { return x.putts === mn; });
+    lp = one(lpPool, 'prox', true);
   }
   if (lp) { out.lp = lp.p; out.lpD = lp.chip ? 'chip-in' : garbFt_(lp.prox) + ' ' + lp.putts + '-putt'; if (!lp.chip) out.lpV = lp.prox; }
+  else { var lpT = chips.length ? tied(chips, 'start', true) : tied(lpPool, 'prox', true); if (lpT.length) setTie('lp', lpT, lpT[0].chip ? 'chip-in' : garbFt_(lpT[0].prox) + ' ' + lpT[0].putts + '-putt', lpT[0].chip ? null : lpT[0].prox); }
   if (ct && ct.chip && lp && lp.p === ct.p) out.tag = 'chip';
   else if (par === 3 && tee.length && fo && ct && fo.p === ct.p) out.tag = 'p3';
   // admin's hand-set winners ('-' = nobody)
   if (over) ['fo', 'ct', 'lp'].forEach(function (k) {
     if (over[k] === undefined || over[k] === '') return;
-    out[k] = over[k] === '-' ? '' : String(over[k]); out[k + 'D'] = 'set by hand'; out[k + 'V'] = null; out.src = 'admin'; out.tag = '';
+    out[k] = over[k] === '-' ? '' : String(over[k]); delete out[k + 'T']; out[k + 'D'] = 'set by hand'; out[k + 'V'] = null; out.src = 'admin'; out.tag = '';
     if (k === 'fo') out.push = false;
   });
   return out;
@@ -93,8 +106,10 @@ function garbCompute_(players, holeNums, log, cfgOver, closed) {
     if (r.length >= 18 && r[17]) { try { shots = JSON.parse(String(r[17])); } catch (e) { shots = null; } }
     (by[h] = by[h] || {})[p] = { par: r[15], putts: r[5], mull: r[6], shots: shots };
   });
-  var pts = {}; players.forEach(function (p) { pts[p] = { fo: 0, ct: 0, lp: 0, t: 0 }; });
-  var holes = [], done = 0, pushN = 0, held = false, far = null, farTie = false;
+  // Points are counted in units of 1/2520 so split points (a tie splits the point, Ty Nov 28) add up exactly.
+  var U = 2520, pu = {}; players.forEach(function (p) { pu[p] = { fo: 0, ct: 0, lp: 0, t: 0 }; });
+  function give(names, k, n) { names = names.filter(function (q) { return pu[q]; }); if (!names.length) return; var u = Math.round(n * U / names.length); names.forEach(function (q) { pu[q][k] += u; pu[q].t += u; }); }
+  var holes = [], done = 0, pushN = 0, held = false, far = null, farTie = false, farAll = [];
   holeNums.forEach(function (h) {
     var rows = by[h] || {}, ov = (cfgOver || {})[h];
     var have = players.filter(function (p) { return rows[p] && rows[p].shots && rows[p].shots.length; });
@@ -104,11 +119,12 @@ function garbCompute_(players, holeNums, log, cfgOver, closed) {
     if (ready) {
       var x = garbHole_(have, rows, ov);
       o = { n: Number(h) || h, par: x.par, done: true, fo: x.fo, ct: x.ct, lp: x.lp, foD: x.foD, ctD: x.ctD, lpD: x.lpD, tag: x.tag, foV: x.foV, ctV: x.ctV, lpV: x.lpV };
+      ['fo', 'ct', 'lp'].forEach(function (k) { if (x[k + 'T']) o[k + 'T'] = x[k + 'T']; });
       if (x.note) o.note = x.note; if (x.src) o.src = x.src;
-      if (x.far) { if (!far || x.far.yd > far.yd) { far = { p: x.far.p, yd: x.far.yd, n: o.n }; farTie = false; } else if (x.far.yd === far.yd && x.far.p !== far.p) farTie = true; }
+      if (x.far) { if (!far || x.far.yd > far.yd) { far = { p: x.far.p, yd: x.far.yd, n: o.n }; farTie = false; farAll = [x.far.p]; } else if (x.far.yd === far.yd && farAll.indexOf(x.far.p) < 0) { farTie = true; farAll.push(x.far.p); } }
       if (x.push) { o.push = true; pushN++; }
-      else if (x.par === 3 && o.fo && pushN > 0 && !held) { o.foX = pushN; pushN = 0; }   // pushed par-3 points land here
-      ['fo', 'ct', 'lp'].forEach(function (k) { if (o[k] && pts[o[k]]) { var n = k === 'fo' ? 1 + (o.foX || 0) : 1; pts[o[k]][k] += n; pts[o[k]].t += n; } });
+      else if (x.par === 3 && (o.fo || o.foT) && pushN > 0 && !held) { o.foX = pushN; pushN = 0; }   // pushed par-3 points land here (split on a tie)
+      ['fo', 'ct', 'lp'].forEach(function (k) { var w = o[k] ? [o[k]] : (o[k + 'T'] || []); if (w.length) give(w, k, k === 'fo' ? 1 + (o.foX || 0) : 1); });
       done++;
     } else {
       o.wait = players.filter(function (p) { return have.indexOf(p) < 0; });
@@ -121,11 +137,14 @@ function garbCompute_(players, holeNums, log, cfgOver, closed) {
   var final = players.length >= 2 && holeNums.length > 0 && (done === holeNums.length || (!!closed && done > 0));
   var bonus = null;
   if (final && pushN > 0) {   // no par 3 left: pushed points go to the longest Furthest Out shot of the round
-    if (far && !farTie && pts[far.p]) { pts[far.p].fo += pushN; pts[far.p].t += pushN; bonus = { p: far.p, n: pushN, yd: Math.round(far.yd), hole: far.n }; }
+    if (far && !farTie && pu[far.p]) { give([far.p], 'fo', pushN); bonus = { p: far.p, n: pushN, yd: Math.round(far.yd), hole: far.n }; }
+    else if (far && farTie) { give(farAll, 'fo', pushN); bonus = { p: '', tied: farAll.slice(), n: pushN, yd: Math.round(far.yd) }; }
     else bonus = { p: '', n: pushN };
     pushN = 0;
   }
-  var order = players.slice().sort(function (a, b) { return pts[b].t - pts[a].t || (a < b ? -1 : 1); });
+  var pts = {}, r2 = function (u) { return Math.round(u / U * 100) / 100; };
+  players.forEach(function (p) { pts[p] = { fo: r2(pu[p].fo), ct: r2(pu[p].ct), lp: r2(pu[p].lp), t: r2(pu[p].t) }; });
+  var order = players.slice().sort(function (a, b) { return pu[b].t - pu[a].t || (a < b ? -1 : 1); });
   var st = { players: players, total: holeNums.length, holes: holes, pts: pts, order: order, played: done, left: final ? 0 : (holeNums.length - done) * 3 + pushN, final: final, pushed: pushN };
   if (bonus) st.bonus = bonus;
   return st;
