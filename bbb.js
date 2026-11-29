@@ -52,9 +52,9 @@
       return { n: h.n, par: h.par, done: !!h.done, bi: h.fo, ba: h.ct, bo: h.lp, biT: h.foT || [], baT: h.ctT || [], boT: h.lpT || [], biD: h.foD, baD: h.ctD, boD: h.lpD, tag: h.tag || '', foX: h.foX || 0, push: !!h.push,
         note: h.note || '', src: h.src || '', foV: h.foV, ctV: h.ctV, lpV: h.lpV, wait: h.wait || [] };
     });
-    var pts = {}; (g.players || []).forEach(function (p) { var x = (g.pts || {})[p] || {}; pts[p] = { bi: x.fo || 0, ba: x.ct || 0, bo: x.lp || 0, t: x.t || 0 }; });
+    var pts = {}; (g.players || []).forEach(function (p) { var x = (g.pts || {})[p] || {}; pts[p] = { bi: x.fo || 0, ba: x.ct || 0, bo: x.lp || 0, nb: x.nb || 0, t: x.t || 0 }; });
     return { ps: g.players || [], total: g.total || all.length, all: all, holes: all.filter(function (h) { return h.done; }), pts: pts, order: (g.order || []).filter(function (p) { return pts[p]; }).concat((g.players || []).filter(function (p) { return (g.order || []).indexOf(p) < 0; })),
-      left: g.left || 0, final: !!g.final, pot: g.pot || 0, carry: g.carry || 0, bonus: g.bonus || null, pushed: g.pushed || 0, label: g.label || '' };
+      left: g.left || 0, final: !!g.final, pot: g.pot || 0, carry: g.carry || 0, bonus: g.bonus || null, pushed: g.pushed || 0, label: g.label || '', nb: g.nb || {}, best: g.nightBest || {} };
   }
   window.bbbOn = function () { return !!(G && G.on && (G.players || []).length >= 2); };
   window.bbbState = function () { return adapt(G || {}); };
@@ -122,7 +122,7 @@
     });
     return '<table class="gb-g">' + h + '</table>';
   }
-  var RULES = '<details class="gb-rules"><summary>How Garbage works</summary><p><b>Furthest Out (FO)</b>: first on the green from furthest away (the shot onto the green can\'t be a mulligan replay; penalty strokes are fine). Par 3: anyone on from the tee counts the same whatever the tee, and the closest takes it. If nobody is on from the tee, the point pushes to the next par 3; with no par 3 left it goes to the longest Furthest Out shot of the round.</p><p><b>Closest to Pin (CTP)</b>: closest to the pin once everyone is on, played from off the green.</p><p><b>Longest Putt (LP)</b>: fewest putts, longest first putt breaks ties. A chip-in takes CTP and LP.</p><p>A point that is still tied goes to nobody. A hole counts once every Garbage player has finished it. $1 a player; the leader at the end of the night takes the pot, a tie carries it to the next Garbage night. In the grid, the three dots in each box are FO, CTP, LP from left to right; a ringed FO dot is worth extra pushed points.</p></details>';
+  var RULES = '<details class="gb-rules"><summary>How Garbage works</summary><p><b>Furthest Out (FO)</b>: first on the green from furthest away (the shot onto the green can\'t be a mulligan replay; penalty strokes are fine). Par 3: anyone on from the tee counts the same whatever the tee, and the closest takes it. If nobody is on from the tee, the point pushes to the next par 3; with no par 3 left it goes to the longest Furthest Out shot of the round.</p><p><b>Closest to Pin (CTP)</b>: closest to the pin once everyone is on, played from off the green.</p><p><b>Longest Putt (LP)</b>: fewest putts, longest first putt breaks ties. A chip-in takes CTP and LP.</p><p><b>Night bonuses</b> (when Ty turns them on): extra points at the end of the night for the best Furthest Out, Closest to Pin and Longest Putt of the whole night (the Tonight\'s bests tiles). They show as the purple part of the bars.</p><p>A point that is still tied is split between the tied players. A hole counts once every Garbage player has finished it. $1 a player; the leader at the end of the night takes the pot, a tie carries it to the next Garbage night. In the grid, the three dots in each box are FO, CTP, LP from left to right; a ringed FO dot is worth extra pushed points.</p></details>';
   function renderPage() {
     var el = document.getElementById('bbbbody'); if (!el) return;
     var past = document.body.classList.contains('bpast'), g = G;
@@ -156,20 +156,21 @@
     }
     var mx = Math.max(1, top);
     var rows = s.order.map(function (p) {
-      var x = s.pts[p], seg = [['fo', x.bi], ['ct', x.ba], ['lp', x.bo]].map(function (q) { return q[1] ? '<i class="' + q[0] + '" style="flex:' + q[1] + '">' + fp(q[1]) + '</i>' : ''; }).join('');
-      return '<div class="gb-r' + (p === me ? ' me' : '') + '" aria-label="' + e(p) + ': ' + x.bi + ' Furthest Out, ' + x.ba + ' Closest to Pin, ' + x.bo + ' Longest Putt, ' + x.t + ' total"><span class="gb-p">' + placeOf(s, p).replace(/(st|nd|rd|th)$/, '') + '</span><span class="gb-n">' + e(short(p)) + '</span><span class="gb-barw"><span class="gb-bar" style="width:' + Math.round(x.t / mx * 100) + '%">' + seg + '</span></span><b' + (L.indexOf(p) >= 0 ? ' class="a"' : '') + '>' + fp(x.t) + '</b></div>';
+      var x = s.pts[p], seg = [['fo', x.bi], ['ct', x.ba], ['lp', x.bo], ['nb', x.nb]].map(function (q) { return q[1] ? '<i class="' + q[0] + '" style="flex:' + q[1] + '">' + fp(q[1]) + '</i>' : ''; }).join('');
+      return '<div class="gb-r' + (p === me ? ' me' : '') + '" aria-label="' + e(p) + ': ' + x.bi + ' Furthest Out, ' + x.ba + ' Closest to Pin, ' + x.bo + ' Longest Putt, ' + (x.nb ? fp(x.nb) + ' night bonus, ' : '') + fp(x.t) + ' total"><span class="gb-p">' + placeOf(s, p).replace(/(st|nd|rd|th)$/, '') + '</span><span class="gb-n">' + e(short(p)) + '</span><span class="gb-barw"><span class="gb-bar" style="width:' + Math.round(x.t / mx * 100) + '%">' + seg + '</span></span><b' + (L.indexOf(p) >= 0 ? ' class="a"' : '') + '>' + fp(x.t) + '</b></div>';
     }).join('');
-    var legend = '<span class="gb-leg"><i class="gd fo"></i>FO <i class="gd ct"></i>CTP <i class="gd lp"></i>LP</span>';
+    var legend = '<span class="gb-leg"><i class="gd fo"></i>FO <i class="gd ct"></i>CTP <i class="gd lp"></i>LP' + (['fo', 'ct', 'lp'].some(function (k) { return (s.nb || {})[k] > 0; }) ? ' <i class="gd nb"></i>Bonus' : '') + '</span>';
     // three tiles: latest hole while playing, the night's bests at the end
     var tiles = '';
     if (last) {
       if (s.final) {
         var best = function (k, hi) { var hs = s.holes.filter(function (h) { return h[k] !== null && h[k] !== undefined; }); if (!hs.length) return null; return hs.reduce(function (a, b) { return (hi ? b[k] > a[k] : b[k] < a[k]) ? b : a; }); };
         var bf = best('foV', true), bc = best('ctV', false), bl = best('lpV', true);
+        var plus = function (k) { var b = s.best[k]; return b && b.paid ? ' <em class="gb-plus">+' + fp(b.pts) + '</em>' : ''; };
         tiles = '<div class="gb-h">' + (past ? 'Bests of the night' : 'Tonight\'s bests') + '</div><div class="gb-ts">' +
-          (bf ? tile3('Furthest<br>Out', 'fo', wnr(bf, 'bi'), Math.round(bf.foV) + ' yd · H' + bf.n) : tile3('Furthest<br>Out', 'fo', '—', '')) +
-          (bc ? tile3('Closest<br>to Pin', 'ct', wnr(bc, 'ba'), (bc.ctV === 0 ? 'chip-in' : ft(bc.ctV)) + ' · H' + bc.n) : tile3('Closest<br>to Pin', 'ct', '—', '')) +
-          (bl ? tile3('Longest<br>Putt', 'lp', wnr(bl, 'bo'), ft(bl.lpV) + ' · H' + bl.n) : tile3('Longest<br>Putt', 'lp', '—', '')) + '</div>';
+          (bf ? tile3('Furthest<br>Out' + plus('fo'), 'fo', wnr(bf, 'bi'), Math.round(bf.foV) + ' yd · H' + bf.n) : tile3('Furthest<br>Out', 'fo', '—', '')) +
+          (bc ? tile3('Closest<br>to Pin' + plus('ct'), 'ct', wnr(bc, 'ba'), (bc.ctV === 0 ? 'chip-in' : ft(bc.ctV)) + ' · H' + bc.n) : tile3('Closest<br>to Pin', 'ct', '—', '')) +
+          (bl ? tile3('Longest<br>Putt' + plus('lp'), 'lp', wnr(bl, 'bo'), ft(bl.lpV) + ' · H' + bl.n) : tile3('Longest<br>Putt', 'lp', '—', '')) + '</div>';
       } else {
         var tl = function (k, cls, lab) { if (!last[k] && !(last[k + 'T'] || []).length) return tile3(lab, cls, '—', k === 'bi' && last.push ? 'pushes to next par 3' : 'no winner'); return tile3(lab + (k === 'bi' && last.foX ? ' ×' + (last.foX + 1) : ''), cls, wnr(last, k), tiedTxt(last, k) + e(String(last[k + 'D']).replace('chip-in from ', 'chip-in, ').replace('on from the tee, ', 'tee shot, '))); };
         tiles = '<div class="gb-h">Latest · hole ' + last.n + ' · par ' + last.par + '</div><div class="gb-ts">' + tl('bi', 'fo', 'Furthest<br>Out') + tl('ba', 'ct', 'Closest<br>to Pin') + tl('bo', 'lp', 'Longest<br>Putt') + '</div>';
@@ -181,7 +182,15 @@
     if (sh && sh.done) det = '<div class="gb-det"><b>Hole ' + sh.n + ' · par ' + sh.par + (sh.src === 'admin' ? ' · set by hand' : '') + '</b><span><i class="gd fo"></i>' + (sh.bi || sh.biT.length ? wnr(sh, 'bi') + ', ' + tiedTxt(sh, 'bi') + e(sh.biD) + (sh.biT.length ? ' (point split)' : '') + (sh.foX ? ' (' + (sh.foX + 1) + ' pts with the pushed point' + (sh.foX > 1 ? 's' : '') + ')' : '') : (sh.push ? 'nobody on from the tee: pushes to the next par 3' : 'no winner')) + '</span><span><i class="gd ct"></i>' + (sh.ba || sh.baT.length ? wnr(sh, 'ba') + ', ' + tiedTxt(sh, 'ba') + e(sh.baD) + (sh.baT.length ? ' (point split)' : '') : 'no winner') + '</span><span><i class="gd lp"></i>' + (sh.bo || sh.boT.length ? wnr(sh, 'bo') + ', ' + tiedTxt(sh, 'bo') + e(sh.boD) + (sh.boT.length ? ' (point split)' : '') : 'no winner') + '</span></div>';
     var notes = [];
     if (s.bonus) notes.push(s.bonus.p ? s.bonus.n + ' pushed par-3 point' + (s.bonus.n > 1 ? 's' : '') + ' went to ' + e(short(s.bonus.p)) + ' for the longest Furthest Out of the round (' + s.bonus.yd + ' yd on hole ' + s.bonus.hole + ').' : (s.bonus.tied && s.bonus.tied.length ? s.bonus.n + ' pushed par-3 point' + (s.bonus.n > 1 ? 's' : '') + ' split between ' + s.bonus.tied.map(function (q) { return e(short(q)); }).join(' & ') + ' (tied for the longest Furthest Out, ' + s.bonus.yd + ' yd).' : s.bonus.n + ' pushed par-3 point' + (s.bonus.n > 1 ? 's were' : ' was') + ' not awarded.'));
-    else if (s.pushed) notes.push(s.pushed + ' par-3 point' + (s.pushed > 1 ? 's are' : ' is') + ' waiting for the next par 3.');
+    var nbOn = ['fo', 'ct', 'lp'].filter(function (k) { return (s.nb || {})[k] > 0; });
+    if (nbOn.length) {
+      var nbName = { fo: 'Furthest Out', ct: 'Closest to Pin', lp: 'Longest Putt' }, nbVal = function (k, v) { return k === 'fo' ? Math.round(v) + ' yd' : k === 'ct' && v === 0 ? 'chip-in' : ft(v); };
+      notes.push('Night bonuses: ' + nbOn.map(function (k) {
+        var b = s.best[k], who = b ? b.who.map(function (q) { return e(short(q)); }).join(' & ') : '';
+        return 'best ' + nbName[k] + ' +' + fp(s.nb[k]) + (b ? (s.final ? ' to ' : ', ') + who + (b.who.length > 1 ? ' (split)' : '') + ' (' + nbVal(k, b.v) + ')' + (s.final ? '' : ' so far') : '');
+      }).join(' · ') + (s.final ? '.' : '. Paid when the night is final.'));
+    }
+    if (s.pushed && !s.bonus) notes.push(s.pushed + ' par-3 point' + (s.pushed > 1 ? 's are' : ' is') + ' waiting for the next par 3.');
     s.all.forEach(function (h) {
       if (!h.done && h.note === 'noshots') notes.push('Hole ' + h.n + ' was entered by phone, so Ty sets its winners by hand.');
       if (h.done && h.note === 'mull' && h.src !== 'admin') notes.push('Hole ' + h.n + ': a mulligan was taken, so that player couldn\'t take Furthest Out there.');
@@ -238,6 +247,10 @@
           on: function (n) { return sel.indexOf(n) >= 0; },
           attr: function (n) { return 'data-bbbchip="' + e(n) + '"'; }
         }) : '<div class="empty">Nobody on Tonight yet.</div>') : '<div class="bbba-f">Turn it on to pick tonight\'s Garbage players. Everyone sees it once it\'s on.</div>') + '</div>';
+    var nbc = G.nb || {}, nbIn = function (k, lab) { return '<label class="bbba-p bbba-carry"><span>' + lab + '</span><span>+ <input type="number" min="0" max="20" step="1" inputmode="numeric" data-bbbnb="' + k + '" value="' + (Number(nbc[k]) || 0) + '"> pts</span></label>'; };
+    h += '<div class="card bbba"><div class="bbba-l"><span>Night bonuses <small>extra points for the best of the night</small></span></div>' +
+      nbIn('fo', 'Best Furthest Out') + nbIn('ct', 'Best Closest to Pin') + nbIn('lp', 'Best Longest Putt') +
+      '<div class="bbba-f">0 = off. Paid when the night is final to whoever has the night\'s best (the Tonight\'s bests tiles); a tie splits it. Stays set for the next Garbage night until you change it.</div></div>';
     if (G.on) {
       h += '<div class="card bbba bbba-pot"><div class="bbba-ph"><div><small>Pot tonight</small><b>$' + (sel.length + carry) + '</b></div><span>' + sel.length + ' playing × $1' + (carry ? ' + $' + carry + ' carried' : '') + (sel.length < 2 ? ' · needs at least 2' : '') + '</span></div>' +
         '<label class="bbba-p bbba-carry"><span>Carried over' + (G.carrySet ? ' (set by hand)' : ' (automatic)') + '</span><span>$ <input type="number" min="0" step="1" inputmode="numeric" data-bbbcarry="1" value="' + carry + '"></span></label>' +
@@ -275,8 +288,8 @@
     fin.slice().reverse().forEach(function (x) {
       var win = x.result === 'Win' && x.winners.length === 1 ? x.winners[0] : '';
       (x.players || []).forEach(function (p) {
-        var t = T[p] = T[p] || { p: p, n: 0, w: 0, won: 0, fo: 0, ct: 0, lp: 0, t: 0 }, q = (x.pts || {})[p] || {};
-        t.n++; t.fo += q.fo || 0; t.ct += q.ct || 0; t.lp += q.lp || 0; t.t += q.t || 0;
+        var t = T[p] = T[p] || { p: p, n: 0, w: 0, won: 0, fo: 0, ct: 0, lp: 0, nb: 0, t: 0 }, q = (x.pts || {})[p] || {};
+        t.n++; t.fo += q.fo || 0; t.ct += q.ct || 0; t.lp += q.lp || 0; t.nb += q.nb || 0; t.t += q.t || 0;
         if (p === win) { t.w++; t.won += x.pot; }
       });
       carry = win ? 0 : x.pot;
@@ -287,7 +300,7 @@
     var lead = '<div class="gb-lead"><div><span class="gb-k">Garbage · season</span><b>' + e(short(rows[0].p)) + '</b><small>most points over ' + fin.length + ' night' + (fin.length > 1 ? 's' : '') + (topW && topW.won ? ' · most money: ' + e(short(topW.p)) + ' $' + topW.won : '') + '</small></div><div class="gb-big">' + rows[0].t + '<small>points</small></div></div>';
     var list = rows.map(function (x, i) {
       var better = rows.filter(function (y) { return y.t > x.t; }).length, tie = rows.filter(function (y) { return y.t === x.t; }).length > 1;
-      var seg = [['fo', x.fo], ['ct', x.ct], ['lp', x.lp]].map(function (q) { return q[1] ? '<i class="' + q[0] + '" style="flex:' + q[1] + '">' + fp(q[1]) + '</i>' : ''; }).join(''), net = x.won - x.n;
+      var seg = [['fo', x.fo], ['ct', x.ct], ['lp', x.lp], ['nb', x.nb]].map(function (q) { return q[1] ? '<i class="' + q[0] + '" style="flex:' + q[1] + '">' + fp(q[1]) + '</i>' : ''; }).join(''), net = x.won - x.n;
       return '<div class="gb-r gs-r' + (x.p === me ? ' me' : '') + '" aria-label="' + e(x.p) + ': ' + x.t + ' points, ' + x.fo + ' Furthest Out, ' + x.ct + ' Closest to Pin, ' + x.lp + ' Longest Putt"><span class="gb-p">' + (tie ? 'T' : '') + (better + 1) + '</span><span class="gb-n">' + e(short(x.p)) + '<small>' + x.n + ' night' + (x.n > 1 ? 's' : '') + (x.w ? ' · ' + x.w + ' win' + (x.w > 1 ? 's' : '') : '') + ' · <span class="' + (net > 0 ? 'ern-up' : net < 0 ? 'ern-dn' : 'ern-0') + '">' + (net > 0 ? '+' : '') + usd(net) + '</span></small></span><span class="gb-barw"><span class="gb-bar" style="width:' + Math.round(x.t / mx * 100) + '%">' + seg + '</span></span><b' + (better === 0 ? ' class="a"' : '') + '>' + fp(x.t) + '</b></div>';
     }).join('');
     var nights = fin.map(function (x) {
@@ -326,6 +339,8 @@
   document.addEventListener('change', function (ev) {
     if (ev.target.id === 'bnsel') { setTimeout(renderPage, 50); setTimeout(renderPage, 1500); return; }
     if (!G) return;
+    var nbx = ev.target.closest && ev.target.closest('[data-bbbnb]');
+    if (nbx) { var nbv = {}; nbv[nbx.getAttribute('data-bbbnb')] = Math.max(0, Math.min(20, Math.round(Number(nbx.value) || 0))); post('bonus', nbv); return; }
     var cr = ev.target.closest && ev.target.closest('[data-bbbcarry]');
     if (cr) { setLocal({ carry: Math.max(0, Math.round(Number(cr.value) || 0)) }); return; }
     var fx = ev.target.closest && ev.target.closest('[data-bbbfix="hole"]');

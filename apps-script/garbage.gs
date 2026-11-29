@@ -24,7 +24,7 @@
 //   doPost:       if (isAction && b.action === 'garbage') return ...apiGarb_(b)...;  and 'garbage' in the no-bust list
 //   getBoardData: try { d.garbage = garbBrief_(); } catch (x) { console.error(x); }
 // ===================================================================
-var GARB_KEY_ = 'GARB_CFG', GARB_LOG_ = 'Garbage Log', GARB_BUY_ = 1, GARB_EXCL_ = /^jeff( holl)?$/i;
+var GARB_KEY_ = 'GARB_CFG', GARB_NB_KEY_ = 'GARB_BONUS', GARB_LOG_ = 'Garbage Log', GARB_BUY_ = 1, GARB_EXCL_ = /^jeff( holl)?$/i;
 var GARB_HEAD_ = ['Night', 'Label', 'Players', 'Carry in', 'Pot', 'Status', 'Result', 'Winner', 'Points', 'State (JSON)', 'Saved'];
 
 function garbCfg_() {
@@ -99,7 +99,7 @@ function garbHole_(players, rows, over) {
 }
 
 /** Whole night. holeNums: ['10','11',…]; log: GSPro Log rows for the night; cfgOver: { hole: {fo,ct,lp} }. */
-function garbCompute_(players, holeNums, log, cfgOver, closed) {
+function garbCompute_(players, holeNums, log, cfgOver, closed, nbCfg) {
   var by = {};
   log.forEach(function (r) {
     var h = String(r[3]), p = String(r[2]), shots = null;
@@ -142,13 +142,39 @@ function garbCompute_(players, holeNums, log, cfgOver, closed) {
     else bonus = { p: '', n: pushN };
     pushN = 0;
   }
+  // Night bonuses (Ty, Nov 28): extra points, set by the admin, for the night's best Furthest Out (longest, par 4/5), Closest
+  // to Pin (closest; a chip-in is 0) and Longest Putt (longest one-putt or better that took the point), i.e. the "Tonight's
+  // bests" tiles. Worked out from hole winners (a hole set by hand has no distance, so it can't hold a best). Paid only
+  // when the night is final; before that `nightBest` shows who holds each one so far. A tie for a best splits its points.
+  var nb = garbNbClean_(nbCfg), nightBest = {};
+  [['fo', 'foV', true], ['ct', 'ctV', false], ['lp', 'lpV', true]].forEach(function (q) {
+    var k = q[0], vk = q[1], hi = q[2], best = null, who = [], at = [];
+    holes.forEach(function (o) {
+      if (!o.done || o[vk] === null || o[vk] === undefined) return;
+      var w = o[k] ? [o[k]] : (o[k + 'T'] || []); if (!w.length) return;
+      var v = Number(o[vk]);
+      if (best === null || (hi ? v > best : v < best)) { best = v; who = []; at = []; }
+      if (v === best) { w.forEach(function (p) { if (who.indexOf(p) < 0) who.push(p); }); at.push(o.n); }
+    });
+    if (best === null) return;
+    nightBest[k] = { v: best, who: who, holes: at, pts: nb[k], paid: !!(final && nb[k] > 0) };
+    if (final && nb[k] > 0) who.forEach(function (p) { if (pu[p]) { var u = Math.round(nb[k] * U / who.length); pu[p].nb = (pu[p].nb || 0) + u; pu[p].t += u; } });
+  });
   var pts = {}, r2 = function (u) { return Math.round(u / U * 100) / 100; };
-  players.forEach(function (p) { pts[p] = { fo: r2(pu[p].fo), ct: r2(pu[p].ct), lp: r2(pu[p].lp), t: r2(pu[p].t) }; });
+  players.forEach(function (p) { pts[p] = { fo: r2(pu[p].fo), ct: r2(pu[p].ct), lp: r2(pu[p].lp), nb: r2(pu[p].nb || 0), t: r2(pu[p].t) }; });
   var order = players.slice().sort(function (a, b) { return pu[b].t - pu[a].t || (a < b ? -1 : 1); });
   var st = { players: players, total: holeNums.length, holes: holes, pts: pts, order: order, played: done, left: final ? 0 : (holeNums.length - done) * 3 + pushN, final: final, pushed: pushN };
   if (bonus) st.bonus = bonus;
+  st.nb = nb; st.nightBest = nightBest;
   return st;
 }
+/** Night bonus settings { fo, ct, lp }: whole points 0–20 each (0 = off). */
+function garbNbClean_(c) {
+  c = c || {}; var o = {};
+  ['fo', 'ct', 'lp'].forEach(function (k) { var n = Math.round(Number(c[k]) || 0); o[k] = Math.max(0, Math.min(20, n)); });
+  return o;
+}
+function garbNbCfg_() { var raw = apiProps_().getProperty(GARB_NB_KEY_); try { return garbNbClean_(raw ? JSON.parse(raw) : {}); } catch (e) { return garbNbClean_({}); } }
 
 function garbLogSheet_(ss, make) {
   var sh = ss.getSheetByName(GARB_LOG_);
@@ -179,9 +205,9 @@ function garbState_(ss) {
   var logRows = garbLogRows_(ss);
   out.carry = mine && garbNum_(cfg.carry) !== null ? garbNum_(cfg.carry) : garbCarry_(logRows, key);
   out.carrySet = !!(mine && garbNum_(cfg.carry) !== null);
-  if (!on) { out.players = players; out.pot = players.length * GARB_BUY_ + out.carry; return out; }
+  if (!on) { out.players = players; out.pot = players.length * GARB_BUY_ + out.carry; out.nb = garbNbCfg_(); return out; }
   var holeNums = t.getRange('E5:V5').getDisplayValues()[0].filter(String);
-  var st = garbCompute_(players, holeNums, agentRows_(ss, false), cfg.over || {}, cfg.closed);
+  var st = garbCompute_(players, holeNums, agentRows_(ss, false), cfg.over || {}, cfg.closed, garbNbCfg_());
   for (var k in st) out[k] = st[k];
   out.closed = !!cfg.closed;
   out.pot = players.length * GARB_BUY_ + out.carry;
@@ -195,7 +221,7 @@ function garbLogSave_(ss, st) {
   if (!st.on || !st.played) return;
   var cache = CacheService.getScriptCache();
   var res = st.final ? (st.leaders.length === 1 ? 'Win' : 'Tie') : '';
-  var slim = { night: st.night, label: st.label, players: st.players, total: st.total, holes: st.holes, pts: st.pts, order: st.order, played: st.played, left: st.left, final: st.final, pot: st.pot, carry: st.carry, leaders: st.leaders };
+  var slim = { night: st.night, label: st.label, players: st.players, total: st.total, holes: st.holes, pts: st.pts, nb: st.nb, nightBest: st.nightBest, bonus: st.bonus, order: st.order, played: st.played, left: st.left, final: st.final, pot: st.pot, carry: st.carry, leaders: st.leaders };
   var json = JSON.stringify(slim), sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, json));
   if (cache.get('garb|sig|' + st.night) === sig) return;
   var lock = LockService.getScriptLock();
@@ -225,7 +251,7 @@ function apiGarbGet_(p) {
     var rows = all.filter(function (r) { return String(r[0]) === String(p.test) && r[1] !== ''; }), ps = [], hs = [];
     rows.forEach(function (r) { var n = String(r[2]), h = String(r[3]); if (ps.indexOf(n) < 0 && !GARB_EXCL_.test(n)) ps.push(n); if (hs.indexOf(h) < 0) hs.push(h); });
     hs.sort(function (a, b) { return Number(a) - Number(b); });
-    return { ok: true, test: true, garbage: garbCompute_(ps, hs, rows, {}, false) };
+    return { ok: true, test: true, garbage: garbCompute_(ps, hs, rows, {}, false, p.nb ? JSON.parse(p.nb) : garbNbCfg_()) };
   }
   if (p.season || p.night) {
     var out = [];
@@ -249,7 +275,8 @@ function apiGarbGet_(p) {
 /** POST { action: 'garbage', token, op }  (admin only)
  *  op 'set':    { on, players: [names] | null, carry: number | null }   switch, who's in, pot carried in (null = automatic)
  *  op 'over':   { hole, fo, ct, lp }   hand-set winners for a hole (name, '-' for nobody, '' to go back to GSPro's result)
- *  op 'finish': { closed: true|false } end the night with the holes scored so far (false reopens it) */
+ *  op 'finish': { closed: true|false } end the night with the holes scored so far (false reopens it)
+ *  op 'bonus':  { fo, ct, lp }  night bonus points for the night's best of each (0 = off; kept from night to night) */
 function apiGarb_(b) {
   try {
     var user = apiUser_(b.token);
@@ -271,6 +298,11 @@ function apiGarb_(b) {
         var o = { fo: String(b.fo === undefined ? '' : b.fo), ct: String(b.ct === undefined ? '' : b.ct), lp: String(b.lp === undefined ? '' : b.lp) };
         if (!o.fo && !o.ct && !o.lp) delete cfg.over[h]; else cfg.over[h] = o;
       } else if (b.op === 'finish') cfg.closed = b.closed !== false;
+      else if (b.op === 'bonus') {   // night bonus points (standing setting, kept from night to night)
+        var cur = garbNbCfg_(), nbx = {};
+        ['fo', 'ct', 'lp'].forEach(function (k) { nbx[k] = b[k] === undefined ? cur[k] : b[k]; });
+        apiProps_().setProperty(GARB_NB_KEY_, JSON.stringify(garbNbClean_(nbx)));
+      }
       else return { ok: false, error: 'Unknown Garbage request' };
       cfg.rev = (cfg.rev || 0) + 1;
       apiProps_().setProperty(GARB_KEY_, JSON.stringify(cfg));
