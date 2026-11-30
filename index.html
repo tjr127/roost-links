@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=159">
-<link rel="stylesheet" href="theme.css?v=159">
+<link rel="stylesheet" href="app.css?v=160">
+<link rel="stylesheet" href="theme.css?v=160">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=159"></script>
-<script src="app.js?v=159"></script>
-<script src="rules.js?v=159"></script>
+<script src="live.js?v=160"></script>
+<script src="app.js?v=160"></script>
+<script src="rules.js?v=160"></script>
 </head>
 <body>
 <header>
@@ -243,17 +243,16 @@
   <button type="button" class="menubtn" id="menubtn" aria-label="Menu" aria-expanded="false">☰</button>
 </header>
 <nav class="tabbar" aria-label="Main">
-  <button type="button" data-tab="board" data-group="tonight teams field bbb" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4"/><path d="M4 4h12l-3 4 3 4H4"/></svg><span>Nightly</span></button>
+  <button type="button" data-tab="board" data-group="tonight teams field bbb ctp" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4"/><path d="M4 4h12l-3 4 3 4H4"/></svg><span>Nightly</span></button>
   <button type="button" data-tab="stand" data-group="standings puttstand earnings garbseason"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3a3 3 0 0 1-3 3"/><path d="M7 6H4a3 3 0 0 0 3 3"/></svg><span>Season</span></button>
   <button type="button" data-tab="schedule"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Schedule</span></button>
   <button type="button" data-tab="scores" data-group="cards hcp stats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-6"/></svg><span>Stats</span></button>
   <button type="button" data-tab="news" data-group="newsres newsann newsbio"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4"/><path d="M9 21h6"/></svg><span>Press</span></button>
-  <button type="button" data-tab="ctp" id="ctpbtn" class="hide"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V3"/><path d="M12 3l7 3-7 3"/><ellipse cx="12" cy="21" rx="6" ry="1.5"/></svg><span>CTP</span></button>
   <button type="button" data-tab="admin" data-group="adminhome adminenter adminsched adminmsg adminctp adminbbb" id="adminbtn" class="hide"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Admin</span></button>
 </nav>
 <main>
   <div id="tncard" class="livebd hide"></div>
-  <nav class="subnav hide" data-for="board" aria-label="Board"><button type="button" data-tab="tonight">Head2Head</button><button type="button" data-tab="teams">Team</button><button type="button" data-tab="field">Individual</button><button type="button" data-tab="bbb" id="bbbpill" class="hide">Garbage</button></nav>
+  <nav class="subnav hide" data-for="board" aria-label="Board"><button type="button" data-tab="tonight">Head2Head</button><button type="button" data-tab="teams">Team</button><button type="button" data-tab="field">Individual</button><button type="button" data-tab="bbb" id="bbbpill" class="hide">Garbage</button><button type="button" data-tab="ctp" id="ctppill" class="hide">CTP</button></nav>
   <div id="bnrow" class="bnrow hide"><div id="bnpick" class="bnchip"><label for="bnsel" class="bn-vh">Night</label><select id="bnsel"></select></div><label class="fsort" data-ctl="field"><span class="bn-vh">Sort by</span><select id="fieldsort" aria-label="Sort the field"><option value="net">Low net</option><option value="gross">Low gross</option><option value="pts">Stableford</option><option value="putts">Fewest putts</option></select></label></div>
   <nav class="subnav hide" data-for="scores" aria-label="Scores"><button type="button" data-tab="cards">Scorecards</button><button type="button" data-tab="hcp">Handicaps</button><button type="button" data-tab="stats">Shot stats</button></nav>
   <nav class="subnav hide" data-for="stand" aria-label="Standings"><button type="button" data-tab="standings">Individual</button><button type="button" data-tab="puttstand">Putts</button><button type="button" data-tab="earnings" aria-label="Earnings">Earning$</button><button type="button" data-tab="garbseason">Garbage</button></nav>
@@ -391,7 +390,7 @@
   function entryOn(n) { var e = data && data.entry; return !e || !e.on ? true : !!e.on[n]; }
   function canSelfEnter() { var a = window.RL && RL.user(); return !!a && entryOn(a.name); }  // Nov 13: admins follow their own switch too
   function boardPicked() { var p = null; try { p = JSON.parse(store('boardPick') || 'null'); } catch (e) {} return p && data && p.n === data.title ? p.t : ''; }
-  function boardDefault() { return boardPicked() || (data && data.roundType === 'Casual' ? 'field' : 'tonight'); }
+  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; return bp || (data && data.roundType === 'Casual' ? 'field' : 'tonight'); }
   function resolveTab(tab) {
     if (tab === 'board') return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
@@ -412,9 +411,10 @@
     document.querySelectorAll('nav.subnav button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === tab); });
     document.querySelectorAll('main section').forEach(function (s) { s.classList.toggle('hide', show.indexOf(s.id) < 0); });
     // Nov 24: the page name sits under "Roost Golf" in the header (Ty's names).
-    var pgn = { board: 'Nightly Leaderboard', stand: 'Season Standings', schedule: 'Schedule', scores: 'Scores & Stats', news: 'Press Box', ctp: 'Closest to the Pin', admin: 'Admin' }[grp || tab] || '';
+    var pgn = { board: 'Nightly Leaderboard', stand: 'Season Standings', schedule: 'Schedule', scores: 'Scores & Stats', news: 'Press Box', admin: 'Admin' }[grp || tab] || '';
+    if (tab === 'ctp') pgn = 'Closest to the Pin';   // Nov 29: CTP is a Nightly pill now, keeps its own page name
     document.getElementById('pgname').textContent = pgn;
-    var bnr = document.getElementById('bnrow'); bnr.classList.toggle('hide', grp !== 'board'); bnr.dataset.tab = tab; document.getElementById('tncard').classList.toggle('hide', grp !== 'board');
+    var bnr = document.getElementById('bnrow'); bnr.classList.toggle('hide', grp !== 'board' || tab === 'ctp'); bnr.dataset.tab = tab; document.getElementById('tncard').classList.toggle('hide', grp !== 'board');
     if (grp === 'board' && window.renderBoardPast) renderBoardPast();
     store('tab', tab);
     if (grp === 'board' && !auto && data) store('boardPick', JSON.stringify({ n: data.title, t: tab }));
@@ -439,6 +439,7 @@
     if (tab === 'adminbbb' && window.renderAdminBbb) renderAdminBbb();   // Nov 24: BBB preview
     document.body.classList.toggle('ongarb', tab === 'bbb');   // Nov 24: no night picker on the Garbage page (tonight only)
     if (tab === 'bbb' && window.renderBbb) { renderBbb(); if (window.tnAutoClose) tnAutoClose(); }
+    if (tab === 'ctp' && window.tnAutoClose) tnAutoClose();   // Nov 29: CTP sits on Nightly like Garbage
     if (show.indexOf('stats') >= 0 && window.renderStats) renderStats();   // Nov 23: Stats loads its own data (?api=stats)
     if (window.ctpShown) ctpShown(tab);
     var on = document.querySelector('nav.subnav button[data-tab="' + tab + '"]') || document.querySelector('nav.tabbar button[data-tab="' + tab + '"]');
@@ -473,11 +474,11 @@
   }
   document.querySelectorAll('[data-h2h]').forEach(function (b) { b.addEventListener('click', function () { setH2hView(b.getAttribute('data-h2h')); }); });
   setH2hView(store('h2hView'));
-  // Admin lives in the header (admin.js); the CTP tab only shows while a game runs.
+  // Admin lives in the header (admin.js); the CTP pill (Nightly, after Garbage) only shows while a game runs (Nov 29: was a bottom tab).
   window.updateNav = function () {
     document.getElementById('adminbtn').classList.add('hide');   // Nov 25: Admin lives in the header now (admin.js)
     if (window.adminRefresh) adminRefresh();
-    document.getElementById('ctpbtn').classList.toggle('hide', !(window.ctpOn && ctpOn()));
+    document.getElementById('ctppill').classList.toggle('hide', !(window.ctpOn && ctpOn()));
     var tb = document.querySelector('nav.tabbar'); if (tb) { var more = function () { tb.classList.toggle('more', tb.scrollWidth - tb.clientWidth - tb.scrollLeft > 4); }; more(); if (!tb.dataset.mw) { tb.dataset.mw = 1; tb.addEventListener('scroll', more, { passive: true }); window.addEventListener('resize', more); } }
     if (curTab && resolveTab(curTab) !== curTab) showTab(curTab, true);
     if (curTab === 'newsbio' && window.renderBios) renderBios(true);
@@ -2246,23 +2247,23 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=159"></script>
-<script src="settings.js?v=159"></script>
-<script src="admin.js?v=159"></script>
-<script src="flip.js?v=159"></script>
-<script src="match.js?v=159"></script>
-<script src="msg.js?v=159"></script>
-<script src="puttstand.js?v=159"></script>
-<script src="stats.js?v=159"></script>
-<script src="bios.js?v=159"></script>
-<script src="ctp.js?v=159"></script>
-<script src="fine.js?v=159"></script>
-<script src="tonight.js?v=159"></script>
-<script src="scorebar.js?v=159"></script>
-<script src="anim.js?v=159"></script>
-<script src="bbb.js?v=159"></script>
-<script src="earnings.js?v=159"></script>
-<script src="notif.js?v=159"></script>
+<script src="tee.js?v=160"></script>
+<script src="settings.js?v=160"></script>
+<script src="admin.js?v=160"></script>
+<script src="flip.js?v=160"></script>
+<script src="match.js?v=160"></script>
+<script src="msg.js?v=160"></script>
+<script src="puttstand.js?v=160"></script>
+<script src="stats.js?v=160"></script>
+<script src="bios.js?v=160"></script>
+<script src="ctp.js?v=160"></script>
+<script src="fine.js?v=160"></script>
+<script src="tonight.js?v=160"></script>
+<script src="scorebar.js?v=160"></script>
+<script src="anim.js?v=160"></script>
+<script src="bbb.js?v=160"></script>
+<script src="earnings.js?v=160"></script>
+<script src="notif.js?v=160"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

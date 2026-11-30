@@ -239,7 +239,7 @@
     if (!admin()) { box.innerHTML = ''; return; }
     if (on()) {
       box.innerHTML = '<div class="card esw"><div class="esw-top"><b>CTP is running</b><div class="esw-sub">Hole ' + (st ? st.n : '') + (st ? ', pot $' + st.pot : '') + '. Run it from the CTP tab: enter or fix shots, add or remove players, undo, end.</div></div>' +
-        '<button type="button" class="en-save ctp-go" data-gotab="ctp">Open the CTP tab</button></div>';
+        '<button type="button" class="en-save ctp-go" data-gotab="ctp">Open CTP on Nightly</button></div>';
       return;
     }
     var pl = players();
