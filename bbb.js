@@ -129,7 +129,7 @@
     if (past) {   // a past night picked in the Night chip: the saved result, if Garbage was played
       var nsel = document.getElementById('bnsel'), nk = nsel ? nsel.value : '';
       if (!(nk in PAST)) {
-        el.innerHTML = '<div class="card empty">Loading…</div>';
+        el.innerHTML = window.rlLoading ? rlLoading('Loading that night…') : '<div class="card empty">Loading…</div>';
         if (!pastBusy[nk] && window.RL && RL.get) { pastBusy[nk] = true; RL.get('garbage', '&night=' + encodeURIComponent(nk)).then(function (j) { PAST[nk] = j.garbage || null; }, function () {}).then(function () { pastBusy[nk] = false; if (nk in PAST) renderPage(); else el.innerHTML = '<div class="card empty">Couldn\'t load that night.</div>'; }); }
         return;
       }
@@ -137,7 +137,7 @@
       if (!g) { el.innerHTML = '<div class="card empty">No Garbage was played that night.</div>'; return; }
     } else {
       maybeLoad(true);
-      if (!G) { el.innerHTML = '<div class="card empty">' + (gErr || 'Loading…') + '</div>'; return; }
+      if (!G) { el.innerHTML = gErr || !window.rlLoading ? '<div class="card empty">' + (gErr || 'Loading…') + '</div>' : rlLoading('Loading Garbage…'); return; }
       if (!window.bbbOn()) { el.innerHTML = '<div class="card empty">Garbage isn\'t on tonight.</div>' + RULES; return; }
     }
     var s = adapt(g), last = s.holes[s.holes.length - 1], me = meName(), L = leaders(s), top = L.length ? s.pts[L[0]].t : 0;
@@ -233,7 +233,7 @@
   function renderAdmin() {
     var el = document.getElementById('adminbbbbody'); if (!el) return;
     if (!G) maybeLoad(true);
-    if (!G) { el.innerHTML = '<div class="card empty">' + (gErr || 'Loading…') + '</div>'; return; }
+    if (!G) { el.innerHTML = gErr || !window.rlLoading ? '<div class="card empty">' + (gErr || 'Loading…') + '</div>' : rlLoading('Loading Garbage…'); return; }
     var all = G.roster || [], sel = G.players || [], guests = {}, carry = Number(G.carry) || 0, s = G.on ? adapt(G) : null;
     ((d().entry && d().entry.players) || []).forEach(function (p) { if (p.guest) guests[p.name] = 1; });
     var h = (gErr ? '<div class="pv-note"><span>' + e(gErr) + '</span></div>' : '') +
@@ -281,7 +281,7 @@
       snBusy = true;
       RL.get('garbage', '&season=1').then(function (j) { SN = j.nights || []; }, function () { SN = SN || null; }).then(function () { snBusy = false; snAt = Date.now(); if (vis('garbseason')) renderSeason(); });
     }
-    if (!SN) { el.innerHTML = '<div class="card empty">' + (snBusy ? 'Loading…' : 'Couldn\'t load the Garbage season.') + '</div>'; return; }
+    if (!SN) { el.innerHTML = snBusy && window.rlLoading ? rlLoading('Adding up the Garbage season…') : '<div class="card empty">' + (snBusy ? 'Loading…' : 'Couldn\'t load the Garbage season.') + '</div>'; return; }
     var fin = SN.filter(function (x) { return x.status === 'Final'; }).sort(function (a, b) { return a.night < b.night ? 1 : -1; });
     if (!fin.length) { el.innerHTML = '<div class="card empty">No Garbage nights finished yet.<br><small>Season totals start with the first night played.</small></div>' + RULES; return; }
     var T = {}, me = meName(), carry = 0;

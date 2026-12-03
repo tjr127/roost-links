@@ -121,7 +121,7 @@
 
   function render() {
     var el = document.getElementById('earnbody'); if (!el) return;
-    if (!st.nights) { el.innerHTML = '<div class="card empty">Adding up the season…</div>'; return; }
+    if (!st.nights) { el.innerHTML = window.rlLoading ? rlLoading('Adding up the season…') : '<div class="card empty">Adding up the season…</div>'; return; }
     var c = compute(), y = me(), rows = c.members.map(function (p) { return c.T[p]; });
     var SK = { p: function (r) { return r.p; }, won: function (r) { return r.won; }, paid: function (r) { return r.paid; }, net: function (r) { return r.won - r.paid; } };
     // Nov 24: every header sorts; tap the same header again to flip the order.

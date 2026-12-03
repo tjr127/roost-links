@@ -111,6 +111,12 @@
   }
   window.google = { script: { run: runner(null, null) } };
 
+  // Dec 3: loading card with a golf ball rolling into the cup; after 8 s a second line says it's still working (CSS only).
+  window.rlLoading = function (text) {
+    return '<div class="card empty rl-load"><span class="rl-roll" aria-hidden="true"><i></i></span><span>' + esc(text || 'Loading…') + '</span>' +
+      '<small class="rl-slow">Still working. The league sheet is slow right now.</small></div>';
+  };
+
   // ---- What the page asks about the signed-in player ----
   window.RL = {
     user: getAuth,
