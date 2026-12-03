@@ -8,6 +8,8 @@
  */
 (function () {
   var API_URL = 'https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec';
+  // Dec 3: sign-in and the player list go to Supabase first (fast); Apps Script is the fallback.
+  var SB_API = 'https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/api/';
   var AUTH_KEY = 'roostAuth', BROWSE_KEY = 'roostBrowse', TIP_KEY = 'roostTipDone', PLAYERS_KEY = 'roostPlayers';
 
   function ls(k, v) {
@@ -54,6 +56,21 @@
         .catch(function (e) { if (left-- > 0) { if (opt.onRetry) opt.onRetry(); return go(); } throw e; });
     }
     return go().then(check);
+  }
+
+  // Supabase sign-in calls. Only "Supabase didn't answer" (or a server error) sets .net, so the caller can fall back to
+  // Apps Script; a "net" code from Supabase means Supabase answered but the league sheet didn't, so there's no point retrying.
+  function sbCall(route, body, ms) {
+    var ctl = window.AbortController ? new AbortController() : null, t = null;
+    var opts = body ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) } : { cache: 'no-store' };
+    if (ctl) { opts.signal = ctl.signal; t = setTimeout(function () { ctl.abort(); }, ms); }
+    return fetch(SB_API + route, opts).then(function (r) { if (r.status >= 500) throw new Error('server'); return r.json(); }).then(
+      function (j) { clearTimeout(t); return j; },
+      function () { clearTimeout(t); var e = new Error('No answer from Supabase.'); e.net = true; throw e; })
+      .then(function (j) {
+        if (j && !j.ok && j.code === 'net') { var e = new Error(j.error); e.code = 'net'; e.leagueNet = true; throw e; }
+        return check(j);
+      });
   }
 
   // ---- google.script.run stand-in (only the two calls the page makes) ----
@@ -107,7 +124,8 @@
     signIn: function () { showLogin(); },
     signOut: function () {
       var a = getAuth();
-      if (a) apiPost({ action: 'logout', token: a.token }).catch(function () {});
+      // A sign-in through Supabase shares its token with Supabase's copy, so it isn't cancelled on the league sheet.
+      if (a && !a.shared) apiPost({ action: 'logout', token: a.token }).catch(function () {});
       setAuth(null); updateWho(); pushLogout(); updatePush(); showLogin();
     }
   };
@@ -192,7 +210,8 @@
       }, 4000);
       timers.push(slow);
     }
-    apiGet('players', '', { ms: 8000, tries: 3, onRetry: function () { if (here() && !shown) msg('<i class="rl-spin"></i>Slow connection. Trying again…'); } }).then(function (j) {
+    var retry = function () { if (here() && !shown) msg('<i class="rl-spin"></i>Slow connection. Trying again…'); };
+    sbCall('players', null, 6000).catch(function () { retry(); return apiGet('players', '', { ms: 8000, tries: 2, onRetry: retry }); }).then(function (j) {
       ls(PLAYERS_KEY, JSON.stringify(j.players));
       players = j.players;
       if (!here()) return;
@@ -249,11 +268,18 @@
     drawPin('');
     say(word + '…');
     var slow = setTimeout(function () { say('Still ' + word.toLowerCase() + '… slow connection'); }, 4000);
-    // Sign-in is safe to send twice; choosing a new PIN is sent once (a second copy would come back "already has a PIN").
-    apiPost({ action: login ? 'login' : 'setup', name: step.name, pin: step.pin },
-      { ms: 12000, tries: login ? 2 : 1, onRetry: function () { say('Slow connection. Trying again…'); } }).then(function (j) {
+    // Supabase first. Only if Supabase itself doesn't answer, ask the league sheet directly as before
+    // (sign-in is safe to send twice; choosing a new PIN is sent once: a second copy would come back "already has a PIN").
+    var body = { name: step.name, pin: step.pin }, shared = true;
+    sbCall(login ? 'login' : 'setup', body, 30000).catch(function (e) {
+      if (!e.net) throw e;
+      shared = false;
+      say('Slow connection. Trying again…');
+      return apiPost({ action: login ? 'login' : 'setup', name: body.name, pin: body.pin },
+        { ms: 12000, tries: login ? 2 : 1, onRetry: function () { say('Slow connection. Trying again…'); } });
+    }).then(function (j) {
       clearTimeout(slow);
-      setAuth({ name: j.name, token: j.token, admin: !!j.admin });
+      setAuth({ name: j.name, token: j.token, admin: !!j.admin, shared: shared });
       ls(BROWSE_KEY, null);
       ls('me', j.name);
       hideLogin(); updateWho(); pushLogin(j.name); updatePush();
@@ -265,7 +291,7 @@
       if (e.code === 'taken') { step.mode = 'login'; step.first = ''; }
       if (e.code === 'nopin') { step.mode = 'new'; step.first = ''; }
       if (step.mode === 'again') { step.mode = 'new'; step.first = ''; }
-      drawPin(e.net ? 'Couldn\'t reach the league. Check your signal and enter your PIN again.' : (e.message || 'Couldn\'t reach the league sheet. Try again.'), true);
+      drawPin(e.net || e.leagueNet ? 'Couldn\'t reach the league. Check your signal and enter your PIN again.' : (e.message || 'Couldn\'t reach the league sheet. Try again.'), true);
     });
   }
 
