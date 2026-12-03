@@ -8,14 +8,15 @@
   function e(s) { return esc(s); }
   function isAdmin() { var a = window.RL && RL.user(); return !!(a && a.admin); }
   function ic(d) { return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
-  var TITLES = { adminenter: 'Enter scores', adminsched: 'Tee times', adminmsg: 'Message', adminctp: 'Closest to the Pin', adminbbb: 'Garbage' };
+  var TITLES = { adminenter: 'Enter scores', adminsched: 'Tee times', adminmsg: 'Message', adminctp: 'Closest to the Pin', adminbbb: 'Garbage', adminhio: 'Hole in One Fund' };
   var SLIDERS = '<path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>';
   var ICON = {
     adminsched: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     adminenter: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
     adminbbb: '<circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/>',
     adminctp: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-    adminmsg: '<path d="M4 5h16v11H9l-5 4V5z"/>'
+    adminmsg: '<path d="M4 5h16v11H9l-5 4V5z"/>',
+    adminhio: '<path d="M12 3v14"/><path d="M12 3l7 3-7 3"/><ellipse cx="12" cy="19" rx="7" ry="2.2"/>'
   };
   var CHEV = '<svg class="ah-chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   var cur = '';
@@ -73,6 +74,7 @@
         return c && c.on ? 'Running' + (c.hole ? ' · hole ' + c.hole : '') + (c.pot !== undefined && c.pot !== null ? ' · pot $' + c.pot : '') : 'Not running';
       }
       if (tab === 'adminmsg') return 'Push alert to everyone or a few';
+      if (tab === 'adminhio') return window.hioStatus ? hioStatus() : '';
     } catch (x) { console.error(x); }
     return '';
   }
@@ -86,7 +88,7 @@
       html += '<div class="ah-need"><div class="ah-k">Needs you</div><b>' + e(n.k) + '</b><div class="ah-s">' + e(n.s) + '</div>' +
         '<button type="button" class="en-save" ' + n.attr + '>' + e(n.btn) + '</button></div>';
     });
-    html += '<div class="ah-list">' + [['adminsched', 'Tee times and groups'], ['adminenter', 'Enter scores'], ['adminbbb', 'Garbage'], ['adminctp', 'Closest to the Pin'], ['adminmsg', 'Message']].map(function (r) {
+    html += '<div class="ah-list">' + [['adminsched', 'Tee times and groups'], ['adminenter', 'Enter scores'], ['adminbbb', 'Garbage'], ['adminctp', 'Closest to the Pin'], ['adminmsg', 'Message'], ['adminhio', 'Hole in One Fund']].map(function (r) {
       var s = statusOf(r[0]);
       return '<button type="button" class="ah-row" data-gotab="' + r[0] + '"><span class="ah-ic">' + ic(ICON[r[0]]) + '</span>' +
         '<span class="ah-t"><b>' + e(r[1]) + (r[2] ? ' <i class="pv-badge">' + e(r[2]) + '</i>' : '') + '</b>' + (s ? '<small>' + e(s) + '</small>' : '') + '</span>' + CHEV + '</button>';

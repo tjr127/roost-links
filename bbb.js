@@ -303,9 +303,22 @@
       var seg = [['fo', x.fo], ['ct', x.ct], ['lp', x.lp], ['nb', x.nb]].map(function (q) { return q[1] ? '<i class="' + q[0] + '" style="flex:' + q[1] + '">' + fp(q[1]) + '</i>' : ''; }).join(''), net = x.won - x.n;
       return '<div class="gb-r gs-r' + (x.p === me ? ' me' : '') + '" aria-label="' + e(x.p) + ': ' + x.t + ' points, ' + x.fo + ' Furthest Out, ' + x.ct + ' Closest to Pin, ' + x.lp + ' Longest Putt"><span class="gb-p">' + (tie ? 'T' : '') + (better + 1) + '</span><span class="gb-n">' + e(short(x.p)) + '<small>' + x.n + ' night' + (x.n > 1 ? 's' : '') + (x.w ? ' · ' + x.w + ' win' + (x.w > 1 ? 's' : '') : '') + ' · <span class="' + (net > 0 ? 'ern-up' : net < 0 ? 'ern-dn' : 'ern-0') + '">' + (net > 0 ? '+' : '') + usd(net) + '</span></small></span><span class="gb-barw"><span class="gb-bar" style="width:' + Math.round(x.t / mx * 100) + '%">' + seg + '</span></span><b' + (better === 0 ? ' class="a"' : '') + '>' + fp(x.t) + '</b></div>';
     }).join('');
+    // Dec 3: tidy night cards. The Garbage Log's label column can come back as a full date ("Sat Nov 28 2026 00:00:00 GMT…"),
+    // so the date is written from the night key; the round's course is added when the label has one.
+    var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function nightName(x) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(x.night || '')), lab = String(x.label || '');
+      var day = m ? (function () { var d = new Date(+m[1], +m[2] - 1, +m[3]); return WD[d.getDay()] + ' ' + MO[d.getMonth()] + ' ' + d.getDate(); })() : lab;
+      var course = lab.indexOf(' · ') > 0 ? lab.split(' · ').slice(1).join(' · ') : '';
+      return { day: day, course: course };
+    }
+    var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3a3 3 0 0 1-3 3"/><path d="M7 6H4a3 3 0 0 0 3 3"/></svg>';
     var nights = fin.map(function (x) {
-      var win = x.result === 'Win' && x.winners.length === 1 ? x.winners[0] : '', top = win && x.pts[win] ? x.pts[win].t : 0;
-      return '<div class="card ern-n"><div><b>' + e(x.label) + '</b><b class="num">' + (win ? e(short(win)) + ' won $' + x.pot : 'Tie · $' + x.pot + ' carried') + '</b></div><small>' + (x.players || []).length + ' played' + (win ? ' · ' + top + ' points' : x.winners.length ? ' · ' + x.winners.map(function (p) { return e(short(p)); }).join(' & ') + ' tied' : '') + (x.carry ? ' · $' + x.carry + ' carried in' : '') + '</small></div>';
+      var win = x.result === 'Win' && x.winners.length === 1 ? x.winners[0] : '', top = win && x.pts[win] ? x.pts[win].t : 0, nm = nightName(x);
+      var sub = (x.players || []).length + ' played' + (win ? ' · ' + fp(top) + ' pts' : x.winners.length ? ' · ' + x.winners.map(function (p) { return e(short(p)); }).join(' & ') + ' tied' : '') + (x.carry ? ' · $' + x.carry + ' carried in' : '');
+      return '<div class="card gs-night' + (win ? '' : ' tie') + '"><span class="gs-ic">' + (win ? TROPHY : '=') + '</span>' +
+        '<span class="gs-w"><b>' + e(nm.day) + '</b>' + (nm.course ? '<em>' + e(nm.course) + '</em>' : '') + '<small>' + sub + '</small></span>' +
+        '<span class="gs-pay">' + (win ? '<b>' + e(short(win)) + '</b><span>+$' + x.pot + '</span>' : '<b>Tie</b><span>$' + x.pot + ' carried</span>') + '</span></div>';
     }).join('');
     el.innerHTML = lead + '<div class="card gb-c"><div class="gb-ch"><span class="bbb-sh">Season points</span><span class="gb-leg"><i class="gd fo"></i>FO <i class="gd ct"></i>CTP <i class="gd lp"></i>LP</span></div>' + list + '</div>' +
       (carry ? '<div class="gb-st"><span>Pot carried to the next Garbage night</span><span><b>$' + carry + '</b></span></div>' : '') +
