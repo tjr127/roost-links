@@ -1637,3 +1637,23 @@ body.sb-open #enter .en-save { margin-top: 10px; }
 .hio-hist { padding: 12px 14px !important; margin-bottom: 10px; }
 .hio-hist > div:not(.bbb-sh) { display: flex; justify-content: space-between; font-size: 13px; padding: 7px 0; border-top: 1px solid #222a24; } .hio-hist > div:nth-child(2) { border-top: 0; }
 .hio-hist span { color: var(--muted); }
+
+/* Dec 3: slot-machine reels for the Hole in One Fund digits */
+.hio-amt .hio-reel { position: relative; display: inline-block; height: 1.15em; overflow: hidden; vertical-align: top; }
+.hio-amt .hio-reel, .hio-amt span.hio-reel { padding: 1px 4px; }
+.hio-amt .hio-strip { display: flex; flex-direction: column; background: none; border: 0; padding: 0; min-width: 0; text-shadow: inherit;
+  transform: translateY(calc((var(--rows) - 1) * -1.15em)); animation: hio-reel 1.5s cubic-bezier(.12, .62, .22, 1) both; }
+.hio-amt .hio-strip b { display: block; height: 1.15em; font: inherit; line-height: 1.15; filter: blur(0); }
+@keyframes hio-reel {
+  0% { transform: translateY(0); filter: blur(1.2px); }
+  80% { filter: blur(.6px); }
+  92% { transform: translateY(calc((var(--rows) - 1) * -1.15em - .12em)); filter: blur(0); }
+  100% { transform: translateY(calc((var(--rows) - 1) * -1.15em)); filter: blur(0); }
+}
+/* when the last reel lands, the bulbs race and the amount flashes */
+.hio-bulbs.b2 { opacity: 0; }
+.hio.spin .hio-bulbs.b2 { border-color: #fff3c4; filter: drop-shadow(0 0 4px #ffe7a3); animation: hio-race .2s steps(1) 13 both; animation-delay: var(--t0); }
+@keyframes hio-race { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 0; } }
+.hio.spin .hio-amt { animation: hio-win .45s ease 3; animation-delay: calc(2.55s + var(--t0)); }
+@keyframes hio-win { 50% { filter: brightness(1.6) drop-shadow(0 0 8px #ffd27a); } }
+@media (prefers-reduced-motion: reduce) { .hio-amt .hio-strip { animation: none; } .hio.spin .hio-amt { animation: none; } }

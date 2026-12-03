@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=171">
-<link rel="stylesheet" href="theme.css?v=171">
+<link rel="stylesheet" href="app.css?v=172">
+<link rel="stylesheet" href="theme.css?v=172">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=171"></script>
-<script src="app.js?v=171"></script>
-<script src="rules.js?v=171"></script>
+<script src="live.js?v=172"></script>
+<script src="app.js?v=172"></script>
+<script src="rules.js?v=172"></script>
 </head>
 <body>
 <header>
@@ -436,7 +436,7 @@
     }
     if (tab === 'newsbio' && window.renderBios) renderBios();
     if (tab === 'garbseason' && window.renderGarbSeason) renderGarbSeason();   // Nov 25: Season > Garbage
-    if (tab === 'earnings' && window.renderEarnings) renderEarnings();   // Nov 24: Season > Earnings
+    if (tab === 'earnings' && window.renderEarnings) { window.hioSpin = true; renderEarnings(); }   // Nov 24: Season > Earnings (Dec 3: spin the fund's reels)
     if (tab === 'adminbbb' && window.renderAdminBbb) renderAdminBbb();   // Nov 24: BBB preview
     if (tab === 'adminhio' && window.renderHio) renderHio(true);   // Dec 3: Hole in One Fund
     document.body.classList.toggle('ongarb', tab === 'bbb');   // Nov 24: no night picker on the Garbage page (tonight only)
@@ -2249,24 +2249,24 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=171"></script>
-<script src="settings.js?v=171"></script>
-<script src="admin.js?v=171"></script>
-<script src="flip.js?v=171"></script>
-<script src="match.js?v=171"></script>
-<script src="msg.js?v=171"></script>
-<script src="puttstand.js?v=171"></script>
-<script src="stats.js?v=171"></script>
-<script src="bios.js?v=171"></script>
-<script src="ctp.js?v=171"></script>
-<script src="fine.js?v=171"></script>
-<script src="tonight.js?v=171"></script>
-<script src="scorebar.js?v=171"></script>
-<script src="anim.js?v=171"></script>
-<script src="bbb.js?v=171"></script>
-<script src="hio.js?v=171"></script>
-<script src="earnings.js?v=171"></script>
-<script src="notif.js?v=171"></script>
+<script src="tee.js?v=172"></script>
+<script src="settings.js?v=172"></script>
+<script src="admin.js?v=172"></script>
+<script src="flip.js?v=172"></script>
+<script src="match.js?v=172"></script>
+<script src="msg.js?v=172"></script>
+<script src="puttstand.js?v=172"></script>
+<script src="stats.js?v=172"></script>
+<script src="bios.js?v=172"></script>
+<script src="ctp.js?v=172"></script>
+<script src="fine.js?v=172"></script>
+<script src="tonight.js?v=172"></script>
+<script src="scorebar.js?v=172"></script>
+<script src="anim.js?v=172"></script>
+<script src="bbb.js?v=172"></script>
+<script src="hio.js?v=172"></script>
+<script src="earnings.js?v=172"></script>
+<script src="notif.js?v=172"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

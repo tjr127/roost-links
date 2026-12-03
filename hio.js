@@ -37,10 +37,26 @@
   function flush() { var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (x) { console.error(x); } }); }
 
   // ---- The tile (Season > Earning$) ----
+  // Dec 3: the digits spin like slot-machine reels and land on the amount, left to right. They spin when Earning$ is
+  // opened (window.hioSpin, set by the tab switch), not on the one-minute refresh. A re-draw during the spin picks it up
+  // where it was (negative animation delay), so the reels never jump.
+  var SPIN_MS = 2600, spinAt = 0, ROWS = 14;
+  function reel(c, i, t0) {
+    var d = +c, k, strip = '';
+    for (k = 0; k < ROWS - 1; k++) strip += '<b>' + ((d + 3 + k * 7 + i * 3) % 10) + '</b>';
+    strip += '<b>' + d + '</b>';
+    var dur = 1300 + i * 320;
+    return '<span class="hio-reel"><span class="hio-strip" style="--rows:' + ROWS + ';animation-duration:' + dur + 'ms;animation-delay:-' + t0 + 'ms">' + strip + '</span></span>';
+  }
   window.hioTile = function () {
     if (!F) return '';
-    var txt = money(F.amount).slice(1), digits = txt.split('').map(function (c) { return /\d/.test(c) ? '<span>' + c + '</span>' : '<span class="s">' + e(c) + '</span>'; }).join('');
-    return '<div class="hio" role="img" aria-label="Hole in One Fund: ' + e(money(F.amount)) + '. One swing. Every dollar. Yours.">' +
+    if (window.hioSpin) { window.hioSpin = false; spinAt = Date.now(); }
+    var t0 = Date.now() - spinAt, spin = t0 < SPIN_MS, n = 0;
+    var txt = money(F.amount).slice(1), digits = txt.split('').map(function (c) {
+      if (!/\d/.test(c)) return '<span class="s">' + e(c) + '</span>';
+      return spin ? reel(c, n++, t0) : '<span>' + c + '</span>';
+    }).join('');
+    return '<div class="hio' + (spin ? ' spin' : '') + '" style="--t0:-' + (spin ? t0 : 0) + 'ms" role="img" aria-label="Hole in One Fund: ' + e(money(F.amount)) + '. One swing. Every dollar. Yours.">' +
       '<i class="hio-bulbs" aria-hidden="true"></i><i class="hio-bulbs b2" aria-hidden="true"></i>' +
       '<span class="hio-k">★ Hole in One Fund ★</span><span class="hio-tag">One swing. Every dollar. Yours.</span>' +
       '<span class="hio-amt" aria-hidden="true"><span class="s">$</span>' + digits + '</span></div>';
