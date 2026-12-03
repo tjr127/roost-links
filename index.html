@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=172">
-<link rel="stylesheet" href="theme.css?v=172">
+<link rel="stylesheet" href="app.css?v=173">
+<link rel="stylesheet" href="theme.css?v=173">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=172"></script>
-<script src="app.js?v=172"></script>
-<script src="rules.js?v=172"></script>
+<script src="live.js?v=173"></script>
+<script src="app.js?v=173"></script>
+<script src="rules.js?v=173"></script>
 </head>
 <body>
 <header>
@@ -2249,30 +2249,30 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=172"></script>
-<script src="settings.js?v=172"></script>
-<script src="admin.js?v=172"></script>
-<script src="flip.js?v=172"></script>
-<script src="match.js?v=172"></script>
-<script src="msg.js?v=172"></script>
-<script src="puttstand.js?v=172"></script>
-<script src="stats.js?v=172"></script>
-<script src="bios.js?v=172"></script>
-<script src="ctp.js?v=172"></script>
-<script src="fine.js?v=172"></script>
-<script src="tonight.js?v=172"></script>
-<script src="scorebar.js?v=172"></script>
-<script src="anim.js?v=172"></script>
-<script src="bbb.js?v=172"></script>
-<script src="hio.js?v=172"></script>
-<script src="earnings.js?v=172"></script>
-<script src="notif.js?v=172"></script>
+<script src="tee.js?v=173"></script>
+<script src="settings.js?v=173"></script>
+<script src="admin.js?v=173"></script>
+<script src="flip.js?v=173"></script>
+<script src="match.js?v=173"></script>
+<script src="msg.js?v=173"></script>
+<script src="puttstand.js?v=173"></script>
+<script src="stats.js?v=173"></script>
+<script src="bios.js?v=173"></script>
+<script src="ctp.js?v=173"></script>
+<script src="fine.js?v=173"></script>
+<script src="tonight.js?v=173"></script>
+<script src="scorebar.js?v=173"></script>
+<script src="anim.js?v=173"></script>
+<script src="bbb.js?v=173"></script>
+<script src="hio.js?v=173"></script>
+<script src="earnings.js?v=173"></script>
+<script src="notif.js?v=173"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
     function vis(id) { var el = document.getElementById(id); return el && !el.classList.contains('hide'); }
     try {
-      if (vis('earnings') && window.renderEarnings) renderEarnings();
+      if (vis('earnings') && window.renderEarnings) { window.hioSpin = true; renderEarnings(); }   // Dec 3: spin the fund's reels on a cold open too
       if (vis('bbb') && window.renderBbb) { renderBbb(); if (window.tnAutoClose) tnAutoClose(); }
       if (vis('adminbbb') && window.renderAdminBbb) renderAdminBbb();
       if (window.adminShown) { var at = ['adminhome', 'adminsched', 'adminmsg', 'adminctp', 'adminbbb', 'adminhio'].filter(vis)[0] || (window.ADMIN_ENTER ? 'adminenter' : ''); adminShown(at, at ? 'admin' : ''); }

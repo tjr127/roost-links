@@ -121,7 +121,7 @@
 
   function render() {
     var el = document.getElementById('earnbody'); if (!el) return;
-    if (!st.nights) { el.innerHTML = window.rlLoading ? rlLoading('Adding up the season…') : '<div class="card empty">Adding up the season…</div>'; return; }
+    if (!st.nights) { if (el.querySelector('.rl-load')) return; el.__cmp = ''; el.innerHTML = window.rlLoading ? rlLoading('Adding up the season…') : '<div class="card empty">Adding up the season…</div>'; return; }
     var c = compute(), y = me(), rows = c.members.map(function (p) { return c.T[p]; });
     var SK = { p: function (r) { return r.p; }, won: function (r) { return r.won; }, paid: function (r) { return r.paid; }, net: function (r) { return r.won - r.paid; } };
     // Nov 24: every header sorts; tap the same header again to flip the order.
@@ -136,7 +136,7 @@
       var c = typeof x === 'string' ? x.localeCompare(z) : x - z;
       return c * st.dir || a.rk - b.rk;
     });
-    if (st.open && c.T[st.open]) { el.innerHTML = detail(c, c.T[st.open]); return; }
+    if (st.open && c.T[st.open]) { el.__cmp = ''; el.innerHTML = detail(c, c.T[st.open]); return; }
     var hero = '', my = c.T[y];
     if (my) {
       var rk = rows.slice().sort(function (a, b) { return (b.won - b.paid) - (a.won - a.paid); }), pos = rk.filter(function (r) { return r.won - r.paid > my.won - my.paid; }).length + 1, nv = my.won - my.paid;
@@ -160,7 +160,11 @@
       '<small>Entries and prizes are added to everyone\'s Net when the prizes are paid.</small></div>';
     var note = '<div class="ern-note">Net = money won minus money paid in. Counts low net, team game, the nightly putting pot, Garbage and the CTP game. Roost GDP = every dollar spent this season: all buy-ins into every pot (guests too), the season entries and the Hole in One Fund.' +
       (c.noTeam.length ? ' Team game results weren\'t saved for ' + c.noTeam.map(function (x) { return e(String(x.label).split(' · ')[0]); }).join(' and ') + ', so the team game isn\'t counted on ' + (c.noTeam.length > 1 ? 'those nights' : 'that night') + '.' : '') + ' Tap a player for the breakdown.' + (st.err ? ' Couldn\'t reach the server just now; showing what\'s saved on this phone.' : '') + '</div>';
-    el.innerHTML = hero + '<div class="ern-h"><span class="bbb-sh">All players</span>' + seg + '</div><div class="card ern-c">' + tbl + '</div>' + left + note;
+    // Dec 3: skip a re-draw that would change nothing (keeps the bulbs and loading ball from restarting).
+    var html = hero + '<div class="ern-h"><span class="bbb-sh">All players</span>' + seg + '</div><div class="card ern-c">' + tbl + '</div>' + left + note;
+    var cmp = html.replace(/animation-delay:-\d+ms|--t0:-\d+ms/g, '');
+    if (el.__cmp === cmp && !html.match(/hio-reel/) === !el.innerHTML.match(/hio-reel/)) return;
+    el.__cmp = cmp; el.innerHTML = html;
   }
   function detail(c, t) {
     var nv = t.won - t.paid;
