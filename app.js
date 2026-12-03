@@ -35,12 +35,16 @@
       function (j) { clearTimeout(t); return j; },
       function () { clearTimeout(t); var e = new Error('No answer from the league.'); e.net = true; throw e; });
   }
-  // opt: { ms: time limit per try (default 45 s), tries: how many (default 2), onRetry: called before each extra try }
+  // opt: { ms: time limit per try, tries: how many, onRetry: called before each extra try }
+  // Dec 3: Google sometimes never answers a request (40 s+), while asking again usually comes back in 2-3 s. The board
+  // feed ('data', up to ~14 s on a rebuild) keeps 45 s x 2; every other read (garbage, rounds, boardpast, stats, ctp,
+  // nightly) is small, so it gives up after 10 s and tries again, up to 3 times.
   function apiGet(what, extra, opt) {
     opt = opt || {};
-    var left = (opt.tries || 2) - 1;
+    var big = what === 'data';
+    var left = (opt.tries || (big ? 2 : 3)) - 1;
     function go() {
-      return timedJson(API_URL + '?api=' + what + (extra || '') + '&_=' + Date.now(), { cache: 'no-store' }, opt.ms || 45000)
+      return timedJson(API_URL + '?api=' + what + (extra || '') + '&_=' + Date.now(), { cache: 'no-store' }, opt.ms || (big ? 45000 : 10000))
         .catch(function (e) { if (left-- > 0) { if (opt.onRetry) opt.onRetry(); return go(); } throw e; });
     }
     return go().then(check);
