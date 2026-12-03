@@ -6,7 +6,8 @@
  *               Needs the night's Team Log snapshot (kept from Nov 19, 2026) or a TEAM_FIX entry below.
  *   Putting pot $1 a player from Nov 12, Low/High alternating, a tie carries the pot to the next league night.
  *   Season      $70 entry per member (regular season + playoffs prize money, paid at the end).
- * Not in any feed yet, so listed by hand in EXTRA: CTP game money (from the CTP Log tab). Garbage joins once it is scored for real.
+ *   CTP game    From the sheet's CTP Games tab (?api=ctp&games=1, web app v93, Dec 3): each finished game's won / paid per player.
+ *               EXTRA (by hand) is only used for a game the feed doesn't have (matched by game id).
  * Members only (data.standings); guests' buy-ins and wins still count in the pots.
  */
 (function () {
@@ -14,16 +15,17 @@
   var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
   var SEASON_SETTLED = false;   // the $70 entry is counted in Net only once the season and playoff prizes are paid (and added below)
   var TEAM_FIX = {};   // night -> { lowWins, teams: [{ players: 'A/B', score }] } for nights with no Team Log snapshot
-  // Hand-entered rows { n, l, g, p, won, paid }. Nov 20 CTP games were Ty testing (not counted).
+  // Hand-entered rows { n, l, g, p, won, paid, gid }. Nov 20 CTP games were Ty testing (not counted).
+  // The Nov 28 game is also in the CTP Games feed (same id), which wins when it loads; these rows are the fallback.
   // Nov 28 CTP game (5:34-6:49 PM, from the CTP state): pots $10 + $16 to Jack, $19 to Ty; ended with $1 each handed back.
   // paid = won - net for the night (antes and challenge buy-ins, after the hand-back).
   var L28 = 'Sat Nov 28 · Muirfield Village Back 9';
   var EXTRA = [
-    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Ty', won: 19, paid: 13 },
-    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Jack', won: 26, paid: 14 },
-    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Sunderman', won: 0, paid: 12 },
-    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Schertzer', won: 0, paid: 3 },
-    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Tom', won: 0, paid: 3 }
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Ty', won: 19, paid: 13, gid: '1795905242263' },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Jack', won: 26, paid: 14, gid: '1795905242263' },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Sunderman', won: 0, paid: 12, gid: '1795905242263' },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Schertzer', won: 0, paid: 3, gid: '1795905242263' },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Tom', won: 0, paid: 3, gid: '1795905242263' }
   ];
   var st = { nights: null, by: {}, busy: false, sort: 'net', dir: -1, open: '', err: false };
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -37,6 +39,7 @@
     if (st.busy || !window.RL || !RL.get) return;
     st.busy = true;
     RL.get('garbage', '&season=1').then(function (j) { st.garb = j.nights || []; }, function () { st.garb = st.garb || []; }).then(function () { if (st.nights && !st.busy) render(); });   // Nov 25: Garbage nights
+    RL.get('ctp', '&games=1').then(function (j) { st.ctpg = j.games || []; }, function () { st.ctpg = st.ctpg || null; }).then(function () { if (st.nights && !st.busy) render(); });   // Dec 3: CTP games
     RL.get('rounds').then(function (j) {
       st.labels = {}; (j.nights || []).forEach(function (x) { st.labels[x.night] = x.label; });
       st.nights = (j.nights || []).filter(function (x) { return x.type === 'League'; }).sort(function (a, b) { return a.night < b.night ? -1 : 1; });
@@ -92,7 +95,14 @@
       (x.players || []).forEach(function (p) { add(x.night, lab, 'garb', p, p === win ? x.pot : 0, 1); });
       gCarry = win ? 0 : x.pot;
     });
-    EXTRA.forEach(function (x) { add(x.n, x.l, x.g, x.p, x.won, x.paid); });
+    // CTP games (Dec 3): one row per finished game on the sheet's CTP Games tab.
+    var fed = {};
+    (st.ctpg || []).forEach(function (g) {
+      fed[g.id] = true;
+      var lab = (st.labels || {})[g.night] || ('CTP game · ' + g.night);
+      Object.keys(g.net || {}).forEach(function (p) { add(g.night, lab, 'ctp', p, Number((g.won || {})[p]) || 0, Number((g.paid || {})[p]) || 0); });
+    });
+    EXTRA.forEach(function (x) { if (!x.gid || !fed[x.gid]) add(x.n, x.l, x.g, x.p, x.won, x.paid); });
     if (SEASON_SETTLED) members.forEach(function (p) { add('', 'Season entry', 'season', p, 0, BUY.season); });
     var T = {}; members.forEach(function (p) { T[p] = { p: p, won: 0, paid: 0, g: {}, rows: [] }; });
     L.forEach(function (r) { var t = T[r.p]; if (!t) return; t.won += r.won; t.paid += r.paid; var g = t.g[r.g] = t.g[r.g] || { won: 0, paid: 0 }; g.won += r.won; g.paid += r.paid; t.rows.push(r); });

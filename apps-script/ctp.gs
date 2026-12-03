@@ -12,6 +12,7 @@
 // Each finished hole is also written to the "CTP Log" tab.
 // Wiring (Web.gs):
 //   - apiGet_: `else if (p.api === 'ctp') out = { ok: true, ctp: ctpView_() };`  (fast: no board build)
+//     Dec 3 (web app v93): `else if (p.api === 'ctp') out = p.games ? { ok: true, games: ctpGames_() } : { ok: true, ctp: ctpView_() };`
 //   - doPost (perf.gs part): `if (isAction && b.action === 'ctp') return apiJson_(apiCtp_(b));` with 'ctp' added to the
 //     list of actions that don't bust the board (start/end bust it themselves).
 //   - getBoardData: `try { d.ctp = ctpBrief_(); } catch (x) { console.error(x); }` so the app knows to show the tab.
@@ -467,6 +468,7 @@ function apiCtp0_(b) {
     if (raw && b.op !== 'start') props.setProperty('CTP_UNDO0', out.pre || raw); else for (var u = 0; u < CTP_UNDO_N_; u++) props.deleteProperty('CTP_UNDO' + u);
     props.setProperty(CTP_KEY_, s);
     if (out.res && out.res.r) try { ctpLogHole_(out.st, out.res); } catch (e) { console.error(e); }
+    if (was && !out.st.on) try { ctpGameSave_(out.st); } catch (e) { console.error(e); }   // Dec 3: CTP Games tab
     if (was !== out.st.on) boardBust_();
     return { ok: true, ctp: ctpViewOf_(out.st), result: out.res };
   } finally { lock.releaseLock(); }
@@ -488,4 +490,71 @@ function ctpLogHole_(st, res) {
       (c.free ? '; free shot ' + (c.free.g === 1 && c.free.ft != null ? ctpFt_(c.free.ft) : 'missed') : '');
   });
   sh.appendRow([new Date(res.t), st.id, res.n, label, res.w || (res.tied || []).join(' & '), res.ft == null ? '' : ctpFt_(res.ft), res.pot, shots]);
+}
+
+// ---------- CTP Games tab (Dec 3, 2026) ----------
+// One row per finished game, written when Ty ends CTP (and again if an Undo reopens it and it's ended again).
+// Won comes from the game's CTP Log rows (pots of holes won); Paid = Won - Net (antes and challenge buy-ins, after any
+// hand-back at the end). The app's Season > Earning$ reads them with GET ?api=ctp&games=1. Delete a row to leave a game out.
+var CTP_GAMES_TAB_ = 'CTP Games';
+
+function ctpGamesSheet_(ss, make) {
+  var sh = ss.getSheetByName(CTP_GAMES_TAB_);
+  if (!sh && make) {
+    sh = ss.insertSheet(CTP_GAMES_TAB_);
+    sh.appendRow(['Game', 'Night', 'Started', 'Ended', 'Players', 'Net', 'Won', 'Paid', 'Handed back']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function ctpWonFromLog_(ss, id) {
+  var sh = ss.getSheetByName(CTP_LOG_TAB_), won = {};
+  if (!sh || sh.getLastRow() < 2) return won;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues().forEach(function (r) {
+    if (String(r[1]) !== String(id) && String(Number(r[1])) !== String(Number(id))) return;
+    if (String(r[3]) !== 'Win' || !r[4]) return;
+    var w = String(r[4]);
+    won[w] = (won[w] || 0) + (Number(r[6]) || 0);
+  });
+  return won;
+}
+
+function ctpGameSave_(st) {
+  if (!st || st.on || !st.id || !st.ended) return;
+  var ss = SpreadsheetApp.getActive() || SpreadsheetApp.openById(LEAGUE_SHEET_ID), tz = ss.getSpreadsheetTimeZone();
+  var sh = ctpGamesSheet_(ss, true), money = st.money || {}, won = ctpWonFromLog_(ss, st.id), paid = {};
+  var names = Object.keys(money);
+  Object.keys(won).forEach(function (p) { if (names.indexOf(p) < 0) names.push(p); });
+  names.forEach(function (p) { paid[p] = Math.round(((won[p] || 0) - (money[p] || 0)) * 100) / 100; });
+  var t0 = new Date(Number(st.started) || Number(st.id));
+  var vals = ['\'' + st.id, '\'' + Utilities.formatDate(t0, tz, 'yyyy-MM-dd'), t0, new Date(Number(st.ended)), names.join(', '),
+    JSON.stringify(money), JSON.stringify(won), JSON.stringify(paid), JSON.stringify(st.refund || {})];
+  var last = sh.getLastRow(), row = 0;
+  if (last > 1) {
+    var ids = sh.getRange(2, 1, last - 1, 1).getDisplayValues();
+    for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(st.id)) { row = i + 2; break; }
+  }
+  if (row) sh.getRange(row, 1, 1, vals.length).setValues([vals]); else sh.appendRow(vals);
+}
+
+/** GET ?api=ctp&games=1 : every saved game. Saves the last game first if it ended but isn't on the tab yet. */
+function ctpGames_() {
+  var ss = SpreadsheetApp.getActive() || SpreadsheetApp.openById(LEAGUE_SHEET_ID), tz = ss.getSpreadsheetTimeZone();
+  var st = ctpLoad_(), sh = ctpGamesSheet_(ss, false);
+  if (st && !st.on && st.ended && st.id) {
+    var have = !!sh && sh.getLastRow() > 1 && sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues()
+      .some(function (r) { return String(r[0]) === String(st.id); });
+    if (!have) {
+      var lock = LockService.getScriptLock();
+      if (lock.tryLock(5000)) { try { ctpGameSave_(st); } finally { lock.releaseLock(); } }
+      sh = ctpGamesSheet_(ss, false);
+    }
+  }
+  if (!sh || sh.getLastRow() < 2) return [];
+  function j(x) { try { return JSON.parse(String(x || '{}')); } catch (e) { return {}; } }
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().filter(function (r) { return r[0] !== ''; }).map(function (r) {
+    var night = r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : String(r[1]);
+    return { id: String(r[0]), night: night, players: String(r[4]).split(', ').filter(String), net: j(r[5]), won: j(r[6]), paid: j(r[7]) };
+  });
 }
