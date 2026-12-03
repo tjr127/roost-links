@@ -1070,6 +1070,16 @@ body.ongarb #bnrow .fsort { display: none !important; }
 .ern-up { color: var(--win); } .ern-dn { color: var(--loss, #F28B7C); } .ern-0 { color: var(--muted); }
 .ern-hero small { margin-top: 3px; } .ern-hero.dn { background: #2a1a17; border-color: var(--loss, #F28B7C); } .ern-hero.dn .gb-k, .ern-hero.dn .gb-big { color: var(--loss, #F28B7C); }
 .ern-hero .gb-big { font-size: 30px; }
+/* Dec 3: Your season (left 2/3) + Roost GDP (right 1/3) */
+.ern-top2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 10px; align-items: stretch; }
+.ern-top2.solo { grid-template-columns: 1fr; }
+.ern-top2 > .gb-lead { margin-bottom: 0; padding: 12px 12px; min-width: 0; }
+.ern-top2 > .gb-lead .gb-big { font-size: 26px; }
+.ern-top2 > .gb-lead small { overflow-wrap: anywhere; }
+#earnbody .card.ern-gdp { margin: 0; padding: 12px 10px; border: 1px solid #3d5a73; background: #151d24; border-radius: 14px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.ern-gdp .gb-k { color: #8fbbe0; white-space: nowrap; }
+.ern-gdp b { display: block; font: 700 24px 'Space Grotesk', sans-serif; color: var(--ink); line-height: 1.1; margin: 4px 0 3px; }
+.ern-gdp small { display: block; font-size: 11px; color: var(--muted); line-height: 1.4; white-space: nowrap; }
 .ern-h { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 6px; } .ern-h .bbb-sh { margin: 0; }
 .ern-seg { display: inline-flex; background: var(--card, #181E1A); border: 1px solid #252D28; border-radius: 99px; padding: 3px; }
 .ern-seg button { background: none; border: 0; color: var(--muted); font: 500 12px Inter, sans-serif; padding: 7px 14px; border-radius: 99px; cursor: pointer; }

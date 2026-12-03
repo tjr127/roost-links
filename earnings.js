@@ -106,7 +106,11 @@
     if (SEASON_SETTLED) members.forEach(function (p) { add('', 'Season entry', 'season', p, 0, BUY.season); });
     var T = {}; members.forEach(function (p) { T[p] = { p: p, won: 0, paid: 0, g: {}, rows: [] }; });
     L.forEach(function (r) { var t = T[r.p]; if (!t) return; t.won += r.won; t.paid += r.paid; var g = t.g[r.g] = t.g[r.g] || { won: 0, paid: 0 }; g.won += r.won; g.paid += r.paid; t.rows.push(r); });
-    return { members: members, T: T, carry: carry, gCarry: gCarry, noTeam: noTeam };
+    // Roost GDP (Dec 3, Ty): like GDP's spending approach, every dollar spent this season: all buy-ins into every pot
+    // (guests too) plus the season entries. Winnings aren't added on top: they're the same dollars changing hands.
+    var spent = 0; L.forEach(function (r) { if (r.g !== 'season') spent += r.paid; });
+    var gdp = { games: spent, entries: BUY.season * members.length };
+    return { members: members, T: T, carry: carry, gCarry: gCarry, noTeam: noTeam, gdp: gdp };
   }
   function seasonProj(p) {   // regular-season money if it ended today (ties on points share the places they cover)
     var s = ((window.data || {}).standings || []).filter(function (x) { return num(x.pts) !== null; }), mine = s.filter(function (x) { return x.player === p; })[0]; if (!mine) return null;
@@ -141,6 +145,9 @@
       var myr = rows.filter(function (r) { return r.p === y; })[0]; if (myr && myr.pll) pos = myr.pll;
       hero = '<div class="gb-lead ern-hero' + (nv >= 0 ? ' fin' : ' dn') + '"><div><span class="gb-k">Your season · ' + e(y) + '</span><small>Won ' + usd(my.won) + ' · paid in ' + usd(my.paid) + '</small><small>' + pos + ' of ' + rows.length + (bn && bn.v > 0 ? ' · best night ' + e(String(bn.l).split(' · ')[0]) + ' (+' + usd(bn.v) + ')' : '') + '</small></div><div class="gb-big">' + (nv > 0 ? '+' : nv < 0 ? '−' : '') + usd(nv) + '<small>net</small></div></div>';
     }
+    var gd = c.gdp, gdpT = '<div class="card ern-gdp"><span class="gb-k">Roost GDP</span><b>$' + Math.round(gd.games + gd.entries).toLocaleString('en-US') + '</b>' +
+      '<small>' + usd(gd.games) + ' games</small><small>' + usd(gd.entries) + ' entries</small></div>';
+    hero = '<div class="ern-top2' + (hero ? '' : ' solo') + '">' + hero + gdpT + '</div>';
     var seg = '';
     function th(k, lab, cls) { var on = st.sort === k; return '<th' + (cls ? ' class="' + cls + '"' : '') + (on ? ' aria-sort="' + (st.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-earnsort="' + k + '"' + (on ? ' class="on"' : '') + '>' + lab + (on ? (st.dir > 0 ? ' ▲' : ' ▼') : '') + '</button></th>'; }
     var tbl = '<table class="ern-t"><tr>' + th('rk', '#', 'l p') + th('p', 'Player', 'l') + th('won', 'Won') + th('paid', 'Paid in') + th('net', 'Net') + '</tr>' + rows.map(function (r, i) {
@@ -151,7 +158,7 @@
       '<div class="card ern-left"><div class="bbb-sh">Season prize pool</div><div><span>Entry: ' + usd(BUY.season) + ' × ' + c.members.length + ' players, all paid <i class="ern-ok">✓</i></span><b>' + usd(pool) + '</b></div>' +
       '<div class="sub"><span>Regular season (1st / 2nd / 3rd)</span><span>' + usd(SEASON_PAY[0] + SEASON_PAY[1] + SEASON_PAY[2]) + '</span></div><div class="sub"><span>Playoffs</span><span>' + usd(PLAYOFF_POOL) + '</span></div>' +
       '<small>Entries and prizes are added to everyone\'s Net when the prizes are paid.</small></div>';
-    var note = '<div class="ern-note">Net = money won minus money paid in. Counts low net, team game, the nightly putting pot and Garbage. No CTP game money has been played for yet.' +
+    var note = '<div class="ern-note">Net = money won minus money paid in. Counts low net, team game, the nightly putting pot, Garbage and the CTP game. Roost GDP = every dollar spent this season: all buy-ins into every pot (guests too) plus the season entries.' +
       (c.noTeam.length ? ' Team game results weren\'t saved for ' + c.noTeam.map(function (x) { return e(String(x.label).split(' · ')[0]); }).join(' and ') + ', so the team game isn\'t counted on ' + (c.noTeam.length > 1 ? 'those nights' : 'that night') + '.' : '') + ' Tap a player for the breakdown.' + (st.err ? ' Couldn\'t reach the server just now; showing what\'s saved on this phone.' : '') + '</div>';
     el.innerHTML = hero + '<div class="ern-h"><span class="bbb-sh">All players</span>' + seg + '</div><div class="card ern-c">' + tbl + '</div>' + left + note;
   }
