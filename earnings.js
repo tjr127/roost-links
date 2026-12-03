@@ -14,7 +14,17 @@
   var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
   var SEASON_SETTLED = false;   // the $70 entry is counted in Net only once the season and playoff prizes are paid (and added below)
   var TEAM_FIX = {};   // night -> { lowWins, teams: [{ players: 'A/B', score }] } for nights with no Team Log snapshot
-  var EXTRA = [];   // hand-entered rows { n, l, g, p, won, paid }. Nov 20 CTP games were Ty testing: no CTP money has been won or lost yet.
+  // Hand-entered rows { n, l, g, p, won, paid }. Nov 20 CTP games were Ty testing (not counted).
+  // Nov 28 CTP game (5:34-6:49 PM, from the CTP state): pots $10 + $16 to Jack, $19 to Ty; ended with $1 each handed back.
+  // paid = won - net for the night (antes and challenge buy-ins, after the hand-back).
+  var L28 = 'Sat Nov 28 · Muirfield Village Back 9';
+  var EXTRA = [
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Ty', won: 19, paid: 13 },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Jack', won: 26, paid: 14 },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Sunderman', won: 0, paid: 12 },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Schertzer', won: 0, paid: 3 },
+    { n: '2026-11-28', l: L28, g: 'ctp', p: 'Tom', won: 0, paid: 3 }
+  ];
   var st = { nights: null, by: {}, busy: false, sort: 'net', dir: -1, open: '', err: false };
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function num(v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); }
