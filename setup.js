@@ -11,7 +11,10 @@
   var FDESC = { own: 'Everyone plays his own ball', scr: 'Everyone hits, team plays the best shot', sha: 'Best drive, then own ball in', alt: 'Partners take turns, one ball' };
   var GAMES = [['Min', 1], ['Max', 1], ['Sum', 1], ['Avg', 1], ['Vegas', 2], ['Reverse Vegas', 2], ['3 Man Vegas', 3], ['Alt-Min-Max', 1], ['Min-Max', 1], ['Vegas Bird Flip', 2], ['Daytona', 2], ['Money Ball', 2], ['Team Skins - Best Ball', 1], ['Team Skins - Combined Score', 1], ['Low Ball/Low Total', 2]];
   var TOP = ['Min', 'Vegas', 'Daytona', 'Money Ball', 'Team Skins - Best Ball', 'Low Ball/Low Total'];
-  var GNOTE = { 'Min': 'Best ball', 'Max': 'Worst ball', 'Sum': 'Everyone counts', 'Avg': 'Team average' };
+  // Dec 4 (Ty): the sheet's game 'Min' is shown as 'Best ball' everywhere in the app.
+  var GNAME = { 'Min': 'Best ball' };
+  function gn(g) { return GNAME[g] || g; }
+  var GNOTE = { 'Min': 'Lowest score counts', 'Max': 'Worst ball', 'Sum': 'Everyone counts', 'Avg': 'Team average' };
   var SPLITS = {
     own: { 3: [[2, 1]], 4: [[2, 2]], 5: [[3, 2]] },
     alt: { 4: [[2, 2]], 6: [[2, 2, 2]], 8: [[2, 2, 2, 2]] },
@@ -158,10 +161,10 @@
       var shown = TOP.concat(moreOpen ? GAMES.map(function (x) { return x[0]; }).filter(function (g) { return TOP.indexOf(g) < 0; }) : []);
       out += h(c.own ? 'Team game' : 'Team score') + '<div class="su-grid2">' + shown.map(function (g) {
         var m = c.minOf(g);
-        return opt('game:' + g, g, m > c.minTeam ? 'Needs ' + m + ' a side' : GNOTE[g] || (m > 1 ? m + '+ a side' : 'Any size'), c.game === g, m > c.minTeam);
+        return opt('game:' + g, gn(g), m > c.minTeam ? 'Needs ' + m + ' a side' : GNOTE[g] || (m > 1 ? m + '+ a side' : 'Any size'), c.game === g, m > c.minTeam);
       }).join('') + '</div><button type="button" class="su-link" data-su="more">' + (moreOpen ? 'Fewer games' : 'More games (' + (GAMES.length - TOP.length) + ')') + '</button>';
       out += h('Count with') + '<div class="su-row2">' + opt('count:net', c.gross ? 'Gross strokes' : 'Net strokes', '', S.count !== 'stable') + opt('count:stable', 'Stableford points', '', S.count === 'stable') + '</div>';
-      out += '<div class="su-lock">' + e(c.won) + (c.auto ? ' · set by ' + e(c.game) : '') + '</div>';
+      out += '<div class="su-lock">' + e(c.won) + (c.auto ? ' · set by ' + e(gn(c.game)) : '') + '</div>';
     }
     out += h('Over') + '<div class="su-row2">' + opt('x', 'Whole round', 'One bet', true) + opt('x', S.nine === '18' ? '6-6-6' : '3-3-3', 'Coming soon', false, true) + '</div>';
     return out;
@@ -175,7 +178,7 @@
   }
   function moneyRows(c) {
     var rows = [];
-    if (c.sides !== 'none') rows.push({ id: 'team', name: 'Team · ' + (c.needsScore ? c.game : FMT[c.fmt]), how: splitName(c.split) + ' · ' + c.won.toLowerCase() + ' · on ' + c.word, payout: 'Winning team splits the pot' });
+    if (c.sides !== 'none') rows.push({ id: 'team', name: 'Team · ' + (c.needsScore ? gn(c.game) : FMT[c.fmt]), how: splitName(c.split) + ' · ' + c.won.toLowerCase() + ' · on ' + c.word, payout: 'Winning team splits the pot' });
     if (c.low) rows.push({ id: 'low', name: c.gross ? 'Low gross' : 'Low net', how: 'Lowest ' + (c.gross ? 'gross' : 'net') + ' takes it', payout: 'Winner takes the pot' });
     return rows;
   }
@@ -234,7 +237,7 @@
       var tn = (cfg.teams || []).map(function (t) { return t.join(' & '); }).join('  ·  ');
       out += '<div class="card su-rev"><div><span>Format</span><b>' + e(FMT[cfg.fmt] || cfg.fmt) + '</b></div>' +
         '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
-        (cfg.game ? '<div><span>Team game</span><b>' + e(cfg.game === 'Min' ? 'Best ball' : cfg.game) + ' · $' + cfg.pots.team + ' a man</b></div>' : '') +
+        (cfg.game ? '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man</b></div>' : '') +
         (cfg.pots.low ? '<div><span>Low net</span><b>$' + cfg.pots.low + ' a man</b></div>' : '') +
         (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') + '</div>' +
         '<button type="button" class="en-save" data-su="start">Change the setup</button>' +
@@ -273,7 +276,7 @@
   window.setupStatus = function () {
     var cfg = D().night;
     if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Set up a casual night';
-    return (FMT[cfg.fmt] || '') + (cfg.game ? ' · ' + cfg.game : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '');
+    return (FMT[cfg.fmt] || '') + (cfg.game ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '');
   };
 
   function post(body, done) {

@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=179">
-<link rel="stylesheet" href="theme.css?v=179">
+<link rel="stylesheet" href="app.css?v=180">
+<link rel="stylesheet" href="theme.css?v=180">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=179"></script>
-<script src="app.js?v=179"></script>
-<script src="rules.js?v=179"></script>
+<script src="live.js?v=180"></script>
+<script src="app.js?v=180"></script>
+<script src="rules.js?v=180"></script>
 </head>
 <body>
 <header>
@@ -2169,7 +2169,7 @@ function renderField() {
     var g = d.teamGame || {};
     var tdx = d.teamDetail || {};
     // Dec 4: a night set up in Admin > Night setup names its format here (Shamble) and explains it.
-    var ncf = d.night && d.night.fmt === 'sha' ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + g.game, gDesc = g.desc || '', gPre = '', gSub = '';
+    var ncf = d.night && d.night.fmt === 'sha' ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + (g.game === 'Min' ? 'best ball' : g.game), gDesc = g.desc || '', gPre = '', gSub = '';
     if (ncf && g.game) {
       var ncNet = ncf.hcp !== 'gross', ncPct = Math.round((ncf.allow || 1) * 100), ncPot = ncf.pots && ncf.pots.team, ncTb = ncf.tb || [];
       var ncTie = (ncf.tie && ncf.tie.team) === 'split' ? 'A tie splits the pot.' :
@@ -2284,25 +2284,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=179"></script>
-<script src="settings.js?v=179"></script>
-<script src="admin.js?v=179"></script>
-<script src="flip.js?v=179"></script>
-<script src="match.js?v=179"></script>
-<script src="msg.js?v=179"></script>
-<script src="puttstand.js?v=179"></script>
-<script src="stats.js?v=179"></script>
-<script src="bios.js?v=179"></script>
-<script src="ctp.js?v=179"></script>
-<script src="fine.js?v=179"></script>
-<script src="tonight.js?v=179"></script>
-<script src="scorebar.js?v=179"></script>
-<script src="anim.js?v=179"></script>
-<script src="bbb.js?v=179"></script>
-<script src="hio.js?v=179"></script>
-<script src="setup.js?v=179"></script>
-<script src="earnings.js?v=179"></script>
-<script src="notif.js?v=179"></script>
+<script src="tee.js?v=180"></script>
+<script src="settings.js?v=180"></script>
+<script src="admin.js?v=180"></script>
+<script src="flip.js?v=180"></script>
+<script src="match.js?v=180"></script>
+<script src="msg.js?v=180"></script>
+<script src="puttstand.js?v=180"></script>
+<script src="stats.js?v=180"></script>
+<script src="bios.js?v=180"></script>
+<script src="ctp.js?v=180"></script>
+<script src="fine.js?v=180"></script>
+<script src="tonight.js?v=180"></script>
+<script src="scorebar.js?v=180"></script>
+<script src="anim.js?v=180"></script>
+<script src="bbb.js?v=180"></script>
+<script src="hio.js?v=180"></script>
+<script src="setup.js?v=180"></script>
+<script src="earnings.js?v=180"></script>
+<script src="notif.js?v=180"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
