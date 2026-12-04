@@ -91,6 +91,45 @@
     return tile('bbb', 'Garbage', big, sub, fin && youLead && lead.length === 1 ? 'win' : '');
   }
 
+  // Your night (Ty, Dec 4): one total across the night's pots once it's over: what you won minus what you paid in.
+  // Low net, team game, the nightly putting pot ($1, league nights) and Garbage ($1). Same rules as the tiles above;
+  // a pot that pushes or carries over counts as paid in and not won.
+  function nightMoney(d, y) {
+    var n = (d.cards || []).length, won = 0, paid = 0, parts = [];
+    if (!y || !(d.cards || []).some(function (c) { return c.name === y; })) return null;
+    function add(lab, w, pd) { if (!pd && !w) return; won += w; paid += pd; parts.push(lab); }
+    var bl = potOf(d, 'low');
+    if (bl > 0 && !teamOnly(d)) {
+      var f = (d.field || []).filter(function (x) { return num(x.net) !== null; }), low = f.length ? Math.min.apply(null, f.map(function (x) { return num(x.net); })) : null;
+      var lw = f.filter(function (x) { return num(x.net) === low; }).map(function (x) { return x.player; });
+      add('low net', lw.indexOf(y) >= 0 ? bl * n / lw.length : 0, bl);
+    }
+    var bt = potOf(d, 'team'), td = d.teamDetail, teams = (td && td.teams) || [];
+    if (bt > 0 && teams.length && (d.teams || []).length) {
+      var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0];
+      if (tr) add('team', mine && tr.winners.indexOf(mine) >= 0 ? tr.share : 0, bt);
+    }
+    var pc = d.putts;
+    if (d.roundType !== 'Casual' && pc && pc.tonight) {
+      var hi = pc.mode === 'High', pf = (d.field || []).filter(function (x) { return num(x.putts) !== null; });
+      var bp = pf.length ? (hi ? Math.max : Math.min).apply(null, pf.map(function (x) { return num(x.putts); })) : null;
+      var pw = pf.filter(function (x) { return num(x.putts) === bp; }).map(function (x) { return x.player; });
+      add('putts', pw.length === 1 && pw[0] === y && !(pc.result && pc.result.tie) ? Number(pc.pot) || 0 : 0, 1);
+    }
+    if (window.bbbOn && bbbOn() && window.bbbState) {
+      var g = bbbState();
+      if (g.ps.indexOf(y) >= 0) {
+        var top = g.order.length ? g.pts[g.order[0]].t : 0, gl = g.order.filter(function (q) { return g.pts[q].t === top && top > 0; });
+        add('Garbage', g.final && gl.length === 1 && gl[0] === y ? Number(g.pot) || 0 : 0, 1);
+      }
+    }
+    return paid || won ? { won: won, paid: paid, net: won - paid, parts: parts } : null;
+  }
+  function nightTile(d, y) {
+    var m = nightMoney(d, y); if (!m) return '';
+    var big = (m.net > 0.004 ? '+' : m.net < -0.004 ? '−' : '') + money(Math.abs(m.net));
+    return tile('night', 'Money', big, 'Won ' + money(m.won) + ' · paid in ' + money(m.paid) + ' (' + m.parts.join(', ') + ')', m.net > 0.004 ? 'win' : m.net < -0.004 ? 'loss' : '');
+  }
   // Payouts (Ty, Nov 24): $5 a player for low net (winner takes all, ties split) and $5 a player for the team game
   // (winning team splits it by team size). Team ties: lowest combined net, then lowest combined putts; say so.
   var BUYIN = 5;
@@ -227,6 +266,7 @@
     if (!teamOnly(d)) out.push(netTile(d, y, done));   // Dec 4: Scramble / Shamble / Alt Shot nights are team only
     out.push(bb ? scoreT : (done ? '' : teeT) || '');
     if (!done && !y) out.push(teeT);
+    if (y && done) out.push(nightTile(d, y));   // Dec 4: one total for the night's money
     if (y) out.push(seasonTile(d, y));
     return out;
   }
@@ -273,7 +313,7 @@
       window.scrollTo(0, 0); setTimeout(function () { window.scrollTo(0, 0); }, 60); setTimeout(function () { window.scrollTo(0, 0); }, 350);
       return;
     }
-    var tab = { match: 'tonight', team: 'teams', pot: 'field', tee: 'schedule', score: 'field', net: 'field', season: 'standings' }[k];
-    if (tab && window.showTab) { showTab(tab); if (k !== 'tee' && k !== 'season') { var el = document.querySelector(k === 'match' ? '.match.mine' : k === 'pot' || k === 'net' || k === 'score' ? '#fieldcard' : '#teamlist'); if (el && el.scrollIntoView) try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {} } else window.scrollTo(0, 0); }
+    var tab = { match: 'tonight', team: 'teams', pot: 'field', tee: 'schedule', score: 'field', net: 'field', season: 'standings', night: 'earnings' }[k];
+    if (tab && window.showTab) { showTab(tab); if (k !== 'tee' && k !== 'season' && k !== 'night') { var el = document.querySelector(k === 'match' ? '.match.mine' : k === 'pot' || k === 'net' || k === 'score' ? '#fieldcard' : '#teamlist'); if (el && el.scrollIntoView) try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {} } else window.scrollTo(0, 0); }
   });
 })();
