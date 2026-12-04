@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=175">
-<link rel="stylesheet" href="theme.css?v=175">
+<link rel="stylesheet" href="app.css?v=176">
+<link rel="stylesheet" href="theme.css?v=176">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=175"></script>
-<script src="app.js?v=175"></script>
-<script src="rules.js?v=175"></script>
+<script src="live.js?v=176"></script>
+<script src="app.js?v=176"></script>
+<script src="rules.js?v=176"></script>
 </head>
 <body>
 <header>
@@ -2251,25 +2251,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=175"></script>
-<script src="settings.js?v=175"></script>
-<script src="admin.js?v=175"></script>
-<script src="flip.js?v=175"></script>
-<script src="match.js?v=175"></script>
-<script src="msg.js?v=175"></script>
-<script src="puttstand.js?v=175"></script>
-<script src="stats.js?v=175"></script>
-<script src="bios.js?v=175"></script>
-<script src="ctp.js?v=175"></script>
-<script src="fine.js?v=175"></script>
-<script src="tonight.js?v=175"></script>
-<script src="scorebar.js?v=175"></script>
-<script src="anim.js?v=175"></script>
-<script src="bbb.js?v=175"></script>
-<script src="hio.js?v=175"></script>
-<script src="setup.js?v=175"></script>
-<script src="earnings.js?v=175"></script>
-<script src="notif.js?v=175"></script>
+<script src="tee.js?v=176"></script>
+<script src="settings.js?v=176"></script>
+<script src="admin.js?v=176"></script>
+<script src="flip.js?v=176"></script>
+<script src="match.js?v=176"></script>
+<script src="msg.js?v=176"></script>
+<script src="puttstand.js?v=176"></script>
+<script src="stats.js?v=176"></script>
+<script src="bios.js?v=176"></script>
+<script src="ctp.js?v=176"></script>
+<script src="fine.js?v=176"></script>
+<script src="tonight.js?v=176"></script>
+<script src="scorebar.js?v=176"></script>
+<script src="anim.js?v=176"></script>
+<script src="bbb.js?v=176"></script>
+<script src="hio.js?v=176"></script>
+<script src="setup.js?v=176"></script>
+<script src="earnings.js?v=176"></script>
+<script src="notif.js?v=176"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
@@ -2278,6 +2278,7 @@ function renderField() {
       if (vis('earnings') && window.renderEarnings) renderEarnings();
       if (vis('bbb') && window.renderBbb) { renderBbb(); if (window.tnAutoClose) tnAutoClose(); }
       if (vis('adminbbb') && window.renderAdminBbb) renderAdminBbb();
+      if (vis('adminsetup') && window.renderSetup) renderSetup(true);   // Dec 4: redraw Night setup after a reload
       if (window.adminShown) { var at = ['adminhome', 'adminsched', 'adminmsg', 'adminctp', 'adminbbb', 'adminhio', 'adminsetup'].filter(vis)[0] || (window.ADMIN_ENTER ? 'adminenter' : ''); adminShown(at, at ? 'admin' : ''); }
       if (vis('newsbio') && window.renderBios) renderBios();
       if (window.ctpShown) { var lt = null; try { lt = localStorage.getItem('tab'); } catch (x) {} if (lt === 'ctp' || lt === 'adminctp') ctpShown(lt); }

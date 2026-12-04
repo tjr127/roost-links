@@ -268,6 +268,8 @@
     if (freshView) { view = 'home'; note = ''; }
     el.innerHTML = view === 'wiz' && S ? wizard() : home();
   };
+  // After a data refresh: redraw the summary screen (never the wizard, so nothing typed is lost).
+  window.setupRefresh = function () { var sec = document.getElementById('adminsetup'); if (sec && !sec.classList.contains('hide') && view !== 'wiz' && !busy) renderSetup(); };
   window.setupStatus = function () {
     var cfg = D().night;
     if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Set up a casual night';

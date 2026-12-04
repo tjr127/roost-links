@@ -150,5 +150,5 @@
     if (tab === 'adminhome') renderAdminHome();
   };
   // Called after every data refresh and on sign-in / sign-out.
-  window.adminRefresh = function () { headBtn(); if (cur === 'adminhome') renderAdminHome(); };
+  window.adminRefresh = function () { headBtn(); if (cur === 'adminhome') renderAdminHome(); if (cur === 'adminsetup' && window.setupRefresh) setupRefresh(); };
 })();
