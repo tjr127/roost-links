@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=178">
-<link rel="stylesheet" href="theme.css?v=178">
+<link rel="stylesheet" href="app.css?v=179">
+<link rel="stylesheet" href="theme.css?v=179">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=178"></script>
-<script src="app.js?v=178"></script>
-<script src="rules.js?v=178"></script>
+<script src="live.js?v=179"></script>
+<script src="app.js?v=179"></script>
+<script src="rules.js?v=179"></script>
 </head>
 <body>
 <header>
@@ -1777,6 +1777,7 @@ function renderTeams(d) {
   // Dec 4 (Ty): say plainly that each row is one team of partners, not a matchup.
   var tsz = o.list.map(function (t) { return (t.players || []).length; }), tsame = tsz.every(function (n) { return n === tsz[0]; });
   var thead = '<div class="tcount">' + o.list.length + ' teams' + (tsame && tsz[0] ? ' of ' + tsz[0] : '') + ' · each row is one team playing together</div>';
+  if (d.night && d.night.fmt === 'sha') thead = '';   // the game card above already says it
   listEl.innerHTML = thead + cnt + o.list.map(function (t) {
     var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
     return '<div class="card tbasic tacc' + (open ? ' open' : '') + '"><div class="trow tap' + (r && r.place === 1 ? ' first' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '"><span class="tpl' + (r && r.place <= 3 ? ' m' + r.place : '') + '">' + (r ? tdPlaceText(r) : '–') + '</span>' +
@@ -2168,13 +2169,16 @@ function renderField() {
     var g = d.teamGame || {};
     var tdx = d.teamDetail || {};
     // Dec 4: a night set up in Admin > Night setup names its format here (Shamble) and explains it.
-    var ncf = d.night && d.night.fmt === 'sha' ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + g.game, gDesc = g.desc || '', gPre = '';
+    var ncf = d.night && d.night.fmt === 'sha' ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + g.game, gDesc = g.desc || '', gPre = '', gSub = '';
     if (ncf && g.game) {
       var ncNet = ncf.hcp !== 'gross', ncPct = Math.round((ncf.allow || 1) * 100), ncPot = ncf.pots && ncf.pots.team, ncTb = ncf.tb || [];
       var ncTie = (ncf.tie && ncf.tie.team) === 'split' ? 'A tie splits the pot.' :
         'A tie goes to ' + ncTb.map(function (k) { return k === 'putts' ? 'the team with fewer putts' : k === 'net' ? 'the lower team net total' : k === 'split' ? 'a split pot' : ''; }).filter(Boolean).join(', then ') + '.';
       gTitle = 'Shamble';
-      gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts.' + (ncPot ? ' $' + ncPot + ' a man, winning team takes the pot.' : '');
+      var ncTeams = (tdx.teams || []).filter(function (t) { return (t.players || []).length; }), ncSz = ncTeams.map(function (t) { return t.players.length; });
+      var ncGame = { Min: 'best ball', Max: 'worst ball', Sum: 'combined score', Avg: 'team average' }[g.game] || g.game;
+      gSub = (ncNet ? 'Net ' : 'Gross ') + ncGame + (ncTeams.length ? ' · ' + ncTeams.length + ' teams' + (ncSz.every(function (n) { return n === ncSz[0]; }) ? ' of ' + ncSz[0] : '') : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
+      gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts' + (ncNet && ncPct < 100 ? ', with everyone getting ' + ncPct + '% of his handicap' : '') + '.' + (ncPot ? ' Winning team takes the pot.' : '');
       gPre = '<div class="rl-sec"><p><b>How a shamble works</b></p>' +
         '<p>1. Everybody on the team hits a tee shot.</p>' +
         '<p>2. The team picks the best drive. Everyone plays their next shot from that spot.</p>' +
@@ -2187,6 +2191,7 @@ function renderField() {
     document.getElementById('gameinfo').innerHTML = g.game ?
       '<div class="card gamecard"><button type="button" class="grow" id="grulesbtn" aria-expanded="' + !!window.rulesOpen + '" aria-controls="grules">' +
       '<span class="gname">' + esc(gTitle) + '</span><span class="gmore">' + (window.rulesOpen ? 'Hide rules ▴' : 'Rules ›') + '</span></button>' +
+      (gSub ? '<div class="gsub">' + esc(gSub) + '</div>' : '') +
       (gDesc ? '<div class="gdesc">' + esc(gDesc) + '</div>' : '') +
       '<div class="grules' + (window.rulesOpen ? '' : ' hide') + '" id="grules">' + gPre + (ncf ? '' : (window.gameRules ? gameRules(g.game, g.scoring, tdx.minPlayers, tdx.counted) : '')) + '</div></div>' : '';
 
@@ -2279,25 +2284,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=178"></script>
-<script src="settings.js?v=178"></script>
-<script src="admin.js?v=178"></script>
-<script src="flip.js?v=178"></script>
-<script src="match.js?v=178"></script>
-<script src="msg.js?v=178"></script>
-<script src="puttstand.js?v=178"></script>
-<script src="stats.js?v=178"></script>
-<script src="bios.js?v=178"></script>
-<script src="ctp.js?v=178"></script>
-<script src="fine.js?v=178"></script>
-<script src="tonight.js?v=178"></script>
-<script src="scorebar.js?v=178"></script>
-<script src="anim.js?v=178"></script>
-<script src="bbb.js?v=178"></script>
-<script src="hio.js?v=178"></script>
-<script src="setup.js?v=178"></script>
-<script src="earnings.js?v=178"></script>
-<script src="notif.js?v=178"></script>
+<script src="tee.js?v=179"></script>
+<script src="settings.js?v=179"></script>
+<script src="admin.js?v=179"></script>
+<script src="flip.js?v=179"></script>
+<script src="match.js?v=179"></script>
+<script src="msg.js?v=179"></script>
+<script src="puttstand.js?v=179"></script>
+<script src="stats.js?v=179"></script>
+<script src="bios.js?v=179"></script>
+<script src="ctp.js?v=179"></script>
+<script src="fine.js?v=179"></script>
+<script src="tonight.js?v=179"></script>
+<script src="scorebar.js?v=179"></script>
+<script src="anim.js?v=179"></script>
+<script src="bbb.js?v=179"></script>
+<script src="hio.js?v=179"></script>
+<script src="setup.js?v=179"></script>
+<script src="earnings.js?v=179"></script>
+<script src="notif.js?v=179"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
