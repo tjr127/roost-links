@@ -42,10 +42,11 @@
     RL.get('ctp', '&games=1').then(function (j) { st.ctpg = j.games || []; }, function () { st.ctpg = st.ctpg || null; }).then(function () { if (st.nights && !st.busy) render(); });   // Dec 3: CTP games
     RL.get('rounds').then(function (j) {
       st.labels = {}; (j.nights || []).forEach(function (x) { st.labels[x.night] = x.label; });
-      st.nights = (j.nights || []).filter(function (x) { return x.type === 'League'; }).sort(function (a, b) { return a.night < b.night ? -1 : 1; });
+      st.nights = (j.nights || []).filter(function (x) { return x.type === 'League' || x.type === 'Casual'; }).sort(function (a, b) { return a.night < b.night ? -1 : 1; });
       return Promise.all(st.nights.map(function (x, i) {
         var c = null; try { c = JSON.parse(ls('earn:' + x.night) || 'null'); } catch (z) {}
         var newest = i >= st.nights.length - 2;   // older nights never change; the last two are re-read every 10 minutes
+        if (x.type === 'Casual' && c && c.d && !(c.d.team && c.d.team.cfg) && Date.now() - c.at > 600000) c = null;   // a casual night's setup arrives when Ty finishes the night
         if (c && c.d && (!newest || Date.now() - c.at < 600000)) { st.by[x.night] = c.d; return null; }
         if (c && c.d) st.by[x.night] = c.d;
         return RL.get('boardpast', '&night=' + encodeURIComponent(x.night)).then(function (d) { if (d && d.field) { st.by[x.night] = d; ls('earn:' + x.night, JSON.stringify({ d: d, at: Date.now() })); } }, function () {});
@@ -60,27 +61,33 @@
     (st.nights || []).forEach(function (x) {
       var b = st.by[x.night], f = (b && b.field) || []; if (!f.length) return;
       var names = f.map(function (r) { return r.player; }), n = names.length, by = {}; f.forEach(function (r) { by[r.player] = r; });
+      // Dec 4: a casual night only has money if it was set up in Admin > Night setup (its team snapshot carries cfg):
+      // pots and the tie rule come from that setup, and there's no putting pot.
+      var cas = x.type === 'Casual', cfg = cas ? (b.team && b.team.cfg) : null;
+      if (cas && !cfg) return;
+      var buyNet = cas ? Number((cfg.pots || {}).low) || 0 : BUY.net, buyTeam = cas ? Number((cfg.pots || {}).team) || 0 : BUY.team;
+      var tbKeys = cas ? ((cfg.tie || {}).team === 'split' ? [] : (cfg.tb || []).filter(function (k) { return k === 'net' || k === 'putts'; })) : ['net', 'putts'];
       // low net
       var nets = f.filter(function (r) { return num(r.net) !== null; }), low = Math.min.apply(null, nets.map(function (r) { return num(r.net); }));
       var nw = nets.filter(function (r) { return num(r.net) === low; }).map(function (r) { return r.player; });
-      names.forEach(function (p) { add(x.night, x.label, 'net', p, nw.indexOf(p) >= 0 ? BUY.net * n / nw.length : 0, BUY.net); });
+      if (buyNet) names.forEach(function (p) { add(x.night, x.label, 'net', p, nw.indexOf(p) >= 0 ? buyNet * n / nw.length : 0, buyNet); });
       // team game
       var tm = (b && b.team) || TEAM_FIX[x.night];
-      if (tm && tm.teams && tm.teams.length) {
+      if (cas && !buyTeam) { /* no team pot that night */ } else if (tm && tm.teams && tm.teams.length) {
         var sc = tm.teams.map(function (t) { return num(t.score); }).filter(function (v) { return v !== null; }), low = tm.game && window.teamLowWins ? window.teamLowWins(tm.game, tm.scoring) : tm.lowWins !== false, best = low ? Math.min.apply(null, sc) : Math.max.apply(null, sc);
         var top = tm.teams.filter(function (t) { return num(t.score) === best; });
-        ['net', 'putts'].forEach(function (k) {
+        tbKeys.forEach(function (k) {
           if (top.length < 2) return;
           var v = top.map(function (t) { var s = 0, ok = true; String(t.players).split('/').forEach(function (p) { var q = by[p.trim()], z = q ? num(q[k]) : null; if (z === null) ok = false; else s += z; }); return ok ? s : null; });
           if (v.some(function (z) { return z === null; })) return;
           var m = Math.min.apply(null, v); top = top.filter(function (t, i) { return v[i] === m; });
         });
-        var share = {}; top.forEach(function (t) { var ps = String(t.players).split('/').map(function (p) { return p.trim(); }); ps.forEach(function (p) { share[p] = (share[p] || 0) + BUY.team * n / top.length / ps.length; }); });
-        names.forEach(function (p) { add(x.night, x.label, 'team', p, share[p] || 0, BUY.team); });
+        var share = {}; top.forEach(function (t) { var ps = String(t.players).split('/').map(function (p) { return p.trim(); }); ps.forEach(function (p) { share[p] = (share[p] || 0) + buyTeam * n / top.length / ps.length; }); });
+        names.forEach(function (p) { add(x.night, x.label, 'team', p, share[p] || 0, buyTeam); });
       } else noTeam.push(x);
       // nightly putting pot
       var pf = f.filter(function (r) { return num(r.putts) !== null; });
-      if (x.night >= PUTT_START && pf.length) {
+      if (!cas && x.night >= PUTT_START && pf.length) {
         var high = pIdx % 2 === 1; pIdx++;
         var pot = carry + BUY.putt * n, pv = pf.map(function (r) { return num(r.putts); }), bestP = high ? Math.max.apply(null, pv) : Math.min.apply(null, pv);
         var pw = pf.filter(function (r) { return num(r.putts) === bestP; }).map(function (r) { return r.player; });
@@ -158,7 +165,7 @@
       '<div class="card ern-left"><div class="bbb-sh">Season prize pool</div><div><span>Entry: ' + usd(BUY.season) + ' × ' + c.members.length + ' players, all paid <i class="ern-ok">✓</i></span><b>' + usd(pool) + '</b></div>' +
       '<div class="sub"><span>Regular season (1st / 2nd / 3rd)</span><span>' + usd(SEASON_PAY[0] + SEASON_PAY[1] + SEASON_PAY[2]) + '</span></div><div class="sub"><span>Playoffs</span><span>' + usd(PLAYOFF_POOL) + '</span></div>' +
       '<small>Entries and prizes are added to everyone\'s Net when the prizes are paid.</small></div>';
-    var note = '<div class="ern-note">Net = money won minus money paid in. Counts low net, team game, the nightly putting pot, Garbage and the CTP game. Roost GDP = every dollar spent this season: all buy-ins into every pot (guests too), the season entries and the Hole in One Fund.' +
+    var note = '<div class="ern-note">Net = money won minus money paid in. Counts low net, team game, the nightly putting pot, Garbage, the CTP game and the pots on casual nights. Roost GDP = every dollar spent this season: all buy-ins into every pot (guests too), the season entries and the Hole in One Fund.' +
       (c.noTeam.length ? ' Team game results weren\'t saved for ' + c.noTeam.map(function (x) { return e(String(x.label).split(' · ')[0]); }).join(' and ') + ', so the team game isn\'t counted on ' + (c.noTeam.length > 1 ? 'those nights' : 'that night') + '.' : '') + ' Tap a player for the breakdown.' + (st.err ? ' Couldn\'t reach the server just now; showing what\'s saved on this phone.' : '') + '</div>';
     el.innerHTML = hero + '<div class="ern-h"><span class="bbb-sh">All players</span>' + seg + '</div><div class="card ern-c">' + tbl + '</div>' + left + note;
   }
