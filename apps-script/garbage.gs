@@ -207,7 +207,7 @@ function garbCompute_(players, holeNums, log, cfgOver, closed, nbCfg) {
   return st;
 }
 /** Best of the night (Ty, Nov 28 / Dec 4): each player's best in each category over the whole round, best first.
- *  fo  Furthest Out: his longest shot onto the green, in yards (par 3 tee shots count; a mulligan replay doesn't).
+ *  fo  Furthest Out: his longest shot onto the green on a par 4 or 5, in yards (a mulligan replay doesn't count).
  *  ct  Closest to Pin: his closest finish with a shot from off the green (a chip-in is 0; the longer chip-in ranks first).
  *  lp  Longest Putt: his longest putt holed in one. If nobody one-putted all night: the longest first putt of a two-putt (two: true).
  *  Rows: { p, v (yards), n (hole) } plus chip / from on ct and two on lp. */
@@ -216,7 +216,9 @@ function garbBests_(facts) {
     var by = {}; list.forEach(function (f) { if (!by[f.p] || better(f, by[f.p])) by[f.p] = f; });
     return Object.keys(by).map(function (p) { return by[p]; }).sort(function (a, b) { return better(a, b) ? -1 : better(b, a) ? 1 : (a.p < b.p ? -1 : 1); });
   }
-  var fo = top(facts.filter(function (f) { return f.replay === false && f.start > 0; }), function (a, b) { return a.start > b.start; })
+  // Dec 4 (Ty): par 3 tee shots don't count for Furthest Out here either (unfair to the shorter tees), so the board's
+  // number one is always the night-bonus winner.
+  var fo = top(facts.filter(function (f) { return f.replay === false && f.start > 0 && Number(f.par) >= 4; }), function (a, b) { return a.start > b.start; })
     .map(function (f) { return { p: f.p, v: Math.round(f.start * 10) / 10, n: f.n }; });
   var ct = top(facts, function (a, b) { return a.prox < b.prox || (a.prox === b.prox && a.chip && b.chip && a.start > b.start); })
     .map(function (f) { var o = { p: f.p, v: f.prox, n: f.n }; if (f.chip) { o.chip = true; o.from = Math.round(f.start); } return o; });
