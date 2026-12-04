@@ -140,7 +140,10 @@
   function teamOnly(d) { var c = nightCfg(d); return !!(c && c.fmt && c.fmt !== 'own'); }
   function money(v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
   function fieldOf(d, n) { return (d.field || []).filter(function (x) { return x.player === n; })[0] || {}; }
-  function teamSum(d, t, k) { var s = 0, ok = true; (t.players || []).forEach(function (p) { var v = num(fieldOf(d, p.name)[k]); if (v === null) ok = false; else s += v; }); return ok ? s : null; }
+  function teamSum(d, t, k) {
+    // Scramble: every partner's row holds the team's number, so take it once (teams can be different sizes).
+    var c0 = nightCfg(d); if (c0 && c0.fmt === 'scr') { var f0 = (t.players || [])[0]; return f0 ? num(fieldOf(d, f0.name)[k]) : null; }
+    var s = 0, ok = true; (t.players || []).forEach(function (p) { var v = num(fieldOf(d, p.name)[k]); if (v === null) ok = false; else s += v; }); return ok ? s : null; }
   function teamResult(d) {
     var td = d.teamDetail, teams = (td && td.teams) || []; if (!teams.length || !window.tdOrder) return null;
     var r = tdOrder(td).rank, top = teams.filter(function (t) { return r[t.name] && r[t.name].place === 1; });
@@ -235,19 +238,20 @@
           var gt = fr && num(fr.gross) !== null ? num(fr.gross) : q.sg, nt = fr && num(fr.net) !== null ? num(fr.net) : null;
           var nd = (d.posted || fin) && nt !== null ? nt - q.pg : (q.nn ? q.sn - q.pn : null);
           var big = tpHtml(gt - q.pg, gt, fin) + ' <span class="tn-u">gross</span>' + (nd !== null ? ' · ' + tpHtml(nd, nt !== null ? nt : q.sn, fin) + ' <span class="tn-u">net</span>' : '');
-          scoreT = tile('score', 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Yet to Start');
+          scoreT = tile('score', (nightCfg(d) || {}).fmt === 'scr' ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Yet to Start');
         }
       }
       var c = T && T.confirmed, grp = c ? ((c.early || []).indexOf(y) >= 0 ? 'Early' : (c.late || []).indexOf(y) >= 0 ? 'Late' : '') : '';
       var card = (d.cards || []).filter(function (x) { return x.name === y; })[0], tees = card && card.tees ? e(card.tees) + ' tees' : '';
       if (grp) teeT = tile('tee', 'Tee time', grp + ' · ' + e((T.times || {})[grp] || ''), tees);
-      else if (tees) teeT = tile('tee', 'Tees', tees, card.hcp !== undefined && card.hcp !== '' ? 'Course handicap ' + e(card.hcp) : '');
+      else if (tees) teeT = tile('tee', 'Tees', tees, card.hcp !== undefined && card.hcp !== '' ? ((nightCfg(d) || {}).fmt === 'scr' ? 'Team handicap ' : 'Course handicap ') + e(card.hcp) : '');
     }
     var td = d.teamDetail, teams = (td && td.teams) || [];
     if (!teams.length || !(d.teams || []).length) out.push(teamTbd(d));
     else {
       var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0] : null;
-      var game = e(((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());   // Dec 4 (Ty): Min reads as best ball
+      var game = e(((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());
+      if ((nightCfg(d) || {}).fmt === 'scr') game = (nightCfg(d).hcp === 'gross' ? 'Gross' : 'Net') + ' scramble';   // Dec 4 (Ty): Min reads as best ball
       if (mine && window.tdOrder) {
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
         var mates = mine.players.map(function (p) { return p.name; }).filter(function (n) { return n !== y; });

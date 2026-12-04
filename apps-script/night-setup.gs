@@ -5,7 +5,7 @@
 //
 // cfg = { night, fmt: 'own'|'sha'|'scr'|'alt', hcp: 'net'|'gross', allow: 0..1 (handicap allowance),
 //         sides: 'none'|'fixed', game, count: 'net'|'stable', pots: { team, low }, tie: { team, low },
-//         tb: ['putts'|'net'|'split', ...], teams: [[names], ...], by, at }
+//         tb: ['putts'|'net'|'split', ...], teams: [[names], ...], thc: [team handicaps, Scramble only], by, at }
 //
 // What a save writes: Tonight B7 = Casual, B3 nine, A10:A25 players, B8 handicap % (blank = 100%; Tonight
 // column D multiplies the course handicap by it); Team Game B1 scoring, B2 Total, B3 game, team blocks.
@@ -56,6 +56,7 @@ function apiNight_(b) {
       if (b.op === 'clear') {
         apiProps_().deleteProperty(NIGHT_KEY_);
         t.getRange('B8').clearContent();
+        scrClearHcps_(t);
         return { ok: true, night: null };
       }
       if (b.op !== 'save') return { ok: false, error: 'Unknown night request' };
@@ -66,12 +67,13 @@ function apiNight_(b) {
       if (players.length > 16) return { ok: false, error: 'Tonight holds 16 players at most.' };
       if (!(t.getRange('B1').getValue() instanceof Date)) return { ok: false, error: 'Tonight has no date yet. Set the date and course on the Tonight tab first.' };
       var fmt = ['own', 'sha', 'scr', 'alt'].indexOf(c.fmt) >= 0 ? c.fmt : 'own';
-      if (fmt === 'scr' || fmt === 'alt') return { ok: false, error: 'Scramble and Alt Shot setup is not switched on yet.' };
+      if (fmt === 'alt') return { ok: false, error: 'Alt Shot setup is not switched on yet.' };
       var teams = (b.teams || []).map(function (tm) { return (tm || []).map(String).filter(function (x) { return players.indexOf(x) >= 0; }).slice(0, 4); })
         .filter(function (tm) { return tm.length; }).slice(0, 5);
       var sides = teams.length ? 'fixed' : 'none';
       if (fmt !== 'own' && teams.length < 2) return { ok: false, error: 'A team format needs at least 2 teams.' };
-      var game = sides === 'none' ? '' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
+      if (fmt === 'scr' && teams.some(function (tm) { return tm.length < 2; })) return { ok: false, error: 'Every scramble team needs at least 2 players.' };
+      var game = sides === 'none' ? '' : fmt === 'scr' ? 'Min' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
 
       var cur = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
       var hasScores = t.getRange('E10:V25').getDisplayValues().some(function (r) { return r.some(function (x) { return x !== ''; }); });
@@ -87,10 +89,14 @@ function apiNight_(b) {
       t.getRange('B7').setValue('Casual');
 
       var hcp = c.hcp === 'gross' ? 'gross' : 'net';
-      var allow = hcp === 'gross' ? 0 : nightNum_(c.allow, 0, 1, 1);
+      var allow = hcp === 'gross' ? 0 : fmt === 'scr' ? 1 : nightNum_(c.allow, 0, 1, 1);
       if (allow === 1) t.getRange('B8').clearContent(); else t.getRange('B8').setValue(allow);
+      // Scramble, net: every teammate plays off the team handicap (scramble.gs). Anything else: no override.
+      var thc = null;
+      if (fmt === 'scr' && hcp === 'net') thc = scrWriteHcps_(t, teams); else scrClearHcps_(t);
 
-      tg.getRange('B1').setValue(c.count === 'stable' ? 'Stableford' : 'Net');
+      var stable = c.count === 'stable' && fmt !== 'scr';
+      tg.getRange('B1').setValue(stable ? 'Stableford' : 'Net');
       tg.getRange('B2').setValue('Total');
       if (game) tg.getRange('B3').setValue(game); else tg.getRange('B3').clearContent();
       NIGHT_TEAM_ROWS_.forEach(function (row, k) {
@@ -103,12 +109,13 @@ function apiNight_(b) {
       var tb = (c.tb || []).filter(function (x) { return ['putts', 'net', 'split'].indexOf(x) >= 0; });
       var cfg = {
         night: agentNight_(t), fmt: fmt, hcp: hcp, allow: allow, sides: sides, game: game,
-        count: c.count === 'stable' ? 'stable' : 'net',
+        count: stable ? 'stable' : 'net',
         pots: { team: sides === 'none' ? 0 : nightNum_(pots.team, 0, 50, 5), low: fmt === 'own' ? nightNum_(pots.low, 0, 50, 0) : 0 },
         tie: { team: tie.team === 'split' ? 'split' : 'tb', low: 'split' },
         tb: tb.length ? tb : ['putts', 'split'],
         teams: teams, by: user.name, at: new Date().toISOString()
       };
+      if (thc) cfg.thc = thc;
       apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
       SpreadsheetApp.flush();
       return { ok: true, night: cfg };

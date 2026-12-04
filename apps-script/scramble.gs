@@ -1,0 +1,149 @@
+// ===================================================================
+// Scramble (Dec 4, 2026): a Night setup format (cfg.fmt = 'scr'). Played in GSPro's own Scramble mode.
+// What GSPro writes is in project doc gspro-team-modes.md; the short version:
+//   - every player gets his own records and his own finishing score on each hole, and there is no team field;
+//   - a player whose shot finishes on the green is auto-putted at once, but that putt-out is VOID if the team
+//     then plays another full shot (they picked a different ball);
+//   - a teammate who never played the last shot gets a copy "holed" record at the team's score.
+// So the team score = the lowest finishing score among teammates whose finish still stands.
+//
+// How it is stored: once a team has finished a hole, the TEAM score is written to every teammate's cell on
+// Tonight (and one GSPro Log row each, with the team's putts). The Team Game tab then runs as Min on Net, and
+// every teammate's course handicap (Tonight column D) is the team handicap, so Net = team gross - team strokes.
+//
+// Team handicap = USGA scramble allowances on each player's course handicap for tonight's tees, low to high:
+//   2 players 35% / 15%;  3 players 30% / 20% / 10%;  4 players 25% / 20% / 15% / 10%;  rounded to a whole number.
+// It is written to Tonight AF10:AF25 with a stamp in AF8 ("scr:<yyyy-mm-dd>"); column D uses AF only while the
+// stamp matches the date in B1, so an old override can never leak into another night.
+//
+// Wired in live Web.gs:
+//   agentSave_: right after the key check ->  if (req.scrTest) return scrTest_(req);
+//               after `names`/`alias` are read -> holesIn = scrAgentHoles_(ss, holesIn, req.swings, names, lower, alias, curseOn);
+//   apiNight_ (night-setup.gs): op 'save' writes the team handicaps (scrWriteHcps_) and keeps them in cfg.thc.
+//   apiSave_:  a score typed on a phone on a Scramble night goes to every teammate (scrMates_).
+// The score agent (GolfScoreAgent.ps1) sends `swings`: [{ player, hole, m }] where m = the stroke number of the
+// player's last full (non-putt) swing on that hole, and `copy: true` on a hole that ended with a copy record.
+// ===================================================================
+var SCR_ALLOW_ = { 1: [1], 2: [0.35, 0.15], 3: [0.30, 0.20, 0.10], 4: [0.25, 0.20, 0.15, 0.10] };
+
+/** Round like the sheet's ROUND (halves away from zero). */
+function scrRound_(x) { x = Math.round(x * 1000) / 1000; return x < 0 ? -Math.round(-x) : Math.round(x); }
+
+/** Team handicap from the players' course handicaps (any order). */
+function scrTeamHcp_(chs) {
+  var v = chs.map(Number).filter(function (x) { return !isNaN(x); }).sort(function (a, b) { return a - b; });
+  var al = SCR_ALLOW_[v.length] || [], t = 0;
+  for (var i = 0; i < v.length; i++) t += v[i] * (al[i] || 0);
+  return scrRound_(t);
+}
+
+/**
+ * Turn the agent's per-player finished holes into team holes.
+ *   holesIn: the agent's holes (player, hole, gross, putts, curse, copy, ...)
+ *   swings:  [{ player, hole, m }]. Without them (an agent older than Dec 4) no team hole is saved, because a void
+ *            putt-out could be saved as the team score and then stick.
+ *   teams:   [[canonical names], ...]
+ *   canon:   function (agentName) -> canonical name or '' (not on tonight's card)
+ *   curseOn: cursed putts switch
+ * Returns holes for the main save loop: one per teammate with the team's score. Holes of players who are on no
+ * team pass through untouched. A team's hole is left out until it is finished and every finish stands.
+ */
+function scrHoles_(holesIn, swings, teams, canon, curseOn) {
+  var teamOf = {}, out = [], by = {}, m = {}, seen = {};
+  teams.forEach(function (tm, i) { tm.forEach(function (p) { teamOf[p] = i; }); });
+  (holesIn || []).forEach(function (h) {
+    var p = canon(h.player);
+    if (!p || !(p in teamOf)) { out.push(h); return; }
+    by[p + '|' + Number(h.hole)] = h;
+    seen[teamOf[p] + '|' + Number(h.hole)] = true;
+  });
+  var haveSw = !!(swings && swings.length);
+  (swings || []).forEach(function (s) { var p = canon(s.player); if (p) m[p + '|' + Number(s.hole)] = Number(s.m) || 0; });
+  Object.keys(seen).forEach(function (k) {
+    var ti = Number(k.split('|')[0]), hole = Number(k.split('|')[1]), tm = teams[ti];
+    var hs = tm.map(function (p) { return by[p + '|' + hole]; });
+    if (!haveSw || hs.some(function (h) { return !h; })) return;           // old agent, or someone hasn't finished
+    var M = null;
+    if (haveSw) { M = 0; tm.forEach(function (p) { M = Math.max(M, m[p + '|' + hole] || 0); }); }
+    var bad = false, cands = [];
+    hs.forEach(function (h, i) {
+      var g = Number(h.gross), own = m[tm[i] + '|' + hole] || 0;
+      // The finish stands if it came after the team's last full swing, or was holed with that swing (chip-in).
+      if (M !== null && !(g > M || (g === M && own === g))) { bad = true; return; }
+      if (h.copy) return;                                                    // a copy of the team's score, not his own putt-out
+      var hp = Number(h.putts) || 0, cz = Number(h.curse);
+      cz = (curseOn && (cz === 4 || cz === 5) && hp === 3) ? cz : 0;
+      var putts = M !== null ? Math.max(0, g - M) : hp;
+      cands.push({ h: h, p: tm[i], raw: g, eff: g + (cz ? cz - 3 : 0), cz: cz, putts: cz ? cz : putts });
+    });
+    if (bad || !cands.length) return;                                        // still in play
+    cands.sort(function (a, b) { return a.eff - b.eff || a.putts - b.putts; });
+    var w = cands[0];
+    var label = 'Hole ' + hole + '  ' + tm.join(' / ') + '  ' + w.eff + ' (scramble, ' + w.p + '\'s ball, ' + (w.putts === 1 ? '1 putt' : w.putts + ' putts') + ')';
+    tm.forEach(function (p, i) {
+      var mine = p === w.p;
+      out.push({ round: hs[i].round, player: p, hole: hole, par: w.h.par, scr: 1,
+        gross: mine ? w.raw : w.eff, putts: mine && w.cz ? 3 : w.putts, curse: mine ? w.cz : 0,
+        firstPuttFt: mine ? w.h.firstPuttFt : undefined, mulligans: 0, penalties: 0, text: label });
+    });
+  });
+  return out;
+}
+
+/** agentSave_ hook: on a Scramble night swap the agent's holes for team holes; any other night returns them as sent. */
+function scrAgentHoles_(ss, holesIn, swings, names, lower, alias, curseOn) {
+  try {
+    var cfg = nightCfgNow_(ss);
+    if (!cfg || cfg.fmt !== 'scr' || !cfg.teams || !cfg.teams.length) return holesIn;
+    var canon = function (n) {
+      var k = String(n || '').trim().toLowerCase(), r = lower.indexOf(k);
+      if (r < 0 && alias[k]) r = lower.indexOf(alias[k]);
+      return r < 0 ? '' : names[r];
+    };
+    return scrHoles_(holesIn, swings, cfg.teams, canon, curseOn);
+  } catch (e) { console.error(e); return holesIn; }
+}
+
+/** Dry run for testing (agent key needed): POST { key, scrTest: { teams, curse }, holes, swings } -> the team holes, nothing saved. */
+function scrTest_(req) {
+  var t = req.scrTest || {};
+  return { ok: true, test: true, holes: scrHoles_(req.holes || [], req.swings || null, t.teams || [], function (n) { return String(n || '').trim(); }, !!t.curse) };
+}
+
+/** Night setup save: work out each team's handicap from Tonight and write the override column. Returns [hcp per team]. */
+function scrWriteHcps_(t, teams) {
+  if (t.getMaxColumns() < 32) t.insertColumnsAfter(t.getMaxColumns(), 32 - t.getMaxColumns());
+  SpreadsheetApp.flush();
+  var names = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); });
+  var idx = t.getRange('C10:C25').getValues(), rs = t.getRange('AD10:AE25').getValues();
+  var holes = Number(t.getRange('B4').getValue()), par = Number(t.getRange('B5').getValue());
+  var ch = {}, missing = [];
+  names.forEach(function (n, i) {
+    if (!n) return;
+    var ix = idx[i][0], rating = rs[i][0], slope = rs[i][1];
+    if (ix === '' || rating === '' || slope === '') { missing.push(n); return; }
+    ch[n] = scrRound_(Number(ix) * (Number(slope) / 113) * (holes / 18) + (Number(rating) * holes / 18 - par));
+  });
+  if (missing.length) throw new Error('No handicap or tees yet for ' + missing.join(', ') + '. Fix that on the sheet, then save again.');
+  var thc = teams.map(function (tm) { return scrTeamHcp_(tm.map(function (p) { return ch[p]; })); });
+  var col = names.map(function (n) {
+    for (var k = 0; k < teams.length; k++) if (teams[k].indexOf(n) >= 0) return [thc[k]];
+    return [''];
+  });
+  t.getRange('AF9').setValue('Team hcp (app)');
+  t.getRange('AF10:AF25').setValues(col);
+  var d = t.getRange('B1').getValue();
+  t.getRange('AF8').setValue('scr:' + Utilities.formatDate(d, t.getParent().getSpreadsheetTimeZone(), 'yyyy-MM-dd'));
+  return thc;
+}
+function scrClearHcps_(t) { if (t.getMaxColumns() >= 32) t.getRange('AF8:AF25').clearContent(); }
+
+/** Teammates of a player on a Scramble night (including himself); null on any other night. */
+function scrMates_(name) {
+  try {
+    var cfg = nightCfgNow_();
+    if (!cfg || cfg.fmt !== 'scr') return null;
+    for (var k = 0; k < (cfg.teams || []).length; k++) if (cfg.teams[k].indexOf(String(name)) >= 0) return cfg.teams[k];
+  } catch (e) { console.error(e); }
+  return null;
+}

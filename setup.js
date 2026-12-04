@@ -21,6 +21,9 @@
     team: { 4: [[2, 2]], 5: [[3, 2]], 6: [[2, 2, 2], [3, 3]], 7: [[4, 3]], 8: [[4, 4], [2, 2, 2, 2]] }
   };
   var NLINE = { 2: 'Own ball only: low net.', 3: 'Own ball, with or without a team game.', 4: 'All formats and games available.', 5: 'Own ball, Scramble or Shamble. No Alt Shot.', 6: 'Team formats only.', 7: 'Scramble or Shamble only.', 8: 'Team formats only.' };
+  // Scramble team handicap (USGA): share of each man's course handicap, low man first.
+  var SCRA = { 1: [1], 2: [0.35, 0.15], 3: [0.30, 0.20, 0.10], 4: [0.25, 0.20, 0.15, 0.10] };
+  function rnd(x) { x = Math.round(x * 1000) / 1000; return x < 0 ? -Math.round(-x) : Math.round(x); }
   var TBN = { putts: 'Low team putts', net: 'Low team net', split: 'Split the pot' };
   var S = null, busy = false, note = '', noteErr = false, view = 'home';
 
@@ -84,7 +87,7 @@
     if (/vegas/i.test(game) || game === 'Daytona') auto = 'Lowest number wins';
     else if (/^Team Skins/.test(game)) auto = 'Most skins wins';
     else if (game === 'Low Ball/Low Total') auto = 'Most points wins';
-    var stable = S.count === 'stable', gross = S.hcp === 'gross';
+    var stable = S.count === 'stable' && needsScore, gross = S.hcp === 'gross';
     var word = stable ? 'Stableford' : gross ? 'gross' : 'net';
     var won = auto || (stable ? 'Most points wins' : 'Lowest total wins');
     var allow = gross ? 0 : S.allow[fmt];
@@ -99,7 +102,16 @@
   }
   function splitName(sp) { return sp.length === 2 ? sp.join(' v ') : sp.length + ' teams of ' + sp[0]; }
   function play(p, c) { var ch = chOf(p); return ch === null ? null : Math.round(ch * c.allow / 100); }
-  function teamHc(ps, c) { var t = 0; ps.forEach(function (p) { t += play(p, c) || 0; }); return t; }
+  function teamHc(ps, c) {
+    var t = 0;
+    if (c.fmt === 'scr') {
+      if (c.gross) return 0;
+      var v = ps.map(function (p) { return chOf(p) || 0; }).sort(function (a, b) { return a - b; }), al = SCRA[v.length] || [];
+      v.forEach(function (x, i) { t += x * (al[i] || 0); });
+      return rnd(t);
+    }
+    ps.forEach(function (p) { t += play(p, c) || 0; }); return t;
+  }
   function fits(a, c) { var want = c.split.slice().sort().join(','); return c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }).length; }).sort().join(',') === want; }
   function bestAsg(c) {
     var nT = c.split.length, best = null, gap = 1e9, total = Math.pow(nT, c.n);
@@ -143,7 +155,8 @@
   }
   function scrFormat(c) {
     var line = c.gross ? 'No strokes tonight.' : c.fmt === 'own' ? 'Full course handicaps, same as league night.' :
-      c.fmt === 'sha' ? 'Each player gets ' + S.allow.sha + '% of his course handicap.' : '';
+      c.fmt === 'sha' ? 'Each player gets ' + S.allow.sha + '% of his course handicap.' :
+      c.fmt === 'scr' ? 'One handicap per team: 35% of the low man plus 15% of the high man. Threes are 30 / 20 / 10, fours are 25 / 20 / 15 / 10.' : '';
     return '<div class="su-grid2">' + ['own', 'sha', 'scr', 'alt'].map(function (f) { return opt('fmt:' + f, FMT[f], c.fmtCheck[f] || FDESC[f], c.fmt === f, !!c.fmtCheck[f]); }).join('') + '</div>' +
       h('Strokes') + '<div class="su-row2">' + opt('hcp:net', 'Net', 'Handicaps count', S.hcp === 'net') + opt('hcp:gross', 'Gross', 'No strokes', S.hcp === 'gross') + '</div>' +
       '<div class="su-fine">' + e(line) + '</div>' +
@@ -182,7 +195,7 @@
     if (c.low) rows.push({ id: 'low', name: c.gross ? 'Low gross' : 'Low net', how: 'Lowest ' + (c.gross ? 'gross' : 'net') + ' takes it', payout: 'Winner takes the pot' });
     return rows;
   }
-  function tbList() { return (S.tie === 'tb' ? S.tb : []).concat(['split']); }
+  function tbList() { var one = S.fmt === 'scr'; return (S.tie === 'tb' ? S.tb.filter(function (k) { return !(one && k === 'net'); }) : []).concat(['split']); }
   function scrMoney(c) {
     var rows = moneyRows(c);
     if (!rows.length) return '<div class="card empty">No money games picked. Go back and add a team game or low net.</div>';
@@ -193,7 +206,7 @@
     }).join('') + '</div>';
     if (c.sides !== 'none' && S.tie === 'tb') {
       out += h('Tiebreak order') + '<div class="su-fine">Tap to add or remove. They’re used in the order shown; if it’s still tied, the pot is split.</div><div class="su-chips">' +
-        ['putts', 'net'].map(function (k) { var i = S.tb.indexOf(k); return '<button type="button" class="su-pill' + (i >= 0 ? ' on' : '') + '" data-su="tb:' + k + '" aria-pressed="' + (i >= 0) + '">' + (i >= 0 ? '<i aria-hidden="true">' + (i + 1) + '</i>' : '') + e(TBN[k]) + '</button>'; }).join('') +
+        (c.fmt === 'scr' ? ['putts'] : ['putts', 'net']).map(function (k) { var i = S.tb.indexOf(k); return '<button type="button" class="su-pill' + (i >= 0 ? ' on' : '') + '" data-su="tb:' + k + '" aria-pressed="' + (i >= 0) + '">' + (i >= 0 ? '<i aria-hidden="true">' + (i + 1) + '</i>' : '') + e(TBN[k]) + '</button>'; }).join('') +
         ['Card-off', 'Playoff hole', 'CTP shootout', 'Coin flip', 'Spin the wheel'].map(function (x) { return '<button type="button" class="su-pill off" disabled>' + e(x) + '</button>'; }).join('') + '</div>' +
         '<div class="su-fine">The greyed-out ones are coming.</div>';
     }
@@ -202,7 +215,7 @@
   function scrReview(c) {
     var rows = moneyRows(c), pots = 0;
     rows.forEach(function (r) { pots += S.amt[r.id]; });
-    var hc = c.gross ? 'Gross (no strokes)' : c.fmt === 'sha' ? 'Net · ' + S.allow.sha + '% handicaps' : 'Net · full handicaps';
+    var hc = c.gross ? 'Gross (no strokes)' : c.fmt === 'sha' ? 'Net · ' + S.allow.sha + '% handicaps' : c.fmt === 'scr' ? 'Net · one handicap per team' : 'Net · full handicaps';
     var cz = !!(D().cursed && D().cursed.on);
     return '<div class="card su-rev">' +
       '<div><span>Players</span><b>' + c.n + ' · ' + e(c.names.join(', ')) + '</b></div>' +
@@ -227,7 +240,7 @@
           (ps.length ? '' : '<div class="su-fine">Nobody yet</div>') + '</div>';
       }).join('') +
       '<div class="su-row2"><button type="button" class="su-btn2" data-su="shuffle">Shuffle</button><button type="button" class="su-btn2" data-su="balance">Balance for me</button></div>' +
-      '<div class="su-fine">Tap a player to move him to the next team. Handicaps shown are the strokes he gets tonight.</div>';
+      '<div class="su-fine">Tap a player to move him to the next team. ' + (c.fmt === 'scr' ? 'Each man’s number is his own course handicap; the team plays off the HDCP on its card.' : 'Handicaps shown are the strokes he gets tonight.') + '</div>';
   }
 
   function home() {
@@ -236,8 +249,8 @@
     if (cfg) {
       var tn = (cfg.teams || []).map(function (t) { return t.join(' & '); }).join('  ·  ');
       out += '<div class="card su-rev"><div><span>Format</span><b>' + e(FMT[cfg.fmt] || cfg.fmt) + '</b></div>' +
-        '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
-        (cfg.game ? '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man</b></div>' : '') +
+        '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : cfg.fmt === 'scr' ? 'Net · team handicaps' + (cfg.thc ? ' ' + cfg.thc.join(' / ') : '') : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
+        (cfg.game ? (cfg.fmt === 'scr' ? '<div><span>Team pot</span><b>$' + cfg.pots.team + ' a man</b></div>' : '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man</b></div>') : '') +
         (cfg.pots.low ? '<div><span>Low net</span><b>$' + cfg.pots.low + ' a man</b></div>' : '') +
         (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') + '</div>' +
         '<button type="button" class="en-save" data-su="start">Change the setup</button>' +
@@ -276,7 +289,7 @@
   window.setupStatus = function () {
     var cfg = D().night;
     if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Set up a casual night';
-    return (FMT[cfg.fmt] || '') + (cfg.game ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '');
+    return (FMT[cfg.fmt] || '') + (cfg.game && cfg.fmt !== 'scr' ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '');
   };
 
   function post(body, done) {
@@ -290,7 +303,7 @@
     var c = calc(), teams = [];
     if (c.sides !== 'none') { var a = asgOf(c); teams = c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }); }); }
     var order = teams.length ? [].concat.apply([], teams) : c.names;
-    var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: S.count,
+    var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: c.needsScore ? S.count : 'net',
       pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0 }, tie: { team: S.tie }, tb: tbList() };
     post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
       if (err) { note = err.message; noteErr = true; renderSetup(); return; }

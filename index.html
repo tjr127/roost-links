@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=189">
-<link rel="stylesheet" href="theme.css?v=189">
+<link rel="stylesheet" href="app.css?v=190">
+<link rel="stylesheet" href="theme.css?v=190">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=189"></script>
-<script src="app.js?v=189"></script>
-<script src="rules.js?v=189"></script>
+<script src="live.js?v=190"></script>
+<script src="app.js?v=190"></script>
+<script src="rules.js?v=190"></script>
 </head>
 <body>
 <header>
@@ -1770,12 +1770,18 @@ function teamAllHtml(td, o) {
   var low = tdLow(td.game, td.scoring), stab = td.scoring === 'Stableford';
   var short = function (n) { var sn = ((data && data.shortNames) || {})[n]; return sn || (n.length > 6 ? n.slice(0, 5) + '…' : n); };
   var lab = function (t) { return (t.players || []).length ? t.players.map(function (p) { return short(p.name); }).join(' · ') : t.name; };
-  var hasPl = function (t) { return (t.players || []).some(function (p) { return (p.scores || []).some(function (v) { return tdNum(v) !== null; }); }); };
+  var oneBall = !!(data && data.night && data.roundType === 'Casual' && td === data.teamDetail && data.night.fmt === 'scr');
+  var hasPl = function (t) { return !oneBall && (t.players || []).some(function (p) { return (p.scores || []).some(function (v) { return tdNum(v) !== null; }); }); };
   // Golf scorecard marks: circle = birdie, double circle = eagle or better, square = bogey, double square = double bogey or worse.
   var mark = function (v, par) {
     if (stab || !par) return esc(v);
     var d = v - par, c = d <= -2 ? 'e2' : d === -1 ? 'b1' : d === 1 ? 'g1' : d >= 2 ? 'g2' : '';
     return c ? '<span class="gs ' + c + '">' + esc(v) + '</span>' : esc(v);
+  };
+  var thcOf = function (t) {   // Scramble: the team's handicap, from the night setup
+    var c = oneBall && data.night.thc ? data.night : null, f = t.players && t.players[0] && t.players[0].name; if (!c || !f) return '';
+    for (var k = 0; k < c.teams.length; k++) if (c.teams[k].indexOf(f) >= 0 && c.thc[k] !== undefined) return ' · hcp ' + c.thc[k];
+    return '';
   };
   var out = '', nine = td.holes.length > 9;
   for (var st = 0; st < td.holes.length; st += 9) {
@@ -1799,7 +1805,7 @@ function teamAllHtml(td, o) {
     });
     out += (nine ? '<div class="tall-9' + (st ? ' back' : '') + '"><span>' + (st === 0 ? 'Front 9' : 'Back 9') + '</span>' + (st === 0 ? '@@ALLBTN@@' : '') + '</div>' + (st === 0 ? '@@HINT@@' : '') : '') + '<table class="tall">' + h + '</table>';
   }
-  var tots = o.list.map(function (t) { var r = o.rank[t.name]; return '<div class="tall-t"><span>' + (r ? esc(tdPlaceText(r)) : '–') + '</span><b>' + esc((t.players || []).length ? t.players.map(function (p) { return p.name; }).join(' & ') : t.name) + ' <small>' + esc(lab(t)) + '</small></b><i>' + (t.eligible ? teamTotHtml(td, t) : '') + '</i></div>'; }).join('');
+  var tots = o.list.map(function (t) { var r = o.rank[t.name]; return '<div class="tall-t"><span>' + (r ? esc(tdPlaceText(r)) : '–') + '</span><b>' + esc((t.players || []).length ? t.players.map(function (p) { return p.name; }).join(' & ') : t.name) + ' <small>' + esc(lab(t)) + thcOf(t) + '</small></b><i>' + (t.eligible ? teamTotHtml(td, t) : '') + '</i></div>'; }).join('');
   var anyPl = td.teams.some(hasPl), allOpen = anyPl && td.teams.filter(hasPl).every(function (t) { return teamAll.exp[t.name]; });
   var allBtn = anyPl ? '<button type="button" class="tall-p" id="tallpl" data-all="' + (allOpen ? '0' : '1') + '">' + (allOpen ? 'Close all' : 'Open all') + '</button>' : '';
   var hint = anyPl ? '<div class="tall-hint">Tap a team to see each player.</div>' : '';
@@ -1828,7 +1834,7 @@ function renderTeams(d) {
   // Dec 4 (Ty): say plainly that each row is one team of partners, not a matchup.
   var tsz = o.list.map(function (t) { return (t.players || []).length; }), tsame = tsz.every(function (n) { return n === tsz[0]; });
   var thead = '<div class="tcount">' + o.list.length + ' teams' + (tsame && tsz[0] ? ' of ' + tsz[0] : '') + ' · each row is one team playing together</div>';
-  if (d.night && d.night.fmt === 'sha') thead = '';   // the game card above already says it
+  if (d.night && (d.night.fmt === 'sha' || d.night.fmt === 'scr')) thead = '';   // the game card above already says it
   var allBtn = '<button type="button" class="tall-b" id="tallbtn" aria-expanded="' + teamAll.open + '">' + (teamAll.open ? 'Hide the scorecard ▴' : 'Scorecard: all teams ▾') + '</button>' + (teamAll.open ? teamAllHtml(td, o) : '');
   listEl.innerHTML = thead + cnt + allBtn + o.list.map(function (t) {
     var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
@@ -2091,6 +2097,9 @@ function renderField() {
     var hb = document.querySelector('.subnav[data-for="board"] [data-tab="tonight"]'), off = !!(data && data.roundType === 'Casual' && !bp.night);
     if (hb) hb.classList.toggle('hide', off);
     if (off && curTab === 'tonight') showTab(boardDefault(), true);
+    var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = !!(off && data.night && data.night.fmt === 'scr');
+    if (fb) fb.classList.toggle('hide', offF);
+    if (offF && curTab === 'field') showTab('teams', true);
   };
   window.renderBoardPast = function () {
     bpList(); h2hSync();
@@ -2224,24 +2233,39 @@ function renderField() {
     var g = d.teamGame || {};
     var tdx = d.teamDetail || {};
     // Dec 4: a night set up in Admin > Night setup names its format here (Shamble) and explains it.
-    var ncf = d.night && d.night.fmt === 'sha' ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + (g.game === 'Min' ? 'best ball' : g.game), gDesc = g.desc || '', gPre = '', gSub = '';
+    var ncf = d.night && (d.night.fmt === 'sha' || d.night.fmt === 'scr') ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + (g.game === 'Min' ? 'best ball' : g.game), gDesc = g.desc || '', gPre = '', gSub = '';
     if (ncf && g.game) {
       var ncNet = ncf.hcp !== 'gross', ncPct = Math.round((ncf.allow || 1) * 100), ncPot = ncf.pots && ncf.pots.team, ncTb = ncf.tb || [];
       var ncTie = (ncf.tie && ncf.tie.team) === 'split' ? 'A tie splits the pot.' :
         'A tie goes to ' + ncTb.map(function (k) { return k === 'putts' ? 'the team with fewer putts' : k === 'net' ? 'the lower team net total' : k === 'split' ? 'a split pot' : ''; }).filter(Boolean).join(', then ') + '.';
-      gTitle = 'Shamble';
       var ncTeams = (tdx.teams || []).filter(function (t) { return (t.players || []).length; }), ncSz = ncTeams.map(function (t) { return t.players.length; });
-      var ncGame = { Min: 'best ball', Max: 'worst ball', Sum: 'combined score', Avg: 'team average' }[g.game] || g.game;
-      gSub = (ncNet ? 'Net ' : 'Gross ') + ncGame + (ncTeams.length ? ' · ' + ncTeams.length + ' teams' + (ncSz.every(function (n) { return n === ncSz[0]; }) ? ' of ' + ncSz[0] : '') : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
-      gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts' + (ncNet && ncPct < 100 ? ', with everyone getting ' + ncPct + '% of his handicap' : '') + '.' + (ncPot ? ' Winning team takes the pot.' : '');
-      gPre = '<div class="rl-sec"><p><b>How a shamble works</b></p>' +
-        '<p>1. Everybody on the team hits a tee shot.</p>' +
-        '<p>2. The team picks the best drive. Everyone plays their next shot from that spot.</p>' +
-        '<p>3. From there each player plays <b>his own ball</b> until it\u2019s in the hole.</p>' +
-        '<p>4. The team\u2019s <b>lowest ' + (ncNet ? 'net ' : '') + 'score</b> on the hole is the team score (best ball). Lowest total after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>' +
-        '<p>On par 3s there\u2019s no drive to pick: everyone plays his own tee shot.</p>' +
-        (ncNet ? '<p>Strokes: each player gets <b>' + ncPct + '%</b> of his course handicap tonight' + (ncPct < 100 ? ', because starting from the best drive helps the higher handicaps most' : '') + '.</p>' : '<p>Gross scores tonight, no strokes.</p>') +
-        (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
+      var ncHoles = (tdx.holes || []).length || 18;
+      if (ncf.fmt === 'scr') {
+        gTitle = 'Scramble';
+        gSub = (ncNet ? 'Net' : 'Gross') + (ncTeams.length ? ' · ' + ncTeams.length + ' teams' + (ncSz.every(function (n) { return n === ncSz[0]; }) ? ' of ' + ncSz[0] : '') : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
+        gDesc = 'Everyone hits every shot. The team picks its best ball and everyone plays the next one from there, all the way into the hole. One score per team on each hole' + (ncNet ? ', less the team\u2019s handicap strokes' : '') + '.' + (ncPot ? ' Winning team takes the pot.' : '');
+        var ncHc = (ncf.thc || []).map(function (v, i) { var nm = ncf.teams[i] || []; return esc(nm.length > 2 ? nm.slice(0, -1).join(', ') + ' & ' + nm[nm.length - 1] : nm.join(' & ')) + ' <b>' + esc(v) + '</b>'; }).join('; ');
+        gPre = '<div class="rl-sec"><p><b>How a scramble works</b></p>' +
+          '<p>1. Everybody on the team hits a tee shot.</p>' +
+          '<p>2. The team picks the best one. Everyone plays the next shot from that spot.</p>' +
+          '<p>3. Same again for every shot until the ball is in the hole. On the green, GSPro putts out the ball the team keeps.</p>' +
+          '<p>4. <b>One score per team</b> on each hole. Lowest total after ' + ncHoles + ' holes wins.</p>' +
+          (ncNet ? '<p>Strokes: each team gets <b>one handicap</b>, worked out from its players\u2019 course handicaps: 35% of the low man plus 15% of the high man (threes are 30 / 20 / 10, fours are 25 / 20 / 15 / 10). The strokes come off on the hardest holes first.' + (ncHc ? ' Tonight: ' + ncHc + '.' : '') + '</p>' : '<p>Gross scores tonight, no strokes.</p>') +
+          (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie.replace('fewer putts', 'fewer putts (the putts on the ball that counted)') + '</p>' : '') + '</div>';
+      } else {
+        gTitle = 'Shamble';
+        var ncGame = { Min: 'best ball', Max: 'worst ball', Sum: 'combined score', Avg: 'team average' }[g.game] || g.game;
+        gSub = (ncNet ? 'Net ' : 'Gross ') + ncGame + (ncTeams.length ? ' · ' + ncTeams.length + ' teams' + (ncSz.every(function (n) { return n === ncSz[0]; }) ? ' of ' + ncSz[0] : '') : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
+        gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts' + (ncNet && ncPct < 100 ? ', with everyone getting ' + ncPct + '% of his handicap' : '') + '.' + (ncPot ? ' Winning team takes the pot.' : '');
+        gPre = '<div class="rl-sec"><p><b>How a shamble works</b></p>' +
+          '<p>1. Everybody on the team hits a tee shot.</p>' +
+          '<p>2. The team picks the best drive. Everyone plays their next shot from that spot.</p>' +
+          '<p>3. From there each player plays <b>his own ball</b> until it\u2019s in the hole.</p>' +
+          '<p>4. The team\u2019s <b>lowest ' + (ncNet ? 'net ' : '') + 'score</b> on the hole is the team score (best ball). Lowest total after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>' +
+          '<p>On par 3s there\u2019s no drive to pick: everyone plays his own tee shot.</p>' +
+          (ncNet ? '<p>Strokes: each player gets <b>' + ncPct + '%</b> of his course handicap tonight' + (ncPct < 100 ? ', because starting from the best drive helps the higher handicaps most' : '') + '.</p>' : '<p>Gross scores tonight, no strokes.</p>') +
+          (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
+      }
     }
     document.getElementById('gameinfo').innerHTML = g.game ?
       '<div class="card gamecard"><button type="button" class="grow" id="grulesbtn" aria-expanded="' + !!window.rulesOpen + '" aria-controls="grules">' +
@@ -2339,25 +2363,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=189"></script>
-<script src="settings.js?v=189"></script>
-<script src="admin.js?v=189"></script>
-<script src="flip.js?v=189"></script>
-<script src="match.js?v=189"></script>
-<script src="msg.js?v=189"></script>
-<script src="puttstand.js?v=189"></script>
-<script src="stats.js?v=189"></script>
-<script src="bios.js?v=189"></script>
-<script src="ctp.js?v=189"></script>
-<script src="fine.js?v=189"></script>
-<script src="tonight.js?v=189"></script>
-<script src="scorebar.js?v=189"></script>
-<script src="anim.js?v=189"></script>
-<script src="bbb.js?v=189"></script>
-<script src="hio.js?v=189"></script>
-<script src="setup.js?v=189"></script>
-<script src="earnings.js?v=189"></script>
-<script src="notif.js?v=189"></script>
+<script src="tee.js?v=190"></script>
+<script src="settings.js?v=190"></script>
+<script src="admin.js?v=190"></script>
+<script src="flip.js?v=190"></script>
+<script src="match.js?v=190"></script>
+<script src="msg.js?v=190"></script>
+<script src="puttstand.js?v=190"></script>
+<script src="stats.js?v=190"></script>
+<script src="bios.js?v=190"></script>
+<script src="ctp.js?v=190"></script>
+<script src="fine.js?v=190"></script>
+<script src="tonight.js?v=190"></script>
+<script src="scorebar.js?v=190"></script>
+<script src="anim.js?v=190"></script>
+<script src="bbb.js?v=190"></script>
+<script src="hio.js?v=190"></script>
+<script src="setup.js?v=190"></script>
+<script src="earnings.js?v=190"></script>
+<script src="notif.js?v=190"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

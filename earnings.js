@@ -78,7 +78,8 @@
         var top = tm.teams.filter(function (t) { return num(t.score) === best; });
         tbKeys.forEach(function (k) {
           if (top.length < 2) return;
-          var v = top.map(function (t) { var s = 0, ok = true; String(t.players).split('/').forEach(function (p) { var q = by[p.trim()], z = q ? num(q[k]) : null; if (z === null) ok = false; else s += z; }); return ok ? s : null; });
+          var one = cas && cfg.fmt === 'scr';   // scramble: each partner's row holds the team's number, count it once
+          var v = top.map(function (t) { var s = 0, ok = true; String(t.players).split('/').slice(0, one ? 1 : 99).forEach(function (p) { var q = by[p.trim()], z = q ? num(q[k]) : null; if (z === null) ok = false; else s += z; }); return ok ? s : null; });
           if (v.some(function (z) { return z === null; })) return;
           var m = Math.min.apply(null, v); top = top.filter(function (t, i) { return v[i] === m; });
         });
