@@ -2017,7 +2017,7 @@ function renderField() {
       if (x === null || y === null) return (x === null) - (y === null);
       return low ? x - y : y - x;
     });
-    return '<div class="card tbasic"><div class="sc-lbl">' + esc(tm.game) + ' · ' + esc(tm.scoring) + '</div><table class="bp-tbl">' + teams.map(function (x, i) {
+    return '<div class="card tbasic"><div class="sc-lbl">' + esc(tm.game === 'Min' ? 'Best ball' : tm.game) + ' · ' + esc(tm.scoring) + '</div><table class="bp-tbl">' + teams.map(function (x, i) {
       var sc = x.score === '' || x.score == null;
       return '<tr' + (i === 0 && !sc ? ' class="bp-win"' : '') + '><td class="n">' + (sc ? '' : (i + 1)) + '</td><td>' + esc(x.players) + '</td><td class="n b">' + (sc ? '<span class="muted">no score</span>' : esc(tdVal(tm.game, x.score))) + '</td></tr>';
     }).join('') + '</table><div class="paykey">' + (/^Team Skins/.test(tm.game) ? 'Most skins wins.' : tm.game === 'Low Ball/Low Total' ? 'Most points wins.' : (low ? 'Lowest' : 'Highest') + ' total wins.') + '</div></div>';

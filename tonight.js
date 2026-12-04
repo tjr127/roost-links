@@ -14,7 +14,7 @@
   // Nov 25 (Ty): before teams are assigned, show the game picked on the Team Game tab (or "To be determined" if none).
   function teamTbd(d) {
     var g = (d && d.teamGame) || {};
-    return g.game ? tile('team', 'Team game', e(g.game), (g.scoring ? e(g.scoring) + ' · ' : '') + 'teams set on league night')
+    return g.game ? tile('team', 'Team game', e(g.game === 'Min' ? 'Best ball' : g.game), (g.scoring ? e(g.scoring) + ' · ' : '') + 'teams set on league night')
       : tile('team', 'Team game', 'To be determined', 'on the night');
   }
   function tile(key, label, big, sub, cls) {
