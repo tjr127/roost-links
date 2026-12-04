@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=177">
-<link rel="stylesheet" href="theme.css?v=177">
+<link rel="stylesheet" href="app.css?v=178">
+<link rel="stylesheet" href="theme.css?v=178">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=177"></script>
-<script src="app.js?v=177"></script>
-<script src="rules.js?v=177"></script>
+<script src="live.js?v=178"></script>
+<script src="app.js?v=178"></script>
+<script src="rules.js?v=178"></script>
 </head>
 <body>
 <header>
@@ -392,7 +392,7 @@
   function entryOn(n) { var e = data && data.entry; return !e || !e.on ? true : !!e.on[n]; }
   function canSelfEnter() { var a = window.RL && RL.user(); return !!a && entryOn(a.name); }  // Nov 13: admins follow their own switch too
   function boardPicked() { var p = null; try { p = JSON.parse(store('boardPick') || 'null'); } catch (e) {} return p && data && p.n === data.title ? p.t : ''; }
-  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; return bp || (data && data.roundType === 'Casual' ? 'field' : 'tonight'); }
+  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (cas && bp === 'tonight') bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : 'field') : 'tonight'); }
   function resolveTab(tab) {
     if (tab === 'board') return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
@@ -2029,8 +2029,15 @@ function renderField() {
     document.body.classList.toggle('tposted', drift);
     if (drift && !bp.night) document.getElementById('pastTeam').innerHTML = teamPastHtml(pt) + '<div class="tleg">Results as saved on the night.</div>';
   }
+  // Dec 4 (Ty): a casual night has no head-to-head matches, so the Head2Head tab is hidden while tonight's board is showing.
+  // Picking a past night in the night picker brings it back.
+  window.h2hSync = function () {
+    var hb = document.querySelector('.subnav[data-for="board"] [data-tab="tonight"]'), off = !!(data && data.roundType === 'Casual' && !bp.night);
+    if (hb) hb.classList.toggle('hide', off);
+    if (off && curTab === 'tonight') showTab(boardDefault(), true);
+  };
   window.renderBoardPast = function () {
-    bpList();
+    bpList(); h2hSync();
     var sel = document.getElementById('bnsel');
     var title = (data && data.title) || '';
     var list = (bp.list || []).filter(function (x) { return !(title && title.indexOf(x.label.split(' · ')[0]) >= 0 && data && (data.field || []).length); });
@@ -2118,6 +2125,7 @@ function renderField() {
     data = d;
     if (groupOf(curTab) === 'board' && !boardPicked() && curTab !== boardDefault()) showTab(boardDefault(), true);
     updateNav();
+    if (window.h2hSync) h2hSync();
     document.getElementById('title').textContent = d.title || '';
     document.getElementById('updated').textContent = d.updated;
     renderTeeStrip();
@@ -2271,25 +2279,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=177"></script>
-<script src="settings.js?v=177"></script>
-<script src="admin.js?v=177"></script>
-<script src="flip.js?v=177"></script>
-<script src="match.js?v=177"></script>
-<script src="msg.js?v=177"></script>
-<script src="puttstand.js?v=177"></script>
-<script src="stats.js?v=177"></script>
-<script src="bios.js?v=177"></script>
-<script src="ctp.js?v=177"></script>
-<script src="fine.js?v=177"></script>
-<script src="tonight.js?v=177"></script>
-<script src="scorebar.js?v=177"></script>
-<script src="anim.js?v=177"></script>
-<script src="bbb.js?v=177"></script>
-<script src="hio.js?v=177"></script>
-<script src="setup.js?v=177"></script>
-<script src="earnings.js?v=177"></script>
-<script src="notif.js?v=177"></script>
+<script src="tee.js?v=178"></script>
+<script src="settings.js?v=178"></script>
+<script src="admin.js?v=178"></script>
+<script src="flip.js?v=178"></script>
+<script src="match.js?v=178"></script>
+<script src="msg.js?v=178"></script>
+<script src="puttstand.js?v=178"></script>
+<script src="stats.js?v=178"></script>
+<script src="bios.js?v=178"></script>
+<script src="ctp.js?v=178"></script>
+<script src="fine.js?v=178"></script>
+<script src="tonight.js?v=178"></script>
+<script src="scorebar.js?v=178"></script>
+<script src="anim.js?v=178"></script>
+<script src="bbb.js?v=178"></script>
+<script src="hio.js?v=178"></script>
+<script src="setup.js?v=178"></script>
+<script src="earnings.js?v=178"></script>
+<script src="notif.js?v=178"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
