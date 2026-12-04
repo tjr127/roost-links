@@ -221,7 +221,12 @@
         var lead = my === null || op === null ? '' : my > op ? 'You lead by ' + (my - op) : my < op ? e(opp) + ' leads by ' + (op - my) : 'Level';
         if (done && my !== null && op !== null) out.push(tile('match', 'Your match', (my > op ? 'Won ' : my < op ? 'Lost ' : 'Halved ') + my + ' – ' + op, 'vs ' + e(opp), my > op ? 'win' : my < op ? 'loss' : ''));
         else out.push(tile('match', 'Your match', (my === null ? '–' : my) + ' – ' + (op === null ? '–' : op) + ' vs ' + e(opp), where + (lead ? ' · ' + lead : ''), my !== null && op !== null && my > op ? 'win' : ''));
-      } else out.push(tile('match', 'Your match', d.roundType === 'Casual' ? 'Casual round' : 'No match tonight', ''));
+      } else if (d.roundType === 'Casual') {
+        // Dec 4: no matches on a casual night, so this spot shows what's being played for instead.
+        var pT = potOf(d, 'team') * (d.cards || []).length, pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length;
+        if (pT || pL) out.push(tile('team', 'Playing for', money(pT + pL), (pT ? money(potOf(d, 'team')) + ' a man · team' : '') + (pT && pL ? ' · ' : '') + (pL ? money(potOf(d, 'low')) + ' a man · low net' : ''), ''));
+        else out.push(tile('match', 'Your match', 'Casual round', ''));
+      } else out.push(tile('match', 'Your match', 'No match tonight', ''));
       // Nov 24: your round so far, to par the Tour way (gross and net). Posted nights use the posted totals.
       var mc = (d.cards || []).filter(function (x) { return x.name === y; })[0], fr = (d.field || []).filter(function (x) { return x.player === y; })[0];
       if (mc && window.tpCard) {
@@ -242,7 +247,7 @@
     if (!teams.length || !(d.teams || []).length) out.push(teamTbd(d));
     else {
       var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0] : null;
-      var game = e(((td.scoring ? td.scoring + ' ' : '') + (td.game || '')).trim());
+      var ncg = nightCfg(d), game = e(ncg && ncg.fmt === 'sha' ? 'Shamble' : ((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());   // Dec 4: Min reads as best ball; a shamble night says Shamble
       if (mine && window.tdOrder) {
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
         var mates = mine.players.map(function (p) { return p.name; }).filter(function (n) { return n !== y; });
