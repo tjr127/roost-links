@@ -1738,3 +1738,22 @@ table.sc td.cz { color: #F28B7C; font-weight: 700; white-space: nowrap; }
 .gb-br b { font: 700 14px 'Space Grotesk', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gb-br small { font-size: 11px; color: var(--muted); grid-column: 2; }
 .gb-br.me b { color: var(--amber); }
+/* Dec 4: Team tab, one scorecard for all teams */
+.tall-b { width: 100%; background: var(--card2, #1d2420); border: 1px solid #2a332e; color: var(--amber); border-radius: 12px; padding: 12px 14px; font: 700 14px Inter, sans-serif; text-align: left; margin-bottom: 10px; cursor: pointer; }
+.tall-c { padding: 10px 8px 12px; margin-bottom: 10px; overflow: hidden; }
+table.tall { width: 100%; table-layout: fixed; border-collapse: collapse; } table.tall + table.tall { margin-top: 12px; }
+table.tall th, table.tall td { text-align: center; padding: 6px 0; font: 600 13px 'Space Grotesk', sans-serif; }
+table.tall th { font: 600 10px Inter, sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
+table.tall .l { width: 24%; text-align: left; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 11px Inter, sans-serif; }
+table.tall tr.par td { color: var(--muted); font-weight: 500; border-bottom: 1px solid #2a332e; }
+table.tall tr.tm td { border-top: 1px solid #222a25; } table.tall tr.tm td.l { color: var(--ink, #f3f1ea); font-weight: 700; }
+table.tall tr.pl td { color: var(--muted); font-weight: 500; font-size: 12px; padding: 3px 0; } table.tall tr.pl td.l { padding-left: 12px; }
+table.tall td.best { background: rgba(245,177,60,.18); color: var(--amber); } table.tall td.u { color: #ff6b5e; } table.tall td.best.u { color: #ff8a5e; }
+table.tall td.ov { color: #9aa39d; } table.tall td.e { color: #4a544e; } table.tall td.s { font-weight: 700; border-left: 1px solid #2a332e; }
+table.tall th:last-child, table.tall td:last-child { width: 11%; }
+.tall-ts { display: flex; flex-direction: column; gap: 2px; margin: 12px 4px 0; border-top: 2px solid var(--amber); padding-top: 8px; }
+.tall-t { display: flex; align-items: baseline; gap: 8px; font-size: 14px; } .tall-t span { width: 30px; color: var(--muted); font: 700 12px Inter, sans-serif; } .tall-t b { flex: 1; font-weight: 700; } .tall-t i { font-style: normal; font: 700 16px 'Space Grotesk', sans-serif; }
+.tall-k { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 4px 0; font-size: 11px; color: var(--muted); }
+.tall-k .k { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; } .tall-k .k.best { background: rgba(245,177,60,.45); } .tall-k .k.u { background: #ff6b5e; }
+.tall-p { margin-left: auto; background: none; border: 1px solid #2a332e; color: var(--amber); border-radius: 8px; padding: 6px 10px; font: 600 12px Inter, sans-serif; cursor: pointer; }
+.tall-t b small { color: var(--muted); font: 600 11px Inter, sans-serif; margin-left: 4px; }
