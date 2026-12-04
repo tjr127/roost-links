@@ -1657,3 +1657,11 @@ body.sb-open #enter .en-save { margin-top: 10px; }
 .hio.spin .hio-amt { animation: hio-win .45s ease 3; animation-delay: calc(2.55s + var(--t0)); }
 @keyframes hio-win { 50% { filter: brightness(1.6) drop-shadow(0 0 8px #ffd27a); } }
 @media (prefers-reduced-motion: reduce) { .hio-amt .hio-strip { animation: none; } .hio.spin .hio-amt { animation: none; } }
+
+/* Dec 4: Cursed putts. Admin home switch row, and the skull on a cursed hole's putts. */
+.ah-cz { cursor: default; }
+.ah-cz .ah-ic { font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+.ah-cz .bbb-sw { margin-left: auto; }
+.ah-cz .bbb-sw[disabled] { opacity: .6; }
+table.sc td.cz { color: #F28B7C; font-weight: 700; white-space: nowrap; }
+.cz-sk { font-size: .72em; margin-left: 1px; vertical-align: 1px; }

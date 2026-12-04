@@ -93,8 +93,31 @@
       return '<button type="button" class="ah-row" data-gotab="' + r[0] + '"><span class="ah-ic">' + ic(ICON[r[0]]) + '</span>' +
         '<span class="ah-t"><b>' + e(r[1]) + (r[2] ? ' <i class="pv-badge">' + e(r[2]) + '</i>' : '') + '</b>' + (s ? '<small>' + e(s) + '</small>' : '') + '</span>' + CHEV + '</button>';
     }).join('') + '</div>';
+    html += cursedRow(d);
     el.innerHTML = html;
   };
+
+  // ---- Cursed putts switch (Dec 4, 2026): a GSPro auto-putt 3-putt can secretly become a 4- or 5-putt while this is on. ----
+  // Stays how Ty leaves it. The server adds the strokes; the sim PC's score agent and the booth read this same switch.
+  var cz = { pend: null, err: '', busy: false };
+  function cursedOn(d) { return cz.pend !== null ? cz.pend : !!(d.cursed && d.cursed.on); }
+  function cursedRow(d) {
+    var on = cursedOn(d);
+    return '<div class="ah-row ah-cz"><span class="ah-ic" aria-hidden="true">\uD83D\uDC80</span>' +
+      '<span class="ah-t"><b>Cursed putts</b><small>' + e(cz.err || (on ? 'On · an auto-putt 3-putt can become a 4- or 5-putt' : 'Off · putts count as GSPro shows them')) + '</small></span>' +
+      '<button type="button" class="bbb-sw' + (on ? ' on' : '') + '" id="czsw" role="switch" aria-checked="' + on + '" aria-label="Cursed putts"' + (cz.busy ? ' disabled' : '') + '><span></span></button></div>';
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('#czsw'); if (!b || cz.busy || !isAdmin()) return;
+    var a = RL.user(), want = !cursedOn(window.data || {});
+    cz.pend = want; cz.err = ''; cz.busy = true; renderAdminHome();
+    RL.post({ action: 'cursed', token: a && a.token, on: want }, { ms: 20000, tries: 1 }).then(function (j) {
+      cz.busy = false;
+      if (j && j.ok) { if (window.data) window.data.cursed = { on: !!j.on }; cz.pend = null; }
+      else { cz.pend = null; cz.err = (j && j.error) || 'That didn\'t save. Tap again.'; }
+      renderAdminHome();
+    }, function (err) { cz.busy = false; cz.pend = null; cz.err = (err && err.message) || 'That didn\'t save. Check your signal and tap again.'; renderAdminHome(); });
+  });
 
   // ---- Header button: only admins see it; amber outline while in Admin, amber dot when something needs Ty ----
   function headBtn() {

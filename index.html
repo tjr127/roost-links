@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=172">
-<link rel="stylesheet" href="theme.css?v=172">
+<link rel="stylesheet" href="app.css?v=174">
+<link rel="stylesheet" href="theme.css?v=174">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=172"></script>
-<script src="app.js?v=172"></script>
-<script src="rules.js?v=172"></script>
+<script src="live.js?v=174"></script>
+<script src="app.js?v=174"></script>
+<script src="rules.js?v=174"></script>
 </head>
 <body>
 <header>
@@ -887,7 +887,7 @@
         return '<td>' + (h.n !== '' ? '<span class="nb ' + netClass(h) + '">' + esc(h.n) + '</span>' : '') + '</td>';
       }, 'n') +
       row('STBF', '', function (h) { return '<td>' + esc(h.p) + '</td>'; }, 'p') +
-      row('Putts', 'putts', function (h) { return '<td>' + esc(h.pt) + '</td>'; }, 'pt') +
+      row('Putts', 'putts', function (h) { return '<td' + (n(h.cz) ? ' class="cz" title="Cursed ' + esc(h.cz) + '-putt"' : '') + '>' + esc(h.pt) + (n(h.cz) ? '<span class="cz-sk" aria-label="cursed">\uD83D\uDC80</span>' : '') + '</td>'; }, 'pt') +
       (holes.some(function (h) { return n(h.pen); }) ? row('Pen', 'sub', function (h) { return '<td>' + esc(h.pen) + '</td>'; }, 'pen') : '') +
       (holes.some(function (h) { return n(h.m); }) ? row('Mull', 'sub', function (h) { return '<td>' + esc(h.m) + '</td>'; }, 'm') : '') +
       '</table></div>';
@@ -2249,24 +2249,24 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=172"></script>
-<script src="settings.js?v=172"></script>
-<script src="admin.js?v=172"></script>
-<script src="flip.js?v=172"></script>
-<script src="match.js?v=172"></script>
-<script src="msg.js?v=172"></script>
-<script src="puttstand.js?v=172"></script>
-<script src="stats.js?v=172"></script>
-<script src="bios.js?v=172"></script>
-<script src="ctp.js?v=172"></script>
-<script src="fine.js?v=172"></script>
-<script src="tonight.js?v=172"></script>
-<script src="scorebar.js?v=172"></script>
-<script src="anim.js?v=172"></script>
-<script src="bbb.js?v=172"></script>
-<script src="hio.js?v=172"></script>
-<script src="earnings.js?v=172"></script>
-<script src="notif.js?v=172"></script>
+<script src="tee.js?v=174"></script>
+<script src="settings.js?v=174"></script>
+<script src="admin.js?v=174"></script>
+<script src="flip.js?v=174"></script>
+<script src="match.js?v=174"></script>
+<script src="msg.js?v=174"></script>
+<script src="puttstand.js?v=174"></script>
+<script src="stats.js?v=174"></script>
+<script src="bios.js?v=174"></script>
+<script src="ctp.js?v=174"></script>
+<script src="fine.js?v=174"></script>
+<script src="tonight.js?v=174"></script>
+<script src="scorebar.js?v=174"></script>
+<script src="anim.js?v=174"></script>
+<script src="bbb.js?v=174"></script>
+<script src="hio.js?v=174"></script>
+<script src="earnings.js?v=174"></script>
+<script src="notif.js?v=174"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
