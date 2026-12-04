@@ -234,7 +234,7 @@
       var tn = (cfg.teams || []).map(function (t) { return t.join(' & '); }).join('  ·  ');
       out += '<div class="card su-rev"><div><span>Format</span><b>' + e(FMT[cfg.fmt] || cfg.fmt) + '</b></div>' +
         '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
-        (cfg.game ? '<div><span>Team game</span><b>' + e(cfg.game) + ' · $' + cfg.pots.team + ' a man</b></div>' : '') +
+        (cfg.game ? '<div><span>Team game</span><b>' + e(cfg.game === 'Min' ? 'Best ball' : cfg.game) + ' · $' + cfg.pots.team + ' a man</b></div>' : '') +
         (cfg.pots.low ? '<div><span>Low net</span><b>$' + cfg.pots.low + ' a man</b></div>' : '') +
         (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') + '</div>' +
         '<button type="button" class="en-save" data-su="start">Change the setup</button>' +

@@ -1719,3 +1719,4 @@ table.sc td.cz { color: #F28B7C; font-weight: 700; white-space: nowrap; }
 #setupbody .en-save { width: 100%; border: 0; font-size: 16px; font-weight: 700; cursor: pointer; padding: 0 14px; }
 #setupbody .en-save:disabled { background: none; color: #6B776F; border: 1.5px dashed #3A443D; cursor: not-allowed; }
 #setupbody { padding-bottom: 28px; }
+.trow .tlab .tnum { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold, #f5b13c); margin-bottom: 3px; }

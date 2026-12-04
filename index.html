@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=176">
-<link rel="stylesheet" href="theme.css?v=176">
+<link rel="stylesheet" href="app.css?v=177">
+<link rel="stylesheet" href="theme.css?v=177">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=176"></script>
-<script src="app.js?v=176"></script>
-<script src="rules.js?v=176"></script>
+<script src="live.js?v=177"></script>
+<script src="app.js?v=177"></script>
+<script src="rules.js?v=177"></script>
 </head>
 <body>
 <header>
@@ -1774,10 +1774,13 @@ function renderTeams(d) {
   det.className = 'hide'; listEl.className = ''; info.className = '';
   var cnt = td.counted && td.counted !== 'Total' ? '<div class="tcount">Counting ' + esc(td.counted.toLowerCase()) + '</div>' : '';
   var anyOpen = false;
-  listEl.innerHTML = cnt + o.list.map(function (t) {
+  // Dec 4 (Ty): say plainly that each row is one team of partners, not a matchup.
+  var tsz = o.list.map(function (t) { return (t.players || []).length; }), tsame = tsz.every(function (n) { return n === tsz[0]; });
+  var thead = '<div class="tcount">' + o.list.length + ' teams' + (tsame && tsz[0] ? ' of ' + tsz[0] : '') + ' · each row is one team playing together</div>';
+  listEl.innerHTML = thead + cnt + o.list.map(function (t) {
     var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
     return '<div class="card tbasic tacc' + (open ? ' open' : '') + '"><div class="trow tap' + (r && r.place === 1 ? ' first' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '"><span class="tpl' + (r && r.place <= 3 ? ' m' + r.place : '') + '">' + (r ? tdPlaceText(r) : '–') + '</span>' +
-      '<span class="tlab">' + ((t.players || []).length ? '<span class="tps">' + t.players.map(function (p) { return pn(p.name); }).join('') + '</span>' : esc(tLabel(t))) + (r && tdGapText(r) ? '<i>' + esc(tdGapText(r)) + '</i>' : '') + '</span>' +
+      '<span class="tlab">' + ((t.players || []).length ? '<b class="tnum">' + esc(t.name) + '</b><span class="tps">' + t.players.map(function (p) { return pn(p.name); }).join('') + '</span>' : esc(tLabel(t))) + (r && tdGapText(r) ? '<i>' + esc(tdGapText(r)) + '</i>' : '') + '</span>' +
       '<span class="score" data-fx="t|' + esc(t.name) + '">' + (t.eligible ? teamTotHtml(td, t) : '<span class="inel">Needs ' + td.minPlayers + '</span>') + '</span></div></div>' +
       (open ? '<div class="tacc-body' + (teamJust === t.name ? ' fx-in' : '') + '">' + teamDetailHtml(td, t, o, thru, 'table') + '</div>' : '');
   }).join('') + (anyOpen ? teamLegend(td.game) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
@@ -2156,11 +2159,28 @@ function renderField() {
 
     var g = d.teamGame || {};
     var tdx = d.teamDetail || {};
+    // Dec 4: a night set up in Admin > Night setup names its format here (Shamble) and explains it.
+    var ncf = d.night && d.night.fmt === 'sha' ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + g.game, gDesc = g.desc || '', gPre = '';
+    if (ncf && g.game) {
+      var ncNet = ncf.hcp !== 'gross', ncPct = Math.round((ncf.allow || 1) * 100), ncPot = ncf.pots && ncf.pots.team, ncTb = ncf.tb || [];
+      var ncTie = (ncf.tie && ncf.tie.team) === 'split' ? 'A tie splits the pot.' :
+        'A tie goes to ' + ncTb.map(function (k) { return k === 'putts' ? 'the team with fewer putts' : k === 'net' ? 'the lower team net total' : k === 'split' ? 'a split pot' : ''; }).filter(Boolean).join(', then ') + '.';
+      gTitle = 'Shamble';
+      gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts.' + (ncPot ? ' $' + ncPot + ' a man, winning team takes the pot.' : '');
+      gPre = '<div class="rl-sec"><p><b>How a shamble works</b></p>' +
+        '<p>1. Everybody on the team hits a tee shot.</p>' +
+        '<p>2. The team picks the best drive. Everyone plays their next shot from that spot.</p>' +
+        '<p>3. From there each player plays <b>his own ball</b> until it\u2019s in the hole.</p>' +
+        '<p>4. The team\u2019s <b>lowest ' + (ncNet ? 'net ' : '') + 'score</b> on the hole is the team score (best ball). Lowest total after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>' +
+        '<p>On par 3s there\u2019s no drive to pick: everyone plays his own tee shot.</p>' +
+        (ncNet ? '<p>Strokes: each player gets <b>' + ncPct + '%</b> of his course handicap tonight' + (ncPct < 100 ? ', because starting from the best drive helps the higher handicaps most' : '') + '.</p>' : '<p>Gross scores tonight, no strokes.</p>') +
+        (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
+    }
     document.getElementById('gameinfo').innerHTML = g.game ?
       '<div class="card gamecard"><button type="button" class="grow" id="grulesbtn" aria-expanded="' + !!window.rulesOpen + '" aria-controls="grules">' +
-      '<span class="gname">' + esc((g.scoring ? g.scoring + ' ' : '') + g.game) + '</span><span class="gmore">' + (window.rulesOpen ? 'Hide rules ▴' : 'Rules ›') + '</span></button>' +
-      (g.desc ? '<div class="gdesc">' + esc(g.desc) + '</div>' : '') +
-      '<div class="grules' + (window.rulesOpen ? '' : ' hide') + '" id="grules">' + (window.gameRules ? gameRules(g.game, g.scoring, tdx.minPlayers, tdx.counted) : '') + '</div></div>' : '';
+      '<span class="gname">' + esc(gTitle) + '</span><span class="gmore">' + (window.rulesOpen ? 'Hide rules ▴' : 'Rules ›') + '</span></button>' +
+      (gDesc ? '<div class="gdesc">' + esc(gDesc) + '</div>' : '') +
+      '<div class="grules' + (window.rulesOpen ? '' : ' hide') + '" id="grules">' + gPre + (ncf ? '' : (window.gameRules ? gameRules(g.game, g.scoring, tdx.minPlayers, tdx.counted) : '')) + '</div></div>' : '';
 
     // Current streak (Nov 23): W2, L3, T1 = the player's most recent results in a row, from the schedule's played matches.
     var stkBy = {};
@@ -2251,25 +2271,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=176"></script>
-<script src="settings.js?v=176"></script>
-<script src="admin.js?v=176"></script>
-<script src="flip.js?v=176"></script>
-<script src="match.js?v=176"></script>
-<script src="msg.js?v=176"></script>
-<script src="puttstand.js?v=176"></script>
-<script src="stats.js?v=176"></script>
-<script src="bios.js?v=176"></script>
-<script src="ctp.js?v=176"></script>
-<script src="fine.js?v=176"></script>
-<script src="tonight.js?v=176"></script>
-<script src="scorebar.js?v=176"></script>
-<script src="anim.js?v=176"></script>
-<script src="bbb.js?v=176"></script>
-<script src="hio.js?v=176"></script>
-<script src="setup.js?v=176"></script>
-<script src="earnings.js?v=176"></script>
-<script src="notif.js?v=176"></script>
+<script src="tee.js?v=177"></script>
+<script src="settings.js?v=177"></script>
+<script src="admin.js?v=177"></script>
+<script src="flip.js?v=177"></script>
+<script src="match.js?v=177"></script>
+<script src="msg.js?v=177"></script>
+<script src="puttstand.js?v=177"></script>
+<script src="stats.js?v=177"></script>
+<script src="bios.js?v=177"></script>
+<script src="ctp.js?v=177"></script>
+<script src="fine.js?v=177"></script>
+<script src="tonight.js?v=177"></script>
+<script src="scorebar.js?v=177"></script>
+<script src="anim.js?v=177"></script>
+<script src="bbb.js?v=177"></script>
+<script src="hio.js?v=177"></script>
+<script src="setup.js?v=177"></script>
+<script src="earnings.js?v=177"></script>
+<script src="notif.js?v=177"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
