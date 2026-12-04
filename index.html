@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=184">
-<link rel="stylesheet" href="theme.css?v=184">
+<link rel="stylesheet" href="app.css?v=185">
+<link rel="stylesheet" href="theme.css?v=185">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=184"></script>
-<script src="app.js?v=184"></script>
-<script src="rules.js?v=184"></script>
+<script src="live.js?v=185"></script>
+<script src="app.js?v=185"></script>
+<script src="rules.js?v=185"></script>
 </head>
 <body>
 <header>
@@ -1105,13 +1105,13 @@
     }).withFailureHandler(function (err) {
       var q = pending[k];
       if (!q || q.id !== id) return;
-      var text = (err && err.message) || '';
-      if (tries < 2 && !/not on tonight|not part of tonight|whole number|sign in|own scores/i.test(text)) {
+      var text = (err && err.message) || '', firm = !!(err && err.code === 'cursed');   // Dec 4: a cursed hole's refusal is final, don't retry it
+      if (tries < 2 && !firm && !/not on tonight|not part of tonight|whole number|sign in|own scores/i.test(text)) {
         setTimeout(function () { doSave(k, id, who, hole, value, tries + 1, pt); }, 1500 * (tries + 1));
         return;
       }
       q.state = 'failed';
-      saveMsg(text && /not on tonight|not part of tonight|whole number|sign in|own scores/i.test(text) ? text : '', false);
+      saveMsg(text && (firm || /not on tonight|not part of tonight|whole number|sign in|own scores/i.test(text)) ? text : (err && err.net ? 'Hole ' + hole + ' didn\'t save: no answer from the league after 3 tries. Check your signal and tap Save again.' : ''), false);
       renderEntry(); renderCard();
     }).saveScore(who, hole, value, pt);
   }
@@ -2288,25 +2288,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=184"></script>
-<script src="settings.js?v=184"></script>
-<script src="admin.js?v=184"></script>
-<script src="flip.js?v=184"></script>
-<script src="match.js?v=184"></script>
-<script src="msg.js?v=184"></script>
-<script src="puttstand.js?v=184"></script>
-<script src="stats.js?v=184"></script>
-<script src="bios.js?v=184"></script>
-<script src="ctp.js?v=184"></script>
-<script src="fine.js?v=184"></script>
-<script src="tonight.js?v=184"></script>
-<script src="scorebar.js?v=184"></script>
-<script src="anim.js?v=184"></script>
-<script src="bbb.js?v=184"></script>
-<script src="hio.js?v=184"></script>
-<script src="setup.js?v=184"></script>
-<script src="earnings.js?v=184"></script>
-<script src="notif.js?v=184"></script>
+<script src="tee.js?v=185"></script>
+<script src="settings.js?v=185"></script>
+<script src="admin.js?v=185"></script>
+<script src="flip.js?v=185"></script>
+<script src="match.js?v=185"></script>
+<script src="msg.js?v=185"></script>
+<script src="puttstand.js?v=185"></script>
+<script src="stats.js?v=185"></script>
+<script src="bios.js?v=185"></script>
+<script src="ctp.js?v=185"></script>
+<script src="fine.js?v=185"></script>
+<script src="tonight.js?v=185"></script>
+<script src="scorebar.js?v=185"></script>
+<script src="anim.js?v=185"></script>
+<script src="bbb.js?v=185"></script>
+<script src="hio.js?v=185"></script>
+<script src="setup.js?v=185"></script>
+<script src="earnings.js?v=185"></script>
+<script src="notif.js?v=185"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

@@ -50,10 +50,13 @@
     return go().then(check);
   }
   // text/plain keeps the request "simple", so the browser doesn't need a CORS preflight that Apps Script can't answer.
-  // Saves are sent once with no time limit, as before. Sign-in passes opt (same shape as apiGet) so it can't hang.
+  // Sign-in and a few screens pass opt (same shape as apiGet); everything else gets the default limits below.
   function apiPost(body, opt) {
     var init = function () { return { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }; };
-    if (!opt) return fetch(API_URL, init()).then(function (r) { return r.json(); }).then(check);
+    // Dec 4 (Ty): no save waits forever any more. A score save gives up after 20 s (the page then tries it again, up to
+    // 3 times, before marking the hole "didn't save"); every other save gives up after 45 s. One try each: saving the
+    // same score twice is harmless, but a message or a reschedule must not be sent twice.
+    if (!opt) opt = { ms: body && body.action === 'save' ? 20000 : 45000, tries: 1 };
     var left = (opt.tries || 1) - 1;
     function go() {
       return timedJson(API_URL, init(), opt.ms || 45000)
