@@ -73,7 +73,7 @@
     var me = rows.filter(function (r) { return r.player === y; })[0];
     var tp = function (v) { return v === 0 ? 'E' : v > 0 ? '+' + v : '−' + (-v); };
     var big = me ? (p ? ord(p) + ' · ' : '') + (done ? e(me.net) + ' net' : tp(me.nd) + ' net') : (done ? bestV + ' net' : tp(bestV));
-    var pot = BUYIN * (d.cards || []).length, share = pot / Math.max(1, lead.length), paid = d.roundType !== 'Casual';
+    var pot = potOf(d, 'low') * (d.cards || []).length, share = pot / Math.max(1, lead.length), paid = pot > 0;
     var sub = done ? (lead.indexOf(y) >= 0 ? (lead.length > 1 ? (paid ? 'Split ' + money(pot) + ': you get ' + money(share) : 'Tied for low net') : (paid ? 'You won ' + money(pot) : 'Low net of the night')) : names(lead) + (paid ? ' won ' + money(share) + (lead.length > 1 ? ' each' : '') : ' won') + ' with ' + bestV)
       : (lead.indexOf(y) >= 0 && lead.length === 1 ? 'You lead' : 'Leading: ' + names(lead) + ' ' + tp(bestV)) + (paid ? ' · pot ' + money(pot) : me ? ' · thru ' + me.thru : '');
     return tile('net', 'Low net', big, sub, done && lead.indexOf(y) >= 0 ? 'win' : '');
@@ -94,6 +94,11 @@
   // Payouts (Ty, Nov 24): $5 a player for low net (winner takes all, ties split) and $5 a player for the team game
   // (winning team splits it by team size). Team ties: lowest combined net, then lowest combined putts; say so.
   var BUYIN = 5;
+  // Dec 4: a casual night set up in the app (data.night) has its own pots and tiebreak order. League nights keep
+  // $5 low net + $5 team with combined net then combined putts; a casual night with no setup has no money.
+  function nightCfg(d) { return d && d.roundType === 'Casual' && d.night ? d.night : null; }
+  function potOf(d, k) { var c = nightCfg(d); if (c) return Number((c.pots || {})[k]) || 0; return d.roundType === 'Casual' ? 0 : BUYIN; }
+  function teamOnly(d) { var c = nightCfg(d); return !!(c && c.fmt && c.fmt !== 'own'); }
   function money(v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
   function fieldOf(d, n) { return (d.field || []).filter(function (x) { return x.player === n; })[0] || {}; }
   function teamSum(d, t, k) { var s = 0, ok = true; (t.players || []).forEach(function (p) { var v = num(fieldOf(d, p.name)[k]); if (v === null) ok = false; else s += v; }); return ok ? s : null; }
@@ -102,8 +107,10 @@
     var r = tdOrder(td).rank, top = teams.filter(function (t) { return r[t.name] && r[t.name].place === 1; });
     if (!top.length) return null;
     // Ty, Nov 24: everyone on Tonight pays $5 once, even if the numbers put someone on two teams.
-    var pot = BUYIN * (d.cards || []).length, how = '', vals = {};
-    [['net', 'combined net'], ['putts', 'combined putts']].forEach(function (k) {
+    var pot = potOf(d, 'team') * (d.cards || []).length, how = '', vals = {};
+    var cfg = nightCfg(d), tbs = [['net', 'combined net'], ['putts', 'combined putts']];
+    if (cfg) tbs = (cfg.tie && cfg.tie.team === 'split' ? [] : (cfg.tb || [])).filter(function (x) { return x === 'putts' || x === 'net'; }).map(function (x) { return x === 'putts' ? ['putts', 'team putts'] : ['net', 'team net']; });
+    tbs.forEach(function (k) {
       if (top.length < 2) return;
       var v = top.map(function (t) { return teamSum(d, t, k[0]); });
       if (v.some(function (x) { return x === null; })) return;
@@ -200,7 +207,7 @@
       if (mine && window.tdOrder) {
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
         var mates = mine.players.map(function (p) { return p.name; }).filter(function (n) { return n !== y; });
-        var tr = done && d.roundType !== 'Casual' ? teamResult(d) : null;
+        var tr = done && potOf(d, 'team') > 0 ? teamResult(d) : null;
         if (tr) {
           var iWon = tr.winners.indexOf(mine) >= 0, tbNote = tr.how ? 'Won on ' + tr.how + ' tiebreak' : '';
           if (iWon) out.push(tile('team', 'Team game', '1st · won ' + money(tr.share), (tbNote ? tbNote + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game) + (tr.winners.length > 1 ? ' · split' : ''), 'win'));
@@ -217,7 +224,7 @@
     var bb = bbbTile(y, done, d);
     out.push(bb || scoreT);
     if (d.roundType !== 'Casual') out.push(potLive(d, y, done));   // Nov 25 (Ty): casual rounds aren't part of the putting pot
-    out.push(netTile(d, y, done));
+    if (!teamOnly(d)) out.push(netTile(d, y, done));   // Dec 4: Scramble / Shamble / Alt Shot nights are team only
     out.push(bb ? scoreT : (done ? '' : teeT) || '');
     if (!done && !y) out.push(teeT);
     if (y) out.push(seasonTile(d, y));

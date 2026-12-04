@@ -1,0 +1,334 @@
+/*
+ * Night setup (Dec 4, 2026): Admin > Night setup. Step-by-step setup of a casual night, starting from who's playing
+ * (design: project doc casual-night-setup.md; mockup "Night setup, step by step").
+ * Saves with POST { action: 'night', op: 'save' } (apps-script/night-setup.gs). The saved setup comes back on the
+ * board feed as data.night and drives the money on the Tonight card and the team tiebreak.
+ * Options marked SOON are designed but not built yet: they show greyed out with "Coming soon".
+ */
+(function () {
+  var SOON = { scr: 1, alt: 1, six: 1, skins: 1, stab: 1, wolf: 1, h2h: 1, seg: 1 };
+  var FMT = { own: 'Own ball', scr: 'Scramble', sha: 'Shamble', alt: 'Alt Shot' };
+  var FDESC = { own: 'Everyone plays his own ball', scr: 'Everyone hits, team plays the best shot', sha: 'Best drive, then own ball in', alt: 'Partners take turns, one ball' };
+  var GAMES = [['Min', 1], ['Max', 1], ['Sum', 1], ['Avg', 1], ['Vegas', 2], ['Reverse Vegas', 2], ['3 Man Vegas', 3], ['Alt-Min-Max', 1], ['Min-Max', 1], ['Vegas Bird Flip', 2], ['Daytona', 2], ['Money Ball', 2], ['Team Skins - Best Ball', 1], ['Team Skins - Combined Score', 1], ['Low Ball/Low Total', 2]];
+  var TOP = ['Min', 'Vegas', 'Daytona', 'Money Ball', 'Team Skins - Best Ball', 'Low Ball/Low Total'];
+  var GNOTE = { 'Min': 'Best ball', 'Max': 'Worst ball', 'Sum': 'Everyone counts', 'Avg': 'Team average' };
+  var SPLITS = {
+    own: { 3: [[2, 1]], 4: [[2, 2]], 5: [[3, 2]] },
+    alt: { 4: [[2, 2]], 6: [[2, 2, 2]], 8: [[2, 2, 2, 2]] },
+    team: { 4: [[2, 2]], 5: [[3, 2]], 6: [[2, 2, 2], [3, 3]], 7: [[4, 3]], 8: [[4, 4], [2, 2, 2, 2]] }
+  };
+  var NLINE = { 2: 'Own ball only: low net.', 3: 'Own ball, with or without a team game.', 4: 'All formats and games available.', 5: 'Own ball, Scramble or Shamble. No Alt Shot.', 6: 'Team formats only.', 7: 'Scramble or Shamble only.', 8: 'Team formats only.' };
+  var TBN = { putts: 'Low team putts', net: 'Low team net', split: 'Split the pot' };
+  var S = null, busy = false, note = '', noteErr = false, view = 'home';
+
+  function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function D() { return window.data || {}; }
+  function user() { return window.RL && RL.user && RL.user(); }
+  function num(v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); }
+  function roster() { var en = D().entry; return (en && en.players ? en.players : []).map(function (p) { return { name: p.name, guest: !!p.guest }; }); }
+  function scoresIn() { return (D().cards || []).some(function (c) { return (c.holes || []).some(function (h) { return String(h.g) !== ''; }); }); }
+  function chOf(p) {
+    var hp = ((D().handicaps || {}).players || []).filter(function (x) { return x.name === p; })[0];
+    if (hp && num(hp.ch) !== null) return num(hp.ch);
+    return null;
+  }
+
+  function fresh() {
+    var d = D(), cfg = d.night || null, sel = {};
+    (d.cards || []).forEach(function (c) { sel[c.name] = 1; });
+    var nine = String((d.handicaps || {}).nine || '18');
+    S = {
+      step: 0, sel: sel, nine: ['Front', 'Back', '18'].indexOf(nine) >= 0 ? nine : '18',
+      fmt: cfg ? cfg.fmt : 'own', hcp: cfg ? cfg.hcp : 'net',
+      allow: { own: 100, sha: 85, scr: 100, alt: 50 },
+      sides: cfg ? cfg.sides : 'fixed', split: 0, game: cfg && cfg.game ? cfg.game : 'Min', more: false,
+      count: cfg ? cfg.count : 'net',
+      low: cfg ? cfg.pots.low > 0 : true,
+      amt: { team: cfg && cfg.pots.team ? cfg.pots.team : 5, low: cfg && cfg.pots.low ? cfg.pots.low : 5 },
+      tie: cfg ? cfg.tie.team : 'tb', tb: cfg ? cfg.tb.filter(function (x) { return x !== 'split'; }) : ['putts'],
+      asg: null
+    };
+    if (cfg && cfg.hcp !== 'gross' && cfg.allow !== undefined) S.allow[S.fmt] = Math.round(cfg.allow * 100);
+    if (cfg && cfg.teams && cfg.teams.length) { S.asg = {}; cfg.teams.forEach(function (tm, t) { tm.forEach(function (p) { S.asg[p] = t; }); }); }
+  }
+
+  // ---- everything the screens need, worked out from the picks ----
+  function calc() {
+    var names = roster().map(function (p) { return p.name; }).filter(function (p) { return S.sel[p]; });
+    var n = names.length;
+    var fmtCheck = {
+      own: n <= 5 ? '' : '5 players max (takes too long)',
+      scr: SOON.scr ? 'Coming soon' : n >= 4 ? '' : 'Needs 4 or more',
+      sha: n >= 4 ? '' : 'Needs 4 or more',
+      alt: SOON.alt ? 'Coming soon' : n < 4 ? 'Needs 4 or more' : n % 2 ? 'Even numbers only' : ''
+    };
+    var fmt = S.fmt;
+    if (fmtCheck[fmt]) fmt = ['own', 'sha', 'scr', 'alt'].filter(function (f) { return !fmtCheck[f]; })[0] || 'own';
+    var own = fmt === 'own';
+    var sideCheck = { none: '', fixed: n >= 3 ? '' : 'Needs 3 or more', six: 'Coming soon' };
+    var sides = own ? S.sides : 'fixed';
+    if (own && sideCheck[sides]) sides = 'none';
+    var splitList = sides === 'none' ? [] : ((own ? SPLITS.own : fmt === 'alt' ? SPLITS.alt : SPLITS.team)[n] || []);
+    var splitIdx = Math.min(S.split, Math.max(0, splitList.length - 1));
+    var split = splitList[splitIdx] || [];
+    if (sides !== 'none' && !split.length) sides = own ? 'none' : sides;
+    var minTeam = split.length ? Math.min.apply(null, split) : 0;
+    var needsScore = sides !== 'none' && (own || fmt === 'sha');
+    var minOf = function (g) { return GAMES.filter(function (x) { return x[0] === g; })[0][1]; };
+    var game = S.game;
+    if (needsScore && minOf(game) > minTeam) game = GAMES.filter(function (x) { return x[1] <= minTeam; })[0][0];
+    var auto = '';
+    if (/vegas/i.test(game) || game === 'Daytona') auto = 'Lowest number wins';
+    else if (/^Team Skins/.test(game)) auto = 'Most skins wins';
+    else if (game === 'Low Ball/Low Total') auto = 'Most points wins';
+    var stable = S.count === 'stable', gross = S.hcp === 'gross';
+    var word = stable ? 'Stableford' : gross ? 'gross' : 'net';
+    var won = auto || (stable ? 'Most points wins' : 'Lowest total wins');
+    var allow = gross ? 0 : S.allow[fmt];
+    var steps = [['players', 'Who’s playing?'], ['format', 'How are you playing?'], ['teams', own ? 'Team game' : 'Teams']];
+    if (own) steps.push(['indiv', 'Individual games']);
+    steps.push(['money', 'Money and ties'], ['review', 'Tonight’s games']);
+    if (sides !== 'none') steps.push(['lineup', 'Who’s with whom']);
+    var low = own && S.low;
+    return { names: names, n: n, fmtCheck: fmtCheck, fmt: fmt, own: own, sideCheck: sideCheck, sides: sides, splitList: splitList, splitIdx: splitIdx,
+      split: split, minTeam: minTeam, needsScore: needsScore, minOf: minOf, game: game, auto: auto, word: word, won: won, allow: allow, gross: gross,
+      steps: steps, step: Math.min(S.step, steps.length - 1), low: low };
+  }
+  function splitName(sp) { return sp.length === 2 ? sp.join(' v ') : sp.length + ' teams of ' + sp[0]; }
+  function play(p, c) { var ch = chOf(p); return ch === null ? null : Math.round(ch * c.allow / 100); }
+  function teamHc(ps, c) { var t = 0; ps.forEach(function (p) { t += play(p, c) || 0; }); return t; }
+  function fits(a, c) { var want = c.split.slice().sort().join(','); return c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }).length; }).sort().join(',') === want; }
+  function bestAsg(c) {
+    var nT = c.split.length, best = null, gap = 1e9, total = Math.pow(nT, c.n);
+    for (var m = 0; m < total; m++) {
+      var a = {}, k = m;
+      c.names.forEach(function (x) { a[x] = k % nT; k = Math.floor(k / nT); });
+      if (!fits(a, c)) continue;
+      var v = c.split.map(function (sz, t) { return teamHc(c.names.filter(function (x) { return a[x] === t; }), c); });
+      var g = Math.max.apply(null, v) - Math.min.apply(null, v);
+      if (g < gap) { gap = g; best = a; }
+    }
+    return best;
+  }
+  function asgOf(c) {
+    var ok = S.asg && c.names.every(function (x) { return S.asg[x] !== undefined && S.asg[x] < c.split.length; }) && Object.keys(S.asg).length === c.n;
+    return ok ? S.asg : bestAsg(c);
+  }
+
+  // ---- small pieces ----
+  function opt(act, label, sub, on, off, extra) {
+    return '<button type="button" class="su-opt' + (off ? ' off' : on ? ' on' : '') + (extra || '') + '" data-su="' + e(act) + '"' + (off ? ' disabled' : '') + ' aria-pressed="' + !!(on && !off) + '">' +
+      '<b>' + e(label) + '</b>' + (sub ? '<small>' + e(sub) + '</small>' : '') + (on && !off ? '<i class="su-tick" aria-hidden="true">✓</i>' : '') + '</button>';
+  }
+  function pill(act, label, on, off) { return '<button type="button" class="su-pill' + (off ? ' off' : on ? ' on' : '') + '" data-su="' + e(act) + '"' + (off ? ' disabled' : '') + ' aria-pressed="' + !!on + '">' + (on ? '<i aria-hidden="true">✓</i>' : '') + e(label) + '</button>'; }
+  function h(t) { return '<div class="su-h">' + e(t) + '</div>'; }
+  function stepper(id, v, unit) {
+    return '<div class="su-step"><button type="button" data-su="amt:' + id + ':-1" aria-label="Lower"' + (v <= 1 ? ' disabled' : '') + '>−</button><span><b>$' + v + '</b><small>' + e(unit) + '</small></span><button type="button" data-su="amt:' + id + ':1" aria-label="Raise">+</button></div>';
+  }
+  function sw(act, on, label, off) { return '<button type="button" class="bbb-sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + e(label) + '" data-su="' + e(act) + '"' + (off ? ' disabled' : '') + '><span></span></button>'; }
+
+  // ---- screens ----
+  function scrPlayers(c) {
+    var locked = scoresIn();
+    var ro = roster();
+    return '<div class="su-big"><b>' + c.n + '</b><span>' + e(c.n < 2 ? 'Pick at least 2 players.' : c.n > 8 ? '8 players at most.' : NLINE[c.n]) + '</span></div>' +
+      (locked ? '<div class="su-warn">Scores are already in for tonight, so the players and holes can’t change here.</div>' : '') +
+      '<div class="su-chips">' + ro.map(function (p) { return pill('sel:' + p.name, p.name + (p.guest ? ' (guest)' : ''), !!S.sel[p.name], locked || (!S.sel[p.name] && c.n >= 8)); }).join('') + '</div>' +
+      '<div class="su-fine">A new guest has to be on the Players tab first.</div>' +
+      h('Holes') + '<div class="su-row3">' + [['18', '18 holes'], ['Front', 'Front 9'], ['Back', 'Back 9']].map(function (o) { return opt('nine:' + o[0], o[1], '', S.nine === o[0], locked && S.nine !== o[0]); }).join('') + '</div>' +
+      '<div class="su-fine">' + e(D().title || '') + '. The date and course are set on the sheet’s Tonight tab.</div>';
+  }
+  function scrFormat(c) {
+    var line = c.gross ? 'No strokes tonight.' : c.fmt === 'own' ? 'Full course handicaps, same as league night.' :
+      c.fmt === 'sha' ? 'Each player gets ' + S.allow.sha + '% of his course handicap.' : '';
+    return '<div class="su-grid2">' + ['own', 'sha', 'scr', 'alt'].map(function (f) { return opt('fmt:' + f, FMT[f], c.fmtCheck[f] || FDESC[f], c.fmt === f, !!c.fmtCheck[f]); }).join('') + '</div>' +
+      h('Strokes') + '<div class="su-row2">' + opt('hcp:net', 'Net', 'Handicaps count', S.hcp === 'net') + opt('hcp:gross', 'Gross', 'No strokes', S.hcp === 'gross') + '</div>' +
+      '<div class="su-fine">' + e(line) + '</div>' +
+      (c.fmt === 'sha' && !c.gross ? '<div class="su-allow"><span>Shamble handicap</span><div class="su-step"><button type="button" data-su="allow:-5" aria-label="Lower the percentage"' + (S.allow.sha <= 50 ? ' disabled' : '') + '>−</button><span><b>' + S.allow.sha + '%</b><small>of course hcp</small></span><button type="button" data-su="allow:5" aria-label="Raise the percentage"' + (S.allow.sha >= 100 ? ' disabled' : '') + '>+</button></div></div>' : '') +
+      (c.fmt !== 'own' ? '<div class="su-fine">' + e(FMT[c.fmt]) + ' is a team format: no individual games, no Garbage, and nothing counts for handicaps.</div>' : '');
+  }
+  function scrTeams(c) {
+    var out = '';
+    if (c.own) out += '<div class="su-col">' + [['none', 'No team game', 'Individual games only'], ['fixed', 'Fixed teams', c.sideCheck.fixed || 'Same partners all round'], ['six', 'Six-six-six', c.sideCheck.six]].map(function (o) { return opt('sides:' + o[0], o[1], o[2], c.sides === o[0], !!c.sideCheck[o[0]], ' wide'); }).join('') + '</div>';
+    else out += '<div class="su-fine">' + e(FMT[c.fmt]) + ' needs teams. You’ll put the guys on teams on the last step.</div>';
+    if (c.sides === 'none') return out;
+    if (c.splitList.length) out += h('Team sizes') + '<div class="su-row2">' + c.splitList.map(function (sp, i) { return opt('split:' + i, splitName(sp), '', i === c.splitIdx); }).join('') + '</div>';
+    if (c.needsScore) {
+      var moreOpen = S.more || TOP.indexOf(c.game) < 0;
+      var shown = TOP.concat(moreOpen ? GAMES.map(function (x) { return x[0]; }).filter(function (g) { return TOP.indexOf(g) < 0; }) : []);
+      out += h(c.own ? 'Team game' : 'Team score') + '<div class="su-grid2">' + shown.map(function (g) {
+        var m = c.minOf(g);
+        return opt('game:' + g, g, m > c.minTeam ? 'Needs ' + m + ' a side' : GNOTE[g] || (m > 1 ? m + '+ a side' : 'Any size'), c.game === g, m > c.minTeam);
+      }).join('') + '</div><button type="button" class="su-link" data-su="more">' + (moreOpen ? 'Fewer games' : 'More games (' + (GAMES.length - TOP.length) + ')') + '</button>';
+      out += h('Count with') + '<div class="su-row2">' + opt('count:net', c.gross ? 'Gross strokes' : 'Net strokes', '', S.count !== 'stable') + opt('count:stable', 'Stableford points', '', S.count === 'stable') + '</div>';
+      out += '<div class="su-lock">' + e(c.won) + (c.auto ? ' · set by ' + e(c.game) : '') + '</div>';
+    }
+    out += h('Over') + '<div class="su-row2">' + opt('x', 'Whole round', 'One bet', true) + opt('x', S.nine === '18' ? '6-6-6' : '3-3-3', 'Coming soon', false, true) + '</div>';
+    return out;
+  }
+  function scrIndiv(c) {
+    var rows = [['low', 'Low net', c.gross ? 'Lowest gross score takes the pot' : 'Lowest net score takes the pot', false], ['skins', 'Skins', 'Coming soon', true], ['stab', 'Stableford', 'Coming soon', true], ['wolf', 'Wolf', 'Coming soon', true], ['h2h', 'Head-to-head', 'Coming soon', true]];
+    return '<div class="su-col">' + rows.map(function (r) {
+      var on = r[0] === 'low' && S.low;
+      return '<div class="su-ind' + (r[3] ? ' off' : '') + '"><span><b>' + e(r[1]) + '</b><small>' + e(r[2]) + '</small></span>' + sw('ind:' + r[0], on, r[1], r[3]) + '</div>';
+    }).join('') + '</div><div class="su-fine">Garbage and CTP are switched on from their own Admin pages on the night.</div>';
+  }
+  function moneyRows(c) {
+    var rows = [];
+    if (c.sides !== 'none') rows.push({ id: 'team', name: 'Team · ' + (c.needsScore ? c.game : FMT[c.fmt]), how: splitName(c.split) + ' · ' + c.won.toLowerCase() + ' · on ' + c.word, payout: 'Winning team splits the pot' });
+    if (c.low) rows.push({ id: 'low', name: c.gross ? 'Low gross' : 'Low net', how: 'Lowest ' + (c.gross ? 'gross' : 'net') + ' takes it', payout: 'Winner takes the pot' });
+    return rows;
+  }
+  function tbList() { return (S.tie === 'tb' ? S.tb : []).concat(['split']); }
+  function scrMoney(c) {
+    var rows = moneyRows(c);
+    if (!rows.length) return '<div class="card empty">No money games picked. Go back and add a team game or low net.</div>';
+    var out = '<div class="card su-money">' + rows.map(function (r) {
+      return '<div class="su-mrow"><div class="su-mtop"><span><b>' + e(r.name) + '</b><small>' + e(r.payout) + '</small></span>' + stepper(r.id, S.amt[r.id], 'a man') + '</div>' +
+        (r.id === 'team' ? '<div class="su-tie"><span>Teams tie:</span>' + pill('tie:tb', 'Tiebreak', S.tie === 'tb') + pill('tie:split', 'Split', S.tie === 'split') + '</div>'
+          : '<div class="su-tie"><span>Tie for low:</span>' + pill('x', 'Split', true) + '</div>') + '</div>';
+    }).join('') + '</div>';
+    if (c.sides !== 'none' && S.tie === 'tb') {
+      out += h('Tiebreak order') + '<div class="su-fine">Tap to add or remove. They’re used in the order shown; if it’s still tied, the pot is split.</div><div class="su-chips">' +
+        ['putts', 'net'].map(function (k) { var i = S.tb.indexOf(k); return '<button type="button" class="su-pill' + (i >= 0 ? ' on' : '') + '" data-su="tb:' + k + '" aria-pressed="' + (i >= 0) + '">' + (i >= 0 ? '<i aria-hidden="true">' + (i + 1) + '</i>' : '') + e(TBN[k]) + '</button>'; }).join('') +
+        ['Card-off', 'Playoff hole', 'CTP shootout', 'Coin flip', 'Spin the wheel'].map(function (x) { return '<button type="button" class="su-pill off" disabled>' + e(x) + '</button>'; }).join('') + '</div>' +
+        '<div class="su-fine">The greyed-out ones are coming.</div>';
+    }
+    return out;
+  }
+  function scrReview(c) {
+    var rows = moneyRows(c), pots = 0;
+    rows.forEach(function (r) { pots += S.amt[r.id]; });
+    var hc = c.gross ? 'Gross (no strokes)' : c.fmt === 'sha' ? 'Net · ' + S.allow.sha + '% handicaps' : 'Net · full handicaps';
+    var cz = !!(D().cursed && D().cursed.on);
+    return '<div class="card su-rev">' +
+      '<div><span>Players</span><b>' + c.n + ' · ' + e(c.names.join(', ')) + '</b></div>' +
+      '<div><span>Holes</span><b>' + (S.nine === '18' ? '18' : S.nine + ' 9') + '</b></div>' +
+      '<div><span>Format</span><b>' + e(FMT[c.fmt]) + '</b></div>' +
+      '<div><span>Strokes</span><b>' + e(hc) + '</b></div></div>' +
+      (rows.length ? '<div class="card su-rev">' + rows.map(function (r) {
+        return '<div><span>' + e(r.name) + '<small>' + e(r.how) + '</small></span><b>$' + S.amt[r.id] + (r.id === 'team' ? '<small>ties: ' + e(tbList().map(function (k) { return TBN[k].toLowerCase(); }).join(', then ')) + '</small>' : '<small>ties split</small>') + '</b></div>';
+      }).join('') + '<div class="su-tot"><span>Each player is in for</span><b>$' + pots + '</b></div></div>' : '') +
+      '<div class="card su-ind"><span><b>Cursed putts</b><small>' + (cz ? 'On tonight: a 3-putt can become a 4- or 5-putt' : 'Off tonight') + '</small></span>' + sw('cursed', cz, 'Cursed putts') + '</div>';
+  }
+  function scrLineup(c) {
+    var a = asgOf(c), ok = fits(a, c);
+    var vals = c.split.map(function (sz, t) { return teamHc(c.names.filter(function (x) { return a[x] === t; }), c); });
+    var gap = Math.max.apply(null, vals) - Math.min.apply(null, vals);
+    var bal = !ok ? 'Teams need to be ' + splitName(c.split) : c.gross ? 'No strokes tonight' : gap === 0 ? 'Even: ' + vals.join(' v ') : 'Off by ' + gap + ' (' + vals.join(' v ') + ')';
+    return '<div class="su-bal ' + (!ok ? 'bad' : gap === 0 || c.gross ? 'good' : 'warn') + '">' + e(bal) + '</div>' +
+      c.split.map(function (sz, t) {
+        var ps = c.names.filter(function (x) { return a[x] === t; });
+        return '<div class="card su-team' + (ok ? '' : ' bad') + '"><div class="su-th"><b>Team ' + (t + 1) + '</b><span>' + (c.gross ? '' : 'HDCP ' + teamHc(ps, c)) + '</span></div>' +
+          ps.map(function (x) { var p = play(x, c); return '<button type="button" class="su-pl" data-su="move:' + e(x) + '" aria-label="Move ' + e(x) + ' to Team ' + ((t + 1) % c.split.length + 1) + '"><b>' + e(x) + '</b><span>' + (c.gross ? '' : p === null ? '–' : p) + '</span><i aria-hidden="true">⇄</i></button>'; }).join('') +
+          (ps.length ? '' : '<div class="su-fine">Nobody yet</div>') + '</div>';
+      }).join('') +
+      '<div class="su-row2"><button type="button" class="su-btn2" data-su="shuffle">Shuffle</button><button type="button" class="su-btn2" data-su="balance">Balance for me</button></div>' +
+      '<div class="su-fine">Tap a player to move him to the next team. Handicaps shown are the strokes he gets tonight.</div>';
+  }
+
+  function home() {
+    var d = D(), cfg = d.night, casual = d.roundType === 'Casual';
+    var out = '<div class="ah-sub">' + e(d.title || '') + (d.roundType ? ' · ' + e(d.roundType) + ' round' : '') + '</div>';
+    if (cfg) {
+      var tn = (cfg.teams || []).map(function (t) { return t.join(' & '); }).join('  ·  ');
+      out += '<div class="card su-rev"><div><span>Format</span><b>' + e(FMT[cfg.fmt] || cfg.fmt) + '</b></div>' +
+        '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
+        (cfg.game ? '<div><span>Team game</span><b>' + e(cfg.game) + ' · $' + cfg.pots.team + ' a man</b></div>' : '') +
+        (cfg.pots.low ? '<div><span>Low net</span><b>$' + cfg.pots.low + ' a man</b></div>' : '') +
+        (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') + '</div>' +
+        '<button type="button" class="en-save" data-su="start">Change the setup</button>' +
+        '<button type="button" class="su-btn2" data-su="finish"' + (busy ? ' disabled' : '') + '>Finish the night: save results and post rounds</button>' +
+        '<button type="button" class="su-link" data-su="forget">Forget this setup</button>';
+    } else {
+      out += '<div class="card su-rev"><div><span>' + (casual ? 'Tonight is a casual round with no setup saved yet.' : 'Tonight is on the sheet as a league night. Setting it up here makes it a casual night.') + '</span></div></div>' +
+        '<button type="button" class="en-save" data-su="start">Set up a casual night</button>';
+    }
+    if (note) out += '<div class="hio-msg' + (noteErr ? ' err' : '') + '">' + e(note) + '</div>';
+    return out;
+  }
+
+  function wizard() {
+    var c = calc(), cur = c.steps[c.step][0], last = c.step === c.steps.length - 1;
+    var body = { players: scrPlayers, format: scrFormat, teams: scrTeams, indiv: scrIndiv, money: scrMoney, review: scrReview, lineup: scrLineup }[cur](c);
+    var nextOff = (cur === 'players' && (c.n < 2 || c.n > 8)) || (cur === 'lineup' && !fits(asgOf(c), c)) || busy;
+    var nextLabel = last ? (busy ? 'Saving…' : 'Save tonight’s setup') : cur === 'review' ? 'Next · set teams' : 'Next';
+    return '<div class="su-head"><b>' + e(c.steps[c.step][1]) + '</b><span>Step ' + (c.step + 1) + ' of ' + c.steps.length + '</span></div>' +
+      '<div class="su-dots" aria-hidden="true">' + c.steps.map(function (x, i) { return '<i class="' + (i <= c.step ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+      '<div class="su-body">' + body + '</div>' +
+      (note ? '<div class="hio-msg' + (noteErr ? ' err' : '') + '">' + e(note) + '</div>' : '') +
+      '<div class="su-nav"><button type="button" class="su-btn2" data-su="back">' + (c.step === 0 ? 'Cancel' : 'Back') + '</button>' +
+      '<button type="button" class="en-save" data-su="next"' + (nextOff ? ' disabled' : '') + '>' + e(nextLabel) + '</button></div>';
+  }
+
+  window.renderSetup = function (freshView) {
+    var el = document.getElementById('setupbody'); if (!el) return;
+    var u = user();
+    if (!u || !u.admin) { el.innerHTML = '<div class="card empty">Sign in as Ty to set up the night.</div>'; return; }
+    if (freshView) { view = 'home'; note = ''; }
+    el.innerHTML = view === 'wiz' && S ? wizard() : home();
+  };
+  window.setupStatus = function () {
+    var cfg = D().night;
+    if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Set up a casual night';
+    return (FMT[cfg.fmt] || '') + (cfg.game ? ' · ' + cfg.game : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '');
+  };
+
+  function post(body, done) {
+    var u = user(); body.action = body.action || 'night'; body.token = u && u.token;
+    busy = true; note = ''; renderSetup();
+    RL.post(body, { ms: 45000, tries: 1 }).then(function (j) { busy = false; done(j && j.ok ? null : new Error((j && j.error) || 'That didn’t save.'), j); },
+      function (x) { busy = false; done(x && x.message ? x : new Error('Couldn’t reach the league. Check your signal and try again.')); });
+  }
+  function reload() { try { if (window.RL && RL.refresh) RL.refresh(); else if (typeof window.load === 'function') window.load(); } catch (x) {} }
+  function save() {
+    var c = calc(), teams = [];
+    if (c.sides !== 'none') { var a = asgOf(c); teams = c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }); }); }
+    var order = teams.length ? [].concat.apply([], teams) : c.names;
+    var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: S.count,
+      pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0 }, tie: { team: S.tie }, tb: tbList() };
+    post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
+      if (err) { note = err.message; noteErr = true; renderSetup(); return; }
+      if (window.data) window.data.night = j.night;
+      view = 'home'; note = 'Saved. Tonight is set up.'; noteErr = false; renderSetup(); if (window.renderAdminHome) renderAdminHome(); reload();
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-su]'); var box = document.getElementById('setupbody');
+    if (!b || !box || !box.contains(b) || b.disabled) return;
+    var p = String(b.getAttribute('data-su')).split(':'), k = p[0], v = p.slice(1).join(':');
+    note = '';
+    if (k === 'start') { fresh(); view = 'wiz'; renderSetup(); window.scrollTo(0, 0); return; }
+    if (k === 'forget') { if (!window.confirm || window.confirm('Forget tonight’s setup? Handicaps go back to 100%. Players, teams and scores stay.')) post({ op: 'clear' }, function (err) { if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = null; note = 'Setup forgotten.'; noteErr = false; } renderSetup(); if (window.renderAdminHome) renderAdminHome(); reload(); }); return; }
+    if (k === 'finish') { if (!window.confirm || window.confirm('Finish the night? This saves the team result and posts tonight’s rounds to the Round Log.')) post({ op: 'finish' }, function (err, j) { if (err) { note = err.message; noteErr = true; } else { note = 'Done. ' + j.posted + ' round' + (j.posted === 1 ? '' : 's') + ' posted' + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' already posted)' : '') + (j.teamSaved ? ', team result saved.' : '. No team result to save.'); noteErr = false; } renderSetup(); }); return; }
+    if (!S) return;
+    var c = calc();
+    if (k === 'back') { if (c.step === 0) { view = 'home'; } else S.step = c.step - 1; }
+    else if (k === 'next') { if (c.step === c.steps.length - 1) { save(); return; } S.step = c.step + 1; }
+    else if (k === 'sel') { if (S.sel[v]) delete S.sel[v]; else S.sel[v] = 1; S.split = 0; S.asg = null; }
+    else if (k === 'nine') S.nine = v;
+    else if (k === 'fmt') { S.fmt = v; S.split = 0; S.asg = null; if (v !== 'own' && TOP.indexOf(S.game) < 0) S.game = 'Min'; }
+    else if (k === 'hcp') S.hcp = v;
+    else if (k === 'allow') S.allow.sha = Math.max(50, Math.min(100, S.allow.sha + Number(v)));
+    else if (k === 'sides') { S.sides = v; S.asg = null; }
+    else if (k === 'split') { S.split = Number(v); S.asg = null; }
+    else if (k === 'game') S.game = v;
+    else if (k === 'more') S.more = !(S.more || TOP.indexOf(c.game) < 0);
+    else if (k === 'count') S.count = v;
+    else if (k === 'ind') { if (v === 'low') S.low = !S.low; }
+    else if (k === 'amt') { var q = v.split(':'); S.amt[q[0]] = Math.max(1, Math.min(50, S.amt[q[0]] + Number(q[1]))); }
+    else if (k === 'tie') S.tie = v;
+    else if (k === 'tb') { var i = S.tb.indexOf(v); if (i >= 0) S.tb.splice(i, 1); else S.tb.push(v); }
+    else if (k === 'move') { var a = Object.assign({}, asgOf(c)); a[v] = (a[v] + 1) % c.split.length; S.asg = a; }
+    else if (k === 'balance') S.asg = bestAsg(c);
+    else if (k === 'shuffle') { var sh = c.names.slice().sort(function () { return Math.random() - 0.5; }), a2 = {}, n2 = 0; c.split.forEach(function (sz, t) { for (var j = 0; j < sz; j++) a2[sh[n2++]] = t; }); S.asg = a2; }
+    else if (k === 'cursed') {
+      var u = user(), want = !(D().cursed && D().cursed.on);
+      if (window.data) window.data.cursed = { on: want };
+      RL.post({ action: 'cursed', token: u && u.token, on: want }, { ms: 20000, tries: 1 }).then(function (j) { if (j && j.ok && window.data) window.data.cursed = { on: !!j.on }; renderSetup(); }, function () { if (window.data) window.data.cursed = { on: !want }; note = 'Cursed putts didn’t save. Tap again.'; noteErr = true; renderSetup(); });
+    }
+    var st0 = c.step; renderSetup();
+    if ((k === 'next' || k === 'back') && S.step !== st0) window.scrollTo(0, 0);
+  });
+})();
