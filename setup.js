@@ -6,7 +6,7 @@
  * Options marked SOON are designed but not built yet: they show greyed out with "Coming soon".
  */
 (function () {
-  var SOON = { scr: 1, alt: 1, six: 1, skins: 1, stab: 1, wolf: 1, h2h: 1, seg: 1 };
+  var SOON = { alt: 1, six: 1, skins: 1, stab: 1, wolf: 1, h2h: 1, seg: 1 };
   var FMT = { own: 'Own ball', scr: 'Scramble', sha: 'Shamble', alt: 'Alt Shot' };
   var FDESC = { own: 'Everyone plays his own ball', scr: 'Everyone hits, team plays the best shot', sha: 'Best drive, then own ball in', alt: 'Partners take turns, one ball' };
   var GAMES = [['Min', 1], ['Max', 1], ['Sum', 1], ['Avg', 1], ['Vegas', 2], ['Reverse Vegas', 2], ['3 Man Vegas', 3], ['Alt-Min-Max', 1], ['Min-Max', 1], ['Vegas Bird Flip', 2], ['Daytona', 2], ['Money Ball', 2], ['Team Skins - Best Ball', 1], ['Team Skins - Combined Score', 1], ['Low Ball/Low Total', 2]];
