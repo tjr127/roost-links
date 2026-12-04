@@ -18,12 +18,12 @@ var BOARD_STALE_KEY_ = 'board|stale', BOARD_BUILD_KEY_ = 'board|building';
 function getBoardData(fresh) {
   var cache = CacheService.getScriptCache();
   if (fresh !== true) {
-    var hit = cache.get(BOARD_KEY_);
+    var hit = boardGet_(cache, BOARD_KEY_);
     if (hit) { try { return JSON.parse(hit); } catch (e) {} }
     // Nov 24: the 20 s copy just expired (no save since): hand back the last copy right away, flagged _stale,
     // and the phone fires a separate ?api=data&rebuild=1 that does the slow build. After a save (gen changed)
     // nobody gets the old copy: the first request builds fresh as before.
-    var stale = cache.get(BOARD_STALE_KEY_);
+    var stale = boardGet_(cache, BOARD_STALE_KEY_);
     if (stale) {
       try {
         var sd = JSON.parse(stale);
@@ -47,16 +47,38 @@ function getBoardData(fresh) {
     try {
       var s = JSON.stringify(d);
       // Nov 13: if a save cleared the board while this build ran, this copy may predate the save: return it, don't cache it.
-      if (s.length < 98000 && boardGen_(cache) === gen) { cache.put(BOARD_KEY_, s, BOARD_TTL_); cache.put(BOARD_STALE_KEY_, s, 21600); }
+      // Dec 4: the copy is kept in pieces (boardPut_), so the old 98,000-character limit is gone. The board was 89,670
+      // characters on Dec 4 with six players and no scores; over the limit nothing was kept and every refresh was a full build.
+      console.log('board size ' + s.length);
+      if (s.length < 900000 && boardGen_(cache) === gen) { boardPut_(cache, BOARD_KEY_, s, BOARD_TTL_); boardPut_(cache, BOARD_STALE_KEY_, s, 21600); }
     } catch (e) {}
     return d;
   } finally { cache.remove(BOARD_BUILD_KEY_); }
 }
 
 // board|gen changes on every bust, so a build that started before a save knows not to cache its (older) result.
+// Dec 4: Google's cache holds at most 100 KB per entry, so the board copy is stored as 30,000-character pieces plus a
+// small '<key>|n' entry ("pieces:length"). boardGet_ returns null unless every piece is there and the length matches,
+// and then the caller builds fresh, exactly as when there was no copy.
+function boardPut_(cache, key, s, ttl) {
+  var size = 30000, n = Math.ceil(s.length / size), o = {};   // 30,000 characters is under 100 KB even if every one took 3 bytes
+  for (var i = 0; i < n; i++) o[key + '|' + i] = s.substr(i * size, size);
+  o[key + '|n'] = n + ':' + s.length;
+  cache.putAll(o, ttl);
+}
+function boardGet_(cache, key) {
+  var meta = cache.get(key + '|n'); if (!meta) return null;
+  var p = String(meta).split(':'), n = Number(p[0]), len = Number(p[1]), keys = [];
+  if (!(n > 0)) return null;
+  for (var i = 0; i < n; i++) keys.push(key + '|' + i);
+  var got = cache.getAll(keys), s = '';
+  for (var j = 0; j < n; j++) { var c = got[keys[j]]; if (c === undefined || c === null) return null; s += c; }
+  return s.length === len ? s : null;
+}
+
 function boardGen_(cache) { return cache.get('board|gen') || '0'; }
 function boardBust_() {
-  try { var c = CacheService.getScriptCache(); c.put('board|gen', String(Date.now()) + Math.random(), 21600); c.remove(BOARD_KEY_); } catch (e) {}
+  try { var c = CacheService.getScriptCache(); c.put('board|gen', String(Date.now()) + Math.random(), 21600); c.remove(BOARD_KEY_ + '|n'); } catch (e) {}
 }
 
 function boardHash_(o) {
@@ -75,7 +97,7 @@ function boardLive_() {
 function apiBoard_(p) {
   if (p.rebuild) {  // Nov 24: background rebuild kicked off by a phone that got a _stale copy
     var c = CacheService.getScriptCache();
-    if (!c.get(BOARD_KEY_) && !c.get(BOARD_BUILD_KEY_)) getBoardData(true);
+    if (!c.get(BOARD_KEY_ + '|n') && !c.get(BOARD_BUILD_KEY_)) getBoardData(true);
     return { ok: true };
   }
   var d = getBoardData();
