@@ -247,7 +247,7 @@
     if (!teams.length || !(d.teams || []).length) out.push(teamTbd(d));
     else {
       var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0] : null;
-      var ncg = nightCfg(d), game = e(ncg && ncg.fmt === 'sha' ? 'Shamble' : ((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());   // Dec 4: Min reads as best ball; a shamble night says Shamble
+      var game = e(((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());   // Dec 4 (Ty): Min reads as best ball
       if (mine && window.tdOrder) {
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
         var mates = mine.players.map(function (p) { return p.name; }).filter(function (n) { return n !== y; });
