@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=183">
-<link rel="stylesheet" href="theme.css?v=183">
+<link rel="stylesheet" href="app.css?v=184">
+<link rel="stylesheet" href="theme.css?v=184">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=183"></script>
-<script src="app.js?v=183"></script>
-<script src="rules.js?v=183"></script>
+<script src="live.js?v=184"></script>
+<script src="app.js?v=184"></script>
+<script src="rules.js?v=184"></script>
 </head>
 <body>
 <header>
@@ -609,7 +609,7 @@
       return '<div class="' + cls + '">' + name + '<div class="sd-ps">HDCP ' + esc(hc(ch)) + (tee ? ' · ' + esc(tee) : '') + (note ? ' · <em>' + esc(note) + '</em>' : '') + '</div></div>';
     }
     function row(m, notes) {
-      var ow = m.kind === 'oneway' ? 'One-way match' : m.kind === 'makeup' ? 'One-way makeup' : '';
+      var ow = m.kind === 'oneway' ? 'One-way match' : m.kind === 'makeup' ? 'One-way makeup' : m.kind === 'makeup2' ? 'Makeup match' : '';
       var res = d.posted && (m.a.pts !== '' || m.b.pts !== ''), mid = 'vs', A, B;
       if (res) {
         var pa = m.a.pts === '' ? -1e9 : Number(m.a.pts), pb = m.b.pts === '' ? -1e9 : Number(m.b.pts);
@@ -748,7 +748,9 @@
       if (x.status === 'bye') { o.html = '<div class="sm-row bye">' + dcol + '<div class="sm-what"><span class="sm-sub">Bye · ' + esc(x.course) + '</span></div></div>'; return o; }
       if (x.status === 'makeup') {
         var to = extra ? extra.replace(/^[A-Za-z]{3}\s+(?=[A-Za-z]{3}\s)/, '') : '';
-        o.html = '<div class="sm-row moved">' + dcol + '<div class="sm-what"><span class="sm-opp">vs ' + esc(opp) + '</span><span class="sm-sub moved">Moved' + (to ? ' to ' + esc(to) : '') + '</span></div></div>'; return o;
+        // Nov 28 (pushed Dec 4): a reschedule you can still take back.
+        var back = mine && x.undo ? '<div class="sm-right undo"><span role="button" tabindex="0" class="rs-btn" aria-label="Play ' + esc(x.date) + ' after all" data-rs="' + esc(JSON.stringify({ night: x.undo.night, player: p.name, vs: x.undo.opp || opp, date: x.date, undo: true })) + '">' + rsIcon + '<span>Play this night</span></span></div>' : '';
+        o.html = '<div class="sm-row moved">' + dcol + '<div class="sm-what"><span class="sm-opp">vs ' + esc(opp) + '</span><span class="sm-sub moved">Moved' + (to ? ' to ' + esc(to) : '') + '</span></div>' + back + '</div>'; return o;
       }
       var sc = /^\s*(\d+)\s*[–-]\s*(\d+)\s*$/.exec(x.score || '');
       var pill = '';
@@ -826,21 +828,23 @@
     var a = RL.user();
     if (!a || !a.token) { rlAsk('Sign in first', 'You need to be signed in to reschedule a match.', 'OK'); return; }
     var body = { action: 'reschedule', token: a.token, night: d.night, player: d.player };
+    if (d.undo) body.undo = true;   // Nov 28: "Play this night" takes back a reschedule
+    var label = el.lastChild.textContent;
     rsBusy = true; el.classList.add('busy'); el.lastChild.textContent = 'Checking…';
-    var done = function () { rsBusy = false; el.classList.remove('busy'); el.lastChild.textContent = 'Reschedule'; };
-    var oops = function (m) { done(); rlAsk('Couldn\'t reschedule', m || 'Something went wrong. Try again.', 'OK'); };
+    var done = function () { rsBusy = false; el.classList.remove('busy'); el.lastChild.textContent = label; };
+    var oops = function (m) { done(); rlAsk(d.undo ? 'Couldn\'t change it' : 'Couldn\'t reschedule', m || 'Something went wrong. Try again.', 'OK'); };
     RL.post(body).then(function (r) {
       r = r && r.data !== undefined ? r.data : r;
       if (!r || !r.ok) { oops(r && r.error); return; }
-      return rlAsk('Reschedule ' + d.date + ' vs ' + d.vs + '?', r.text + '\nEveryone involved gets an alert.', 'Reschedule', 'Keep it').then(function (yes) {
+      return rlAsk((d.undo ? 'Play ' : 'Reschedule ') + d.date + ' vs ' + d.vs + '?', r.text + '\nEveryone involved gets an alert.', d.undo ? 'Play it' : 'Reschedule', d.undo ? 'Cancel' : 'Keep it').then(function (yes) {
         if (!yes) { done(); return; }
-        el.lastChild.textContent = 'Moving…';
+        el.lastChild.textContent = d.undo ? 'Saving…' : 'Moving…';
         body.apply = true;
         return RL.post(body).then(function (r2) {
           r2 = r2 && r2.data !== undefined ? r2.data : r2;
           if (!r2 || !r2.ok) { oops(r2 && r2.error); return; }
           done();
-          rlAsk('Rescheduled', r2.text, 'Done');
+          rlAsk(d.undo ? 'You\'re back on' : 'Rescheduled', r2.text, 'Done');
           load();
         });
       });
@@ -2058,7 +2062,7 @@ function renderField() {
       .sort(function (p, q) { return p.mine - q.mine || p.i - q.i; }).map(function (w) {
       var m = w.m;
       var a = num(m.a.pts), b = num(m.b.pts);
-      var ow = m.kind === 'oneway' ? 'One-Way Match →' : m.kind === 'makeup' ? 'One-Way Makeup →' : '';
+      var ow = m.kind === 'oneway' ? 'One-Way Match →' : m.kind === 'makeup' ? 'One-Way Makeup →' : m.kind === 'makeup2' ? 'Makeup Match' : '';
       return '<div class="card match done' + (w.mine ? '' : ' mine') + '"><div class="name' + (a !== null && b !== null && a > b ? ' won' : '') + '">' + pn(m.a.name) + '</div><div class="mid"><div class="scores">' +
         '<div class="pts' + (a !== null && b !== null && a > b ? ' lead' : '') + '">' + esc(a === null ? '–' : a) + '</div><div class="vs">' + (a !== null && a === b ? 'tie' : 'vs') + '</div>' +
         '<div class="pts' + (a !== null && b !== null && b > a ? ' lead' : '') + '">' + esc(b === null ? '–' : b) + '</div></div>' + (ow ? '<div class="ow">' + ow + '</div>' : '') + '</div>' +
@@ -2284,25 +2288,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=183"></script>
-<script src="settings.js?v=183"></script>
-<script src="admin.js?v=183"></script>
-<script src="flip.js?v=183"></script>
-<script src="match.js?v=183"></script>
-<script src="msg.js?v=183"></script>
-<script src="puttstand.js?v=183"></script>
-<script src="stats.js?v=183"></script>
-<script src="bios.js?v=183"></script>
-<script src="ctp.js?v=183"></script>
-<script src="fine.js?v=183"></script>
-<script src="tonight.js?v=183"></script>
-<script src="scorebar.js?v=183"></script>
-<script src="anim.js?v=183"></script>
-<script src="bbb.js?v=183"></script>
-<script src="hio.js?v=183"></script>
-<script src="setup.js?v=183"></script>
-<script src="earnings.js?v=183"></script>
-<script src="notif.js?v=183"></script>
+<script src="tee.js?v=184"></script>
+<script src="settings.js?v=184"></script>
+<script src="admin.js?v=184"></script>
+<script src="flip.js?v=184"></script>
+<script src="match.js?v=184"></script>
+<script src="msg.js?v=184"></script>
+<script src="puttstand.js?v=184"></script>
+<script src="stats.js?v=184"></script>
+<script src="bios.js?v=184"></script>
+<script src="ctp.js?v=184"></script>
+<script src="fine.js?v=184"></script>
+<script src="tonight.js?v=184"></script>
+<script src="scorebar.js?v=184"></script>
+<script src="anim.js?v=184"></script>
+<script src="bbb.js?v=184"></script>
+<script src="hio.js?v=184"></script>
+<script src="setup.js?v=184"></script>
+<script src="earnings.js?v=184"></script>
+<script src="notif.js?v=184"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
