@@ -95,6 +95,7 @@ function garbHole_(players, rows, over) {
     out[k] = over[k] === '-' ? '' : String(over[k]); delete out[k + 'T']; out[k + 'D'] = 'set by hand'; out[k + 'V'] = null; out.src = 'admin'; out.tag = '';
     if (k === 'fo') out.push = false;
   });
+  out.P = P;   // Dec 4: each player's facts on the hole, for the live board and Best of the night
   return out;
 }
 
@@ -110,6 +111,11 @@ function garbCompute_(players, holeNums, log, cfgOver, closed, nbCfg) {
   var U = 2520, pu = {}; players.forEach(function (p) { pu[p] = { fo: 0, ct: 0, lp: 0, t: 0 }; });
   function give(names, k, n) { names = names.filter(function (q) { return pu[q]; }); if (!names.length) return; var u = Math.round(n * U / names.length); names.forEach(function (q) { pu[q][k] += u; pu[q].t += u; }); }
   var holes = [], done = 0, pushN = 0, held = false, far = null, farTie = false, farAll = [];
+  // Dec 4 (live board): a hole some players have finished is scored among them and marked prov (nothing provisional counts
+  // for points, the pot, the log's result or the commentary). facts = every player's shot onto the green, for the bests.
+  var pv = {}, provN = 0, facts = []; players.forEach(function (p) { pv[p] = { fo: 0, ct: 0, lp: 0, t: 0 }; });
+  function givePv(names, k) { names = names.filter(function (q) { return pv[q]; }); if (!names.length) return; var u = Math.round(U / names.length); names.forEach(function (q) { pv[q][k] += u; pv[q].t += u; }); }
+  function keep(x, n) { (x.P || []).forEach(function (f) { facts.push({ p: f.p, n: n, par: x.par, start: f.start, tee: f.tee, replay: f.replay, prox: f.prox, chip: f.chip, putts: f.putts }); }); }
   holeNums.forEach(function (h) {
     var rows = by[h] || {}, ov = (cfgOver || {})[h];
     var have = players.filter(function (p) { return rows[p] && rows[p].shots && rows[p].shots.length; });
@@ -118,6 +124,7 @@ function garbCompute_(players, holeNums, log, cfgOver, closed, nbCfg) {
     var o = { n: Number(h) || h, par: 0, done: false };
     if (ready) {
       var x = garbHole_(have, rows, ov);
+      try { keep(x, Number(h) || h); } catch (eK) {}
       o = { n: Number(h) || h, par: x.par, done: true, fo: x.fo, ct: x.ct, lp: x.lp, foD: x.foD, ctD: x.ctD, lpD: x.lpD, tag: x.tag, foV: x.foV, ctV: x.ctV, lpV: x.lpV };
       ['fo', 'ct', 'lp'].forEach(function (k) { if (x[k + 'T']) o[k + 'T'] = x[k + 'T']; });
       if (x.note) o.note = x.note; if (x.src) o.src = x.src;
@@ -131,6 +138,19 @@ function garbCompute_(players, holeNums, log, cfgOver, closed, nbCfg) {
       var anyRow = players.filter(function (p) { return rows[p]; });
       if (anyRow.length === players.length && have.length < players.length) o.note = 'noshots';   // entered by phone: needs a hand-set result
       if (pushN > 0) held = true;   // a hole still to come could be the next par 3: pushed points wait for it
+      if (have.length && players.length >= 2 && !closed) {
+        try {
+          var y = garbHole_(have, rows, ov);
+          keep(y, Number(h) || h);
+          o.prov = true; o.par = y.par; o['in'] = have.length;
+          ['fo', 'ct', 'lp'].forEach(function (k) {
+            o[k] = y[k]; o[k + 'D'] = y[k + 'D']; if (y[k + 'T']) o[k + 'T'] = y[k + 'T'];
+            var w = y[k] ? [y[k]] : (y[k + 'T'] || []); if (w.length) givePv(w, k);
+          });
+          if (y.push) o.push = true;
+          provN++;
+        } catch (eP) { console.error(eP); }
+      }
     }
     holes.push(o);
   });
@@ -166,7 +186,33 @@ function garbCompute_(players, holeNums, log, cfgOver, closed, nbCfg) {
   var st = { players: players, total: holeNums.length, holes: holes, pts: pts, order: order, played: done, left: final ? 0 : (holeNums.length - done) * 3 + pushN, final: final, pushed: pushN };
   if (bonus) st.bonus = bonus;
   st.nb = nb; st.nightBest = nightBest;
+  try {
+    if (!final && provN > 0) {
+      st.prov = {}; players.forEach(function (p) { if (pv[p].t) st.prov[p] = { fo: r2(pv[p].fo), ct: r2(pv[p].ct), lp: r2(pv[p].lp), t: r2(pv[p].t) }; });
+      st.provN = provN;
+    } else holes.forEach(function (o) { if (o.prov) { delete o.prov; delete o.fo; delete o.ct; delete o.lp; delete o.foT; delete o.ctT; delete o.lpT; } });
+    st.bests = garbBests_(facts);
+  } catch (eB) { console.error(eB); }
   return st;
+}
+/** Best of the night (Ty, Nov 28 / Dec 4): each player's best in each category over the whole round, best first.
+ *  fo  Furthest Out: his longest shot onto the green, in yards (par 3 tee shots count; a mulligan replay doesn't).
+ *  ct  Closest to Pin: his closest finish with a shot from off the green (a chip-in is 0; the longer chip-in ranks first).
+ *  lp  Longest Putt: his longest putt holed in one. If nobody one-putted all night: the longest first putt of a two-putt (two: true).
+ *  Rows: { p, v (yards), n (hole) } plus chip / from on ct and two on lp. */
+function garbBests_(facts) {
+  function top(list, better) {
+    var by = {}; list.forEach(function (f) { if (!by[f.p] || better(f, by[f.p])) by[f.p] = f; });
+    return Object.keys(by).map(function (p) { return by[p]; }).sort(function (a, b) { return better(a, b) ? -1 : better(b, a) ? 1 : (a.p < b.p ? -1 : 1); });
+  }
+  var fo = top(facts.filter(function (f) { return f.replay === false && f.start > 0; }), function (a, b) { return a.start > b.start; })
+    .map(function (f) { return { p: f.p, v: Math.round(f.start * 10) / 10, n: f.n }; });
+  var ct = top(facts, function (a, b) { return a.prox < b.prox || (a.prox === b.prox && a.chip && b.chip && a.start > b.start); })
+    .map(function (f) { var o = { p: f.p, v: f.prox, n: f.n }; if (f.chip) { o.chip = true; o.from = Math.round(f.start); } return o; });
+  var ones = facts.filter(function (f) { return !f.chip && f.putts === 1 && f.prox > 0; }), two = false;
+  if (!ones.length) { ones = facts.filter(function (f) { return !f.chip && f.putts === 2 && f.prox > 0; }); two = true; }
+  var lp = top(ones, function (a, b) { return a.prox > b.prox; }).map(function (f) { var o = { p: f.p, v: f.prox, n: f.n }; if (two) o.two = true; return o; });
+  return { fo: fo, ct: ct, lp: lp };
 }
 /** Night bonus settings { fo, ct, lp }: whole points 0–20 each (0 = off). */
 function garbNbClean_(c) {
@@ -221,7 +267,7 @@ function garbLogSave_(ss, st) {
   if (!st.on || !st.played) return;
   var cache = CacheService.getScriptCache();
   var res = st.final ? (st.leaders.length === 1 ? 'Win' : 'Tie') : '';
-  var slim = { night: st.night, label: st.label, players: st.players, total: st.total, holes: st.holes, pts: st.pts, nb: st.nb, nightBest: st.nightBest, bonus: st.bonus, order: st.order, played: st.played, left: st.left, final: st.final, pot: st.pot, carry: st.carry, leaders: st.leaders };
+  var slim = { night: st.night, label: st.label, players: st.players, total: st.total, holes: st.holes, pts: st.pts, nb: st.nb, nightBest: st.nightBest, bests: st.bests, bonus: st.bonus, order: st.order, played: st.played, left: st.left, final: st.final, pot: st.pot, carry: st.carry, leaders: st.leaders };
   var json = JSON.stringify(slim), sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, json));
   if (cache.get('garb|sig|' + st.night) === sig) return;
   var lock = LockService.getScriptLock();
