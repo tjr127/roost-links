@@ -169,6 +169,16 @@ function garbCompute_(players, holeNums, log, cfgOver, closed, nbCfg) {
   var nb = garbNbClean_(nbCfg), nightBest = {};
   [['fo', 'foV', true], ['ct', 'ctV', false], ['lp', 'lpV', true]].forEach(function (q) {
     var k = q[0], vk = q[1], hi = q[2], best = null, who = [], at = [];
+    // Dec 4 (Ty): the Furthest Out bonus follows the Best of the night board: the longest shot onto the green all night,
+    // par 3 tee shots included, whether or not it won its hole's point. (On Nov 28: Stonesniffer, 152 yd on the par-3 12th.)
+    if (k === 'fo') {
+      var bf = []; try { bf = garbBests_(facts).fo; } catch (eF) { bf = []; }
+      bf.forEach(function (r) { if (best === null) best = r.v; if (r.v === best && pu[r.p]) { who.push(r.p); at.push(r.n); } });
+      if (best === null || !who.length) return;
+      nightBest[k] = { v: best, who: who, holes: at, pts: nb[k], paid: !!(final && nb[k] > 0) };
+      if (final && nb[k] > 0) who.forEach(function (p) { var u = Math.round(nb[k] * U / who.length); pu[p].nb = (pu[p].nb || 0) + u; pu[p].t += u; });
+      return;
+    }
     holes.forEach(function (o) {
       if (!o.done || o[vk] === null || o[vk] === undefined) return;
       var w = o[k] ? [o[k]] : (o[k + 'T'] || []); if (!w.length) return;
