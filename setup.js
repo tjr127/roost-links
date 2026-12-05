@@ -164,7 +164,7 @@
     var t = 0;
     if (oneBallFmt(c.fmt) || c.fmt === 'ass') {
       if (c.gross) return 0;
-      if (c.fmt === 'alt' || c.fmt === 'ass') { ps.forEach(function (p) { t += chOf(p) || 0; }); return rnd(t * 0.5); }   // USGA: 50% of the pair's combined
+      if (c.fmt === 'alt' || c.fmt === 'ass') { ps.forEach(function (p) { t += (c.fmt === 'ass' ? cardCh(p) : chOf(p)) || 0; }); return rnd(t * 0.5); }   // USGA: 50% of the pair's combined
       var v = ps.map(function (p) { return chOf(p) || 0; }).sort(function (a, b) { return a - b; }), al = SCRA[v.length] || [];
       v.forEach(function (x, i) { t += x * (al[i] || 0); });
       return rnd(t);
@@ -172,10 +172,12 @@
     ps.forEach(function (p) { t += play(p, c) || 0; }); return t;
   }
   // Dec 5: ASS lineup header: the pair's alt shot and scramble handicaps and each man's shamble strokes (18-hole numbers).
+  // ASS plays off the scorecard's course handicap (Tonight column D), same as ass.js.
+  function cardCh(p) { var c = (D().cards || []).filter(function (x) { return x.name === p; })[0]; return c && num(c.hcp) !== null ? num(c.hcp) : chOf(p); }
   function assHcLine(ps) {
     if (ps.length !== 2) return '';
-    var a = chOf(ps[0]) || 0, b = chOf(ps[1]) || 0, lo = Math.min(a, b), hi = Math.max(a, b);
-    return 'Alt ' + rnd((a + b) * 0.5) + ' \u00b7 Scr ' + rnd(lo * 0.35 + hi * 0.15) + ' \u00b7 Sha ' + ps.map(function (p) { return rnd((chOf(p) || 0) * S.allow.ass / 100); }).join('/');
+    var a = cardCh(ps[0]) || 0, b = cardCh(ps[1]) || 0, lo = Math.min(a, b), hi = Math.max(a, b);
+    return 'Alt ' + rnd((a + b) * 0.5) + ' \u00b7 Scr ' + rnd(lo * 0.35 + hi * 0.15) + ' \u00b7 Sha ' + ps.map(function (p) { return rnd((cardCh(p) || 0) * S.allow.ass / 100); }).join('/');
   }
   function fits(a, c) { var want = c.split.slice().sort().join(','); return c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }).length; }).sort().join(',') === want; }
   function bestAsg(c) {
@@ -353,7 +355,7 @@
       c.split.map(function (sz, t) {
         var ps = c.names.filter(function (x) { return a[x] === t; });
         return '<div class="card su-team' + (ok ? '' : ' bad') + '"><div class="su-th"><b>Team ' + (t + 1) + '</b><span>' + (c.gross ? '' : c.fmt === 'ass' ? assHcLine(ps) : 'HDCP ' + teamHc(ps, c)) + '</span></div>' +
-          ps.map(function (x) { var p = x === GH ? '?' : oneBallFmt(c.fmt) || c.fmt === 'ass' ? chOf(x) : play(x, c); return '<button type="button" class="su-pl" data-su="move:' + e(x) + '" aria-label="Move ' + e(x) + ' to Team ' + ((t + 1) % c.split.length + 1) + '"><b>' + (x === GH ? '\ud83d\udc7b Ghost' : e(x)) + '</b><span>' + (c.gross ? '' : p === null ? '–' : p) + '</span><i aria-hidden="true">⇄</i></button>'; }).join('') +
+          ps.map(function (x) { var p = x === GH ? '?' : c.fmt === 'ass' ? cardCh(x) : oneBallFmt(c.fmt) ? chOf(x) : play(x, c); return '<button type="button" class="su-pl" data-su="move:' + e(x) + '" aria-label="Move ' + e(x) + ' to Team ' + ((t + 1) % c.split.length + 1) + '"><b>' + (x === GH ? '\ud83d\udc7b Ghost' : e(x)) + '</b><span>' + (c.gross ? '' : p === null ? '–' : p) + '</span><i aria-hidden="true">⇄</i></button>'; }).join('') +
           (ps.length ? '' : '<div class="su-fine">Nobody yet</div>') + '</div>';
       }).join('') +
       '<div class="su-row2"><button type="button" class="su-btn2" data-su="shuffle">Shuffle</button><button type="button" class="su-btn2" data-su="balance">Balance for me</button></div>' +

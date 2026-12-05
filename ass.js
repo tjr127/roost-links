@@ -30,11 +30,13 @@
     else { var rev = order.slice().reverse(); for (var j = 0; j < -h; j++) out[rev[j % rev.length].n]--; }
     return out;
   }
+  // Course handicap for tonight's tees: the scorecard's (Tonight column D, the number the league plays off all season);
+  // the Handicaps list only if the card has none.
   function chOf(d, p) {
-    var hp = ((d.handicaps || {}).players || []).filter(function (x) { return x.name === p; })[0];
-    if (hp && num(hp.ch) !== null) return num(hp.ch);
     var c = (d.cards || []).filter(function (x) { return x.name === p; })[0];
-    return c && num(c.hcp) !== null ? num(c.hcp) : 0;
+    if (c && num(c.hcp) !== null) return num(c.hcp);
+    var hp = ((d.handicaps || {}).players || []).filter(function (x) { return x.name === p; })[0];
+    return hp && num(hp.ch) !== null ? num(hp.ch) : 0;
   }
   function assCalc(d) {
     var c = d && d.roundType === 'Casual' && d.night;
