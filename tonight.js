@@ -188,7 +188,8 @@
     var rec = (wonN || lostN || tieN) ? 'Won ' + wonN + ', lost ' + lostN + (tieN ? ', tied ' + tieN : '') : '';
     if (!cur || done) {
       var net = (sx.won[y] || 0) - sx.paid;
-      return tile('team', 'Six-six-six', rec || 'All pushed', sx.amt ? (net >= 0 ? 'Up ' : 'Down ') + money(Math.abs(net)) : '', net > 0.004 ? 'win' : net < -0.004 ? 'loss' : '');
+      var bigR = tieN ? wonN + '\u2013' + lostN + '\u2013' + tieN : rec || 'All pushed';
+      return tile('team', 'Six-six-six', bigR, (tieN ? 'Won\u2013lost\u2013tied' + (sx.amt ? ' · ' : '') : '') + (sx.amt ? (net >= 0 ? (tieN ? 'up ' : 'Up ') : (tieN ? 'down ' : 'Down ')) + money(Math.abs(net)) : ''), net > 0.004 ? 'win' : net < -0.004 ? 'loss' : '');
     }
     var m = mine(cur), mate = m >= 0 ? cur.pairs[m].filter(function (p) { return p !== y; })[0] : '';
     var big = 'Holes ' + cur.from + '\u2013' + cur.to, st;
