@@ -258,24 +258,25 @@ table.ass-hg tr.open td { padding-top: 4px; }
     var top = Math.max.apply(null, r.pts);
     var rows = r.order.map(function (t, i) {
       var tie = r.order.filter(function (u) { return r.pts[u] === r.pts[t]; }).length > 1, place = r.order.filter(function (u) { return r.pts[u] > r.pts[t]; }).length + 1;
-      var segs = r.segPts[t].map(function (v, k) { var started = r.thru >= r.segs[k].from; return '<span class="' + (k === r.seg && !r.done ? 'cur' : '') + '">' + ['Alt', 'Scr', 'Sha'][k] + ' ' + (started ? fr(v) : '–') + '</span>'; }).join('');
+      var segs = r.segPts[t].map(function (v, k) { var started = r.thru >= r.segs[k].from; return '<span class="' + (k === r.seg && !r.done ? 'cur' : '') + '">' + ['Alt', 'Scr', 'Sha'][k] + ' ' + (started ? fr(v) : '–') + '</span>'; }).join('') +
+        (r.left && r.left.to.indexOf(t) >= 0 ? '<span class="cur">Low net +' + fr(r.left.pts / r.left.to.length) + '</span>' : '');
       var win = r.done && r.winners.indexOf(t) >= 0, lead = !r.done && r.pts[t] === top && top > 0;
       var pay = r.done && r.pot ? (win ? '+' + money(r.pot / r.winners.length / 2 - g.amt) : '−' + money(g.amt)) + ' a man' : '';
       return '<button type="button" class="ass-row' + (win || lead ? ' w' : '') + (openT === t ? ' open' : '') + '" data-team="' + t + '"><span class="ass-pl">' + (tie ? 'T' : '') + place + '</span>' +
         '<span class="ass-tm"><b>' + tname(g.teams[t], me) + '</b><small>' + segs + '<span class="net">Net ' + r.tot[t] + '</span></small></span>' +
         '<span class="ass-pt"><b>' + fr(r.pts[t]) + '</b><small>' + (pay || 'pts') + '</small></span></button>' + (openT === t ? teamDetail(g, r, t) : '');
     }).join('');
-    var foot = r.done ? finalNote(g, r) : 'Net = combined net so far; it decides any points still riding after 18. Tap a team for its strokes.';
+    var foot = r.done ? finalNote(g, r) : 'Net = team net on 1–12 plus both partners’ nets on 13–18. Lowest Net takes any points still riding after 18. Tap a team for its strokes.';
     return '<div class="card ass-st">' + teeBand(g, r) + '<div class="six-h"><span>' + (r.done ? 'Final' : 'Points') + '</span><small>' + (r.done ? 'All 18' : r.thru ? 'Thru ' + r.thru : 'Not started') + '</small></div>' + rows +
       '<div class="six-st">' + foot + '</div></div>';
   }
   function teeBand(g, r) {
     if (r.done) return '';
     var n = r.thru + 1, h = g.course[n - 1], si = n <= 6 ? 0 : n <= 12 ? 1 : 2, v = 1 + r.carry;
-    var big = si < 2 ? v + ' pt' + (v === 1 ? '' : 's') : '1 + ' + v + ' pts';
-    var sub = si < 2 ? 'to the best team net' : '1 best ball · ' + v + ' team total';
+    var tv = si < 2 ? v : 1 + v, big = tv + ' pt' + (tv === 1 ? '' : 's') + ' up';
+    var sub = si < 2 ? 'to the best team net' : '1 for best ball · ' + v + ' for team total';
     return '<div class="ass-tee"><div><span class="ass-tk">On the tee · Hole ' + n + ' · Par ' + h.par + ' · ' + SEGN[si] + '</span>' +
-      '<span class="ass-tb">' + big + '</span><span class="ass-ts">' + sub + (r.carry ? ' · <b>' + r.carry + ' riding</b>' : '') + '</span></div>' +
+      '<span class="ass-tb">' + big + '</span><span class="ass-ts">' + sub + (r.carry ? ' (<b>' + r.carry + ' riding</b>)' : '') + '</span></div>' +
       (r.thru ? '<div class="ass-last">' + lastLine(g, r) + '</div>' : '') + '</div>';
   }
   function finalNote(g, r) {
@@ -297,22 +298,23 @@ table.ass-hg tr.open td { padding-top: 4px; }
     var head = '<tr><th>Hole</th>' + g.teams.map(function (tm) { return '<th>' + short(tm) + '</th>'; }).join('') + '</tr>';
     var dots = function (k) { return k > 0 ? '<u class="pop">' + new Array(k + 1).join('•') + '</u>' : k < 0 ? '<u class="pop give">+' + (-k) + '</u>' : ''; };
     var stk = function (t, n) { var hc = r.hc[t]; return si === 0 ? hc.alt.st[n] : si === 1 ? hc.scr.st[n] : hc.sha[0].st[n] + hc.sha[1].st[n]; };
+    var bbStk = function (t, row) { var pn = row.pnet[t], j = pn[0] <= pn[1] ? 0 : 1; return r.hc[t].sha[j].st[row.n]; };
     var cell = function (v, res, t, n) {
       var won = res && !res.push && res.win.indexOf(t) >= 0;
-      return '<td class="' + (won ? 'w' : '') + '">' + (n ? dots(stk(t, n)) : '') + (v == null ? '' : v) + (won ? '<i>+' + fr(res.each) + '</i>' : '') + '</td>';
+      return '<td class="' + (won ? 'w' : '') + '">' + (n !== undefined ? dots(n) : '') + (v == null ? '' : v) + (won ? '<i>+' + fr(res.each) + '</i>' : '') + '</td>';
     };
     var body = r.rows.slice(s.from - 1, s.to).map(function (row) {
       var hh = '<th><b>' + row.n + '</b><small>Par ' + row.par + '</small></th>';
       if (row.open) return '<tr class="open">' + hh + g.teams.map(function (tm, t) { return '<td>' + dots(stk(t, row.n)) + '</td>'; }).join('') + '</tr>';
       if (si < 2) {
-        return '<tr>' + hh + g.teams.map(function (tm, t) { return cell(row.net[t], row.res, t, row.n); }).join('') + '</tr>' +
-          (row.res.push ? '<tr class="push"><td colspan="' + (T + 1) + '">Push · ' + row.res.value + ' pt' + (row.res.value > 1 ? 's' : '') + ' ride' + (row.res.value > 1 ? '' : 's') + ' to the next hole</td></tr>' : '');
+        return '<tr>' + hh + g.teams.map(function (tm, t) { return cell(row.net[t], row.res, t, stk(t, row.n)); }).join('') + '</tr>' +
+          (row.res.push ? '<tr class="push"><td colspan="' + (T + 1) + '">Push ↳ ' + row.res.value + ' pt' + (row.res.value > 1 ? 's' : '') + ' ride' + (row.res.value > 1 ? '' : 's') + ' to hole ' + (row.n + 1) + (row.n === 12 ? ' team total' : '') + '</td></tr>' : '');
       }
-      return '<tr class="sb">' + '<th><b>' + row.n + '</b><small>Best ball</small></th>' + g.teams.map(function (tm, t) { return cell(row.best[t], row.ind, t, row.n); }).join('') + '</tr>' +
-        '<tr class="sc"><th><small>Team total</small></th>' + g.teams.map(function (tm, t) { return cell(row.comb[t], row.tm, t); }).join('') + '</tr>' +
-        (row.ind.push || row.tm.push ? '<tr class="push"><td colspan="' + (T + 1) + '">' + (row.ind.push ? 'Best ball pushed' : '') + (row.ind.push && row.tm.push ? ' · ' : '') + (row.tm.push ? 'Team pushed · ' + row.tm.value + ' pts ride on' : row.ind.push ? ' (rode on the team point)' : '') + '</td></tr>' : '');
+      return '<tr class="sb">' + '<th><b>' + row.n + '</b><small>Best ball</small></th>' + g.teams.map(function (tm, t) { return cell(row.best[t], row.ind, t, bbStk(t, row)); }).join('') + '</tr>' +
+        '<tr class="sc"><th><small>Team total</small></th>' + g.teams.map(function (tm, t) { return cell(row.comb[t], row.tm, t, stk(t, row.n)); }).join('') + '</tr>' +
+        (row.ind.push || row.tm.push ? '<tr class="push"><td colspan="' + (T + 1) + '">' + (row.ind.push ? 'Best ball pushed ↳ rode onto this hole’s team total' : '') + (row.ind.push && row.tm.push ? '. ' : '') + (row.tm.push ? 'Team total pushed ↳ ' + row.tm.value + ' pts ride to ' + (row.n === 18 ? 'low net after 18' : 'hole ' + (row.n + 1) + ' team total') : '') + '</td></tr>' : '');
     }).join('');
-    var key = '<div class="ass-key">Net scores; the shaded cell took the point. • = a stroke on that hole' + (si === 2 ? ' (both partners’ strokes added up)' : '') + '.</div>';
+    var key = '<div class="ass-key">Net scores; the shaded cell took the point. • = a stroke on that hole' + (si === 2 ? ' (best ball row: the player who made it; team total row: both partners)' : '') + '.</div>';
     return '<div class="card ass-holes"><div class="six-h"><span>Holes ' + s.from + '–' + s.to + ' · ' + s.name + '</span><small>' + (si === r.seg && !r.done ? 'Now' : '') + '</small></div>' +
       '<div class="ass-tabs">' + r.segs.map(function (x, k) { return '<button type="button" data-seg="' + k + '" class="' + (k === si ? 'on' : '') + '">' + x.name + '</button>'; }).join('') + '</div>' +
       '<table class="ass-hg">' + head + body + '</table>' + key + '</div>';
