@@ -292,7 +292,7 @@ table.ass-hg tr.open td { padding-top: 4px; }
     return '<div class="ass-det"><table class="ass-ht"><tr><th></th><th>Hcp</th><th>Per six</th><th>Strokes on</th></tr>' +
       line('Alt shot', hc.alt.h18, hc.alt.h6, hc.alt.st) + line('Scramble', hc.scr.h18, hc.scr.h6, hc.scr.st) +
       hc.sha.map(function (x) { return line('Shamble · ' + esc(x.p), x.h18, x.h6, x.st); }).join('') + '</table>' +
-      '<div class="ass-dn">Combined net so far: <b>' + r.tot[t] + '</b> (decides points still riding after 18)</div></div>';
+      '<div class="ass-dn">Combined net' + (r.done ? '' : ' so far') + ': <b>' + r.tot[t] + '</b> (decides points still riding after 18)</div></div>';
   }
   function holes(g, r, si) {
     var s = r.segs[si], T = g.teams.length;
