@@ -146,8 +146,8 @@
     }
     var bt = potOf(d, 'team'), td = d.teamDetail, teams = (td && td.teams) || [];
     if (bt > 0 && teams.length && (d.teams || []).length) {
-      var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0];
-      if (tr) add('team', mine && tr.winners.indexOf(mine) >= 0 ? tr.share : 0, bt);
+      var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0];
+      if (tr) add('team', (mine && tr.winners.indexOf(mine) >= 0 ? tr.share : 0) + ghostShare(d, tr, y), bt);
     }
     ['lputt', 'hputt'].forEach(function (k) { var r = sideResult(d, k); if (r) add(r.hi ? 'high putts' : 'low putts', r.share[y] || 0, r.buy); });
     var pc = d.putts;
@@ -185,6 +185,11 @@
     // Scramble: every partner's row holds the team's number, so take it once (teams can be different sizes).
     var c0 = nightCfg(d); if (c0 && oneBallFmt(c0.fmt)) { var f0 = (t.players || [])[0]; return f0 ? num(fieldOf(d, f0.name)[k]) : null; }
     var s = 0, ok = true; (t.players || []).forEach(function (p) { var v = num(fieldOf(d, p.name)[k]); if (v === null) ok = false; else s += v; }); return ok ? s : null; }
+  // Ghost player (Dec 4): if the ghost's team wins, the drawn player gets the ghost's share on top of his own.
+  function ghostShare(d, tr, y) {
+    var g = nightCfg(d) && nightCfg(d).ghost; if (!g || g.name !== y || !tr) return 0;
+    return tr.winners.some(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); }) ? tr.share : 0;
+  }
   function teamResult(d) {
     var td = d.teamDetail, teams = (td && td.teams) || []; if (!teams.length || !window.tdOrder) return null;
     var r = tdOrder(td).rank, top = teams.filter(function (t) { return r[t.name] && r[t.name].place === 1; });
@@ -203,7 +208,7 @@
     var size = top.length ? (top[0].players || []).length : 1;
     return { winners: top, how: how, vals: vals, pot: pot, share: pot / top.length / Math.max(1, size), tiedTop: Object.keys(r).filter(function (n) { return r[n].place === 1; }).length };
   }
-  function teamNames(t) { return (t.players || []).map(function (p) { return p.name; }).join(' & '); }
+  function teamNames(t) { return (t.players || []).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; }).join(' & '); }
 
   // Season tile (Nov 24): your place and points in the regular-season standings (d.standings), gap to the leader / next.
   function seasonTile(d, y) {
@@ -290,20 +295,22 @@
     var td = d.teamDetail, teams = (td && td.teams) || [];
     if (!teams.length || !(d.teams || []).length) out.push(teamTbd(d));
     else {
-      var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0] : null;
+      var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0] : null;
       var game = e(((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());
       if (oneBallFmt((nightCfg(d) || {}).fmt)) game = (nightCfg(d).hcp === 'gross' ? 'Gross' : 'Net') + ((nightCfg(d) || {}).fmt === 'alt' ? ' alt shot' : ' scramble');   // Dec 4 (Ty): Min reads as best ball
       if (mine && window.tdOrder) {
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
-        var mates = mine.players.map(function (p) { return p.name; }).filter(function (n) { return n !== y; });
+        var mates = mine.players.filter(function (p) { return p.name !== y || p.ghost; }).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; });
         var tr = done && potOf(d, 'team') > 0 ? teamResult(d) : null;
         if (tr) {
-          var iWon = tr.winners.indexOf(mine) >= 0, tbNote = tr.how ? 'Won on ' + tr.how + ' tiebreak' : '';
-          if (iWon) out.push(tile('team', 'Team game', '1st · won ' + money(tr.share), (tbNote ? tbNote + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game) + (tr.winners.length > 1 ? ' · split' : ''), 'win'));
+          var iWon = tr.winners.indexOf(mine) >= 0, tbNote = tr.how ? 'Won on ' + tr.how + ' tiebreak' : '', gs = ghostShare(d, tr, y);
+          if (gs) tbNote = (tbNote ? tbNote + ' · ' : '') + '+' + money(gs) + ' as the \ud83d\udc7b ghost';
+          if (iWon) out.push(tile('team', 'Team game', '1st · won ' + money(tr.share + gs), (tbNote ? tbNote + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game) + (tr.winners.length > 1 ? ' · split' : ''), 'win'));
           else {
             var lostTb = r && r.place === 1 && tr.how;
             out.push(tile('team', 'Team game', lostTb ? 'T1 · lost tiebreak' : (r ? e(tdPlaceText(r)) : '–') + ' of ' + teams.length,
-              tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + ' won ' + money(tr.share) + ' each' + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), lostTb ? 'loss' : ''));
+              gs ? 'But you won ' + money(gs) + ' as the \ud83d\udc7b ghost for ' + e(teamNames(tr.winners.filter(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); })[0])) :
+              tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + ' won ' + money(tr.share) + ' each' + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), gs ? 'win' : lostTb ? 'loss' : ''));
           }
         } else if (!done && window.tdSkinsState && tdSkinsState(td) && tdSkinsState(td).next) {
           // Dec 4 (Ty): Team Skins during the round: the hole being decided and what it's worth, then your team's skins.

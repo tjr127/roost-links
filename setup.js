@@ -59,6 +59,9 @@
   function rnd(x) { x = Math.round(x * 1000) / 1000; return x < 0 ? -Math.round(-x) : Math.round(x); }
   var TBN = { putts: 'Low team putts', net: 'Low team net', split: 'Split the pot' };
   var S = null, busy = false, note = '', noteErr = false, view = 'home';
+  // Dec 4 (Ty): the ghost player fills an odd group. It counts as a player for team sizes; when the setup is saved the
+  // server draws one real player from the other teams, and his round counts for the ghost's team too (ghost-player.md).
+  var GH = 'Ghost';
 
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function D() { return window.data || {}; }
@@ -85,6 +88,7 @@
       low: cfg ? cfg.pots.low > 0 : true,
       amt: { team: cfg && cfg.pots.team ? cfg.pots.team : 5, low: cfg && cfg.pots.low ? cfg.pots.low : 5, lputt: cfg && cfg.pots.lputt ? cfg.pots.lputt : 1, hputt: cfg && cfg.pots.hputt ? cfg.pots.hputt : 1 },
       lputt: !!(cfg && cfg.pots.lputt > 0), hputt: !!(cfg && cfg.pots.hputt > 0),
+      ghost: !!(cfg && (cfg.teams || []).some(function (t) { return t.indexOf(GH) >= 0; })),
       tie: cfg ? cfg.tie.team : 'tb', tb: cfg ? cfg.tb.filter(function (x) { return x !== 'split'; }) : ['putts'],
       asg: null
     };
@@ -94,20 +98,21 @@
 
   // ---- everything the screens need, worked out from the picks ----
   function calc() {
-    var names = roster().map(function (p) { return p.name; }).filter(function (p) { return S.sel[p]; });
-    var n = names.length;
+    var real = roster().map(function (p) { return p.name; }).filter(function (p) { return S.sel[p]; });
+    var names = real.concat(S.ghost ? [GH] : []);
+    var n = names.length, realN = real.length;
     var fmtCheck = {
-      own: n <= 5 ? '' : '5 players max (takes too long)',
-      scr: SOON.scr ? 'Coming soon' : n >= 4 ? '' : 'Needs 4 or more',
+      own: realN <= 5 ? '' : '5 players max (takes too long)',
+      scr: SOON.scr ? 'Coming soon' : S.ghost ? 'Not with a ghost' : n >= 4 ? '' : 'Needs 4 or more',
       sha: n >= 4 ? '' : 'Needs 4 or more',
-      alt: SOON.alt ? 'Coming soon' : n < 4 ? 'Needs 4 or more' : n % 2 ? 'Even numbers only' : ''
+      alt: SOON.alt ? 'Coming soon' : S.ghost ? 'Not with a ghost' : n < 4 ? 'Needs 4 or more' : n % 2 ? 'Even numbers only' : ''
     };
     var fmt = S.fmt;
     if (fmtCheck[fmt]) fmt = ['own', 'sha', 'scr', 'alt'].filter(function (f) { return !fmtCheck[f]; })[0] || 'own';
     var own = fmt === 'own';
-    var sideCheck = { none: '', fixed: n >= 3 ? '' : 'Needs 3 or more', six: 'Coming soon' };
+    var sideCheck = { none: S.ghost ? 'Not with a ghost' : '', fixed: n >= 3 ? '' : 'Needs 3 or more', six: 'Coming soon' };
     var sides = own ? S.sides : 'fixed';
-    if (own && sideCheck[sides]) sides = 'none';
+    if (own && sideCheck[sides]) sides = sideCheck.none ? 'fixed' : 'none';
     var splitList = sides === 'none' ? [] : ((own ? SPLITS.own : fmt === 'alt' ? SPLITS.alt : SPLITS.team)[n] || []);
     var splitIdx = Math.min(S.split, Math.max(0, splitList.length - 1));
     var split = splitList[splitIdx] || [];
@@ -130,12 +135,18 @@
     steps.push(['money', 'Money and ties'], ['review', 'Tonight’s games']);
     if (sides !== 'none') steps.push(['lineup', 'Who’s with whom']);
     var low = own && S.low;
-    return { names: names, n: n, fmtCheck: fmtCheck, fmt: fmt, own: own, sideCheck: sideCheck, sides: sides, splitList: splitList, splitIdx: splitIdx,
+    return { names: names, real: real, realN: realN, n: n, fmtCheck: fmtCheck, fmt: fmt, own: own, sideCheck: sideCheck, sides: sides, splitList: splitList, splitIdx: splitIdx,
       split: split, minTeam: minTeam, needsScore: needsScore, minOf: minOf, game: game, auto: auto, word: word, won: won, allow: allow, gross: gross,
       steps: steps, step: Math.min(S.step, steps.length - 1), low: low };
   }
   function splitName(sp) { return sp.length === 2 ? sp.join(' v ') : sp.length + ' teams of ' + sp[0]; }
-  function play(p, c) { var ch = chOf(p); return ch === null ? null : Math.round(ch * c.allow / 100); }
+  function play(p, c) {
+    if (p === GH) {   // the ghost's strokes aren't known until the draw: use the field's average to balance teams
+      var v = c.real.map(function (x) { return play(x, c); }).filter(function (x) { return x !== null; }), t = 0;
+      v.forEach(function (x) { t += x; }); return v.length ? Math.round(t / v.length) : 0;
+    }
+    var ch = chOf(p); return ch === null ? null : Math.round(ch * c.allow / 100);
+  }
   function teamHc(ps, c) {
     var t = 0;
     if (oneBallFmt(c.fmt)) {
@@ -185,6 +196,8 @@
       (locked ? '<div class="su-warn">Scores are already in for tonight, so the players and holes can’t change here.</div>' : '') +
       '<div class="su-chips">' + ro.map(function (p) { return pill('sel:' + p.name, p.name + (p.guest ? ' (guest)' : ''), !!S.sel[p.name], locked || (!S.sel[p.name] && c.n >= 8)); }).join('') + '</div>' +
       '<div class="su-fine">A new guest has to be on the Players tab first.</div>' +
+      h('Ghost player') + '<div class="su-chips">' + pill('ghost', '\ud83d\udc7b Ghost player', !!S.ghost, !S.ghost && c.n >= 8) + '</div>' +
+      '<div class="su-fine">Fills an empty spot so an odd group can play teams (own ball or Shamble). When you save, one player from the other teams is drawn as the ghost: his round counts for his own team and for the ghost\u2019s team. The ghost doesn\u2019t pay in; if his team wins, the drawn player gets the ghost\u2019s share.</div>' +
       h('Holes') + '<div class="su-row3">' + [['18', '18 holes'], ['Front', 'Front 9'], ['Back', 'Back 9']].map(function (o) { return opt('nine:' + o[0], o[1], '', S.nine === o[0], locked && S.nine !== o[0]); }).join('') + '</div>' +
       '<div class="su-fine">' + e(D().title || '') + '. The date and course are set on the sheet’s Tonight tab.</div>';
   }
@@ -281,6 +294,7 @@
       '<div><span>Players</span><b>' + c.n + ' · ' + e(c.names.join(', ')) + '</b></div>' +
       '<div><span>Holes</span><b>' + (S.nine === '18' ? '18' : S.nine + ' 9') + '</b></div>' +
       '<div><span>Format</span><b>' + e(FMT[c.fmt]) + '</b></div>' +
+      (S.ghost ? '<div><span>Ghost player<small>Drawn from the other teams when you save; his round counts twice. Pays nothing.</small></span><b>\ud83d\udc7b On</b></div>' : '') +
       '<div><span>Strokes</span><b>' + e(hc) + '</b></div></div>' +
       (rows.length ? '<div class="card su-rev">' + rows.map(function (r) {
         return '<div><span>' + e(r.name) + '<small>' + e(r.how) + '</small></span><b>$' + S.amt[r.id] + (r.id === 'team' ? '<small>ties: ' + e(tbList().map(function (k) { return TBN[k].toLowerCase(); }).join(', then ')) + '</small>' : '<small>ties split</small>') + '</b></div>';
@@ -296,10 +310,11 @@
       c.split.map(function (sz, t) {
         var ps = c.names.filter(function (x) { return a[x] === t; });
         return '<div class="card su-team' + (ok ? '' : ' bad') + '"><div class="su-th"><b>Team ' + (t + 1) + '</b><span>' + (c.gross ? '' : 'HDCP ' + teamHc(ps, c)) + '</span></div>' +
-          ps.map(function (x) { var p = oneBallFmt(c.fmt) ? chOf(x) : play(x, c); return '<button type="button" class="su-pl" data-su="move:' + e(x) + '" aria-label="Move ' + e(x) + ' to Team ' + ((t + 1) % c.split.length + 1) + '"><b>' + e(x) + '</b><span>' + (c.gross ? '' : p === null ? '–' : p) + '</span><i aria-hidden="true">⇄</i></button>'; }).join('') +
+          ps.map(function (x) { var p = x === GH ? '?' : oneBallFmt(c.fmt) ? chOf(x) : play(x, c); return '<button type="button" class="su-pl" data-su="move:' + e(x) + '" aria-label="Move ' + e(x) + ' to Team ' + ((t + 1) % c.split.length + 1) + '"><b>' + (x === GH ? '\ud83d\udc7b Ghost' : e(x)) + '</b><span>' + (c.gross ? '' : p === null ? '–' : p) + '</span><i aria-hidden="true">⇄</i></button>'; }).join('') +
           (ps.length ? '' : '<div class="su-fine">Nobody yet</div>') + '</div>';
       }).join('') +
       '<div class="su-row2"><button type="button" class="su-btn2" data-su="shuffle">Shuffle</button><button type="button" class="su-btn2" data-su="balance">Balance for me</button></div>' +
+      (S.ghost ? '<div class="su-fine">\ud83d\udc7b The ghost is drawn when you save, from the players who aren\u2019t on his team. His number here (?) is counted as the field\u2019s average for balancing.</div>' : '') +
       '<div class="su-fine">Tap a player to move him to the next team. ' + (oneBallFmt(c.fmt) ? 'Each man’s number is his own course handicap; the team plays off the HDCP on its card.' : 'Handicaps shown are the strokes he gets tonight.') + '</div>';
   }
 
@@ -307,14 +322,16 @@
     var d = D(), cfg = d.night, casual = d.roundType === 'Casual';
     var out = '<div class="ah-sub">' + e(d.title || '') + (d.roundType ? ' · ' + e(d.roundType) + ' round' : '') + '</div>';
     if (cfg) {
-      var tn = (cfg.teams || []).map(function (t) { return t.join(' & '); }).join('  ·  ');
+      var gname = cfg.ghost ? cfg.ghost.name : '';
+      var tn = (cfg.teams || []).map(function (t) { return t.map(function (x) { return x === GH ? '\ud83d\udc7b ' + (gname || 'Ghost') : x; }).join(' & '); }).join('  ·  ');
       out += '<div class="card su-rev"><div><span>Format</span><b>' + e(FMT[cfg.fmt] || cfg.fmt) + '</b></div>' +
         '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : oneBallFmt(cfg.fmt) ? 'Net · team handicaps' + (cfg.thc ? ' ' + cfg.thc.join(' / ') : '') : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
         (cfg.game ? (oneBallFmt(cfg.fmt) ? '<div><span>Team pot</span><b>$' + cfg.pots.team + ' a man</b></div>' : '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man</b></div>') : '') +
         (cfg.pots.low ? '<div><span>Low net</span><b>$' + cfg.pots.low + ' a man</b></div>' : '') +
         (cfg.pots.lputt ? '<div><span>Low putts</span><b>$' + cfg.pots.lputt + ' a man</b></div>' : '') +
         (cfg.pots.hputt ? '<div><span>High putts</span><b>$' + cfg.pots.hputt + ' a man</b></div>' : '') +
-        (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') + '</div>' +
+        (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') +
+        (gname ? '<div><span>Ghost<small>Drawn for Team ' + (cfg.ghost.team + 1) + '; his round counts for both teams</small></span><b>\ud83d\udc7b ' + e(gname) + '</b></div>' : '') + '</div>' +
         '<button type="button" class="en-save" data-su="start">Change the setup</button>' +
         '<button type="button" class="su-btn2" data-su="finish"' + (busy ? ' disabled' : '') + '>Finish the night: save results and post rounds</button>' +
         '<button type="button" class="su-link" data-su="forget">Forget this setup</button>';
@@ -364,7 +381,7 @@
   function save() {
     var c = calc(), teams = [];
     if (c.sides !== 'none') { var a = asgOf(c); teams = c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }); }); }
-    var order = teams.length ? [].concat.apply([], teams) : c.names;
+    var order = (teams.length ? [].concat.apply([], teams) : c.names).filter(function (x) { return x !== GH; });
     var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: c.needsScore ? S.count : 'net',
       pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0, lputt: S.lputt ? S.amt.lputt : 0, hputt: S.hputt ? S.amt.hputt : 0 }, tie: { team: S.tie }, tb: tbList() };
     post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
@@ -399,6 +416,7 @@
     else if (k === 'count') S.count = v;
     else if (k === 'ind') { if (v === 'low') S.low = !S.low; }
     else if (k === 'putt') S[v] = !S[v];
+    else if (k === 'ghost') { S.ghost = !S.ghost; S.split = 0; S.asg = null; }
     else if (k === 'amt') { var q = v.split(':'); S.amt[q[0]] = Math.max(1, Math.min(50, S.amt[q[0]] + Number(q[1]))); }
     else if (k === 'tie') S.tie = v;
     else if (k === 'tb') { var i = S.tb.indexOf(v); if (i >= 0) S.tb.splice(i, 1); else S.tb.push(v); }

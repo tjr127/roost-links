@@ -35,6 +35,7 @@ function nightCfgNow_(ss) {
 /** True on a Scramble / Shamble / Alt Shot night: team scores only, nothing for handicaps. */
 function nightTeamOnly_(ss) { var c = nightCfgNow_(ss); return !!(c && c.fmt && c.fmt !== 'own'); }
 
+var GHOST_ = 'Ghost';
 function nightNum_(v, lo, hi, dflt) { var n = Number(v); if (v === '' || v === null || v === undefined || isNaN(n)) return dflt; return Math.max(lo, Math.min(hi, n)); }
 
 /** POST { action: 'night', token, op }  (admin only)
@@ -67,8 +68,14 @@ function apiNight_(b) {
       if (players.length > 16) return { ok: false, error: 'Tonight holds 16 players at most.' };
       if (!(t.getRange('B1').getValue() instanceof Date)) return { ok: false, error: 'Tonight has no date yet. Set the date and course on the Tonight tab first.' };
       var fmt = ['own', 'sha', 'scr', 'alt'].indexOf(c.fmt) >= 0 ? c.fmt : 'own';
-      var teams = (b.teams || []).map(function (tm) { return (tm || []).map(String).filter(function (x) { return players.indexOf(x) >= 0; }).slice(0, 4); })
+      // Dec 4 (Ty): a team slot can hold the ghost ('Ghost'), a stand-in that fills an odd group (ghost-player.md).
+      var teams = (b.teams || []).map(function (tm) { return (tm || []).map(String).filter(function (x) { return x === GHOST_ || players.indexOf(x) >= 0; }).slice(0, 4); })
         .filter(function (tm) { return tm.length; }).slice(0, 5);
+      var gT = -1, gN = 0;
+      teams.forEach(function (tm, k) { tm.forEach(function (x) { if (x === GHOST_) { gN++; gT = k; } }); });
+      if (gN > 1) return { ok: false, error: 'One ghost a night.' };
+      if (gN && (fmt === 'scr' || fmt === 'alt')) return { ok: false, error: 'The ghost only works when everyone plays his own ball (own ball or Shamble).' };
+      if (gN && teams.length < 2) return { ok: false, error: 'The ghost needs at least 2 teams.' };
       var sides = teams.length ? 'fixed' : 'none';
       if (fmt !== 'own' && teams.length < 2) return { ok: false, error: 'A team format needs at least 2 teams.' };
       if (fmt === 'scr' && teams.some(function (tm) { return tm.length < 2; })) return { ok: false, error: 'Every scramble team needs at least 2 players.' };
@@ -103,8 +110,18 @@ function apiNight_(b) {
       tg.getRange('B1').setValue(stable ? 'Stableford' : 'Net');
       tg.getRange('B2').setValue('Total');
       if (game) tg.getRange('B3').setValue(game); else tg.getRange('B3').clearContent();
+      // Ghost: drawn now (the start of the round) from the players who aren't on the ghost's team. A save that keeps the
+      // ghost on the same team keeps the same draw. His name goes in the ghost's slot on Team Game, so the sheet counts
+      // his round for both teams.
+      var ghost = null;
+      if (gN) {
+        var elig = players.filter(function (x) { return teams[gT].indexOf(x) < 0; });
+        var prev = nightCfgNow_(ss), pg = prev && prev.ghost;
+        if (pg && pg.team === gT && elig.indexOf(pg.name) >= 0) ghost = pg;
+        else ghost = { team: gT, name: elig[Math.floor(Math.random() * elig.length)], at: new Date().toISOString(), by: user.name };
+      }
       NIGHT_TEAM_ROWS_.forEach(function (row, k) {
-        var tm = teams[k] || [], v = [];
+        var tm = (teams[k] || []).map(function (x) { return x === GHOST_ && ghost ? ghost.name : x; }), v = [];
         for (var j = 0; j < 4; j++) v.push([tm[j] || '']);
         tg.getRange(row, 2, 4, 1).setValues(v);
       });
@@ -121,6 +138,7 @@ function apiNight_(b) {
         teams: teams, by: user.name, at: new Date().toISOString()
       };
       if (thc) cfg.thc = thc;
+      if (ghost) cfg.ghost = ghost;
       apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
       SpreadsheetApp.flush();
       return { ok: true, night: cfg };

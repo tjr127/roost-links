@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=205">
-<link rel="stylesheet" href="theme.css?v=205">
+<link rel="stylesheet" href="app.css?v=206">
+<link rel="stylesheet" href="theme.css?v=206">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=205"></script>
-<script src="app.js?v=205"></script>
-<script src="rules.js?v=205"></script>
+<script src="live.js?v=206"></script>
+<script src="app.js?v=206"></script>
+<script src="rules.js?v=206"></script>
 </head>
 <body>
 <header>
@@ -343,6 +343,17 @@
 <script>
 // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
 function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
+// Dec 4 (Ty): ghost player. The drawn player's name sits in the ghost's team slot (the sheet counts his round twice);
+// mark that slot so it shows as the ghost and never as "you". gName is the display name.
+function ghostMark(d) {
+  var g = d && d.roundType === 'Casual' && d.night && d.night.ghost; if (!g) return d;
+  var tm = d.teamDetail && d.teamDetail.teams && d.teamDetail.teams[g.team];
+  if (tm) (tm.players || []).forEach(function (p) { if (p.name === g.name) p.ghost = true; });
+  var tr = d.teams && d.teams[g.team];
+  if (tr) (tr.members || []).forEach(function (m) { if (m.name === g.name) m.ghost = true; });
+  return d;
+}
+function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name : ''); }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function thr(t, who) { return t ? '<div class="thr' + (t === 'F' ? ' f' : '') + '"' + (who ? ' data-fxstate="fin|' + esc(who) + '" data-v="' + (t === 'F' ? 1 : 0) + '"' : '') + '>' + esc(t === 'F' ? 'Finished' : t) + '</div>' : ''; }
@@ -1802,7 +1813,7 @@ var teamAll = { open: false, exp: {} };   // exp: team name -> its players' rows
 function teamAllHtml(td, o) {
   var low = tdLow(td.game, td.scoring), stab = td.scoring === 'Stableford';
   var short = function (n) { var sn = ((data && data.shortNames) || {})[n]; return sn || (n.length > 6 ? n.slice(0, 5) + '…' : n); };
-  var lab = function (t) { return (t.players || []).length ? t.players.map(function (p) { return short(p.name); }).join(' · ') : t.name; };
+  var lab = function (t) { return (t.players || []).length ? t.players.map(function (p) { return (p.ghost ? '\ud83d\udc7b' : '') + short(p.name); }).join(' · ') : t.name; };
   var oneBall = !!(data && data.night && data.roundType === 'Casual' && td === data.teamDetail && oneBallFmt(data.night.fmt));
   var hasPl = function (t) { return !oneBall && (t.players || []).some(function (p) { return (p.scores || []).some(function (v) { return tdNum(v) !== null; }); }); };
   // Golf scorecard marks: circle = birdie, double circle = eagle or better, square = bogey, double square = double bogey or worse.
@@ -1839,12 +1850,12 @@ function teamAllHtml(td, o) {
       var shaC = data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min';
       if (open) (t.players || []).forEach(function (p) {
         var ps = 0;
-        h += '<tr class="pl' + (p === t.players[t.players.length - 1] ? ' last' : '') + '"><td class="l">' + esc(short(p.name)) + '</td>' + hs.map(function (x, k) { var v = tdNum(p.scores[st + k]); if (v === null) return '<td class="e">·</td>'; ps += v; return '<td' + (shaC && v === tdNum(t.team[st + k]) ? ' class="cnt"' : '') + '>' + mark(v, Number(x.par) || 0) + '</td>'; }).join('') + '<td class="s">' + ps + '</td></tr>';
+        h += '<tr class="pl' + (p === t.players[t.players.length - 1] ? ' last' : '') + '"><td class="l">' + esc((p.ghost ? '\ud83d\udc7b' : '') + short(p.name)) + '</td>' + hs.map(function (x, k) { var v = tdNum(p.scores[st + k]); if (v === null) return '<td class="e">·</td>'; ps += v; return '<td' + (shaC && v === tdNum(t.team[st + k]) ? ' class="cnt"' : '') + '>' + mark(v, Number(x.par) || 0) + '</td>'; }).join('') + '<td class="s">' + ps + '</td></tr>';
       });
     });
     out += (nine ? '<div class="tall-9' + (st ? ' back' : '') + '"><span>' + (st === 0 ? 'Front 9' : 'Back 9') + '</span>' + (st === 0 ? '@@ALLBTN@@' : '') + '</div>' + (st === 0 ? '@@HINT@@' : '') : '') + '<table class="tall">' + h + '</table>';
   }
-  var tots = o.list.map(function (t) { var r = o.rank[t.name]; return '<div class="tall-t"><span>' + (r ? esc(tdPlaceText(r)) : '–') + '</span><b>' + esc((t.players || []).length ? t.players.map(function (p) { return p.name; }).join(' & ') : t.name) + ' <small>' + esc(lab(t)) + thcOf(t) + '</small></b><i>' + (t.eligible ? teamTotHtml(td, t) : '') + '</i></div>'; }).join('');
+  var tots = o.list.map(function (t) { var r = o.rank[t.name]; return '<div class="tall-t"><span>' + (r ? esc(tdPlaceText(r)) : '–') + '</span><b>' + esc((t.players || []).length ? t.players.map(function (p) { return gName(p); }).join(' & ') : t.name) + ' <small>' + esc(lab(t)) + thcOf(t) + '</small></b><i>' + (t.eligible ? teamTotHtml(td, t) : '') + '</i></div>'; }).join('');
   var anyPl = td.teams.some(hasPl), allOpen = anyPl && td.teams.filter(hasPl).every(function (t) { return teamAll.exp[t.name]; });
   var allBtn = anyPl ? '<button type="button" class="tall-p" id="tallpl" data-all="' + (allOpen ? '0' : '1') + '">' + (allOpen ? 'Close all' : 'Open all') + '</button>' : '';
   var hint = anyPl ? '<div class="tall-hint">Tap a team to see each player.</div>' : '';
@@ -1897,7 +1908,7 @@ function renderTeams(d) {
   // exactly two teams they face off side by side instead. Before anyone scores: team handicap / "Not started", no dashes.
   var meN = you();
   var nmList = function (t) {
-    var ns = (t.players || []).map(function (p) { return p.name === meN ? '<span class="me">' + esc(p.name) + '</span>' : esc(p.name); });
+    var ns = (t.players || []).map(function (p) { return p.name === meN && !p.ghost ? '<span class="me">' + esc(p.name) + '</span>' : esc(gName(p)); });
     return ns.length > 1 ? ns.slice(0, -1).join(', ') + ' &amp; ' + ns[ns.length - 1] : (ns[0] || esc(tLabel(t)));
   };
   var tThru = function (t) { return (t.team || []).filter(function (v) { return tdNum(v) !== null; }).length; };
@@ -1928,7 +1939,7 @@ function renderTeams(d) {
       var h = tHcp(t), open = !!teamOpen[t.name]; if (open) anyOpen = true;
       return '<div class="tvs-side' + (right ? ' r' : '') + (open ? ' open' : '') + ' tap" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '" aria-label="' + esc(t.name) + ': show hole by hole">' +
         '<span class="tvs-lab">' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + '</span>' +
-        (t.players || []).map(function (p) { return '<span class="tvs-nm' + (p.name === meN ? ' me' : '') + '">' + chip(p.name) + '<span>' + esc(p.name) + '</span></span>'; }).join('') + '</div>';
+        (t.players || []).map(function (p) { return '<span class="tvs-nm' + (p.name === meN && !p.ghost ? ' me' : '') + '">' + chip(p.name) + '<span>' + esc(gName(p)) + '</span></span>'; }).join('') + '</div>';
     };
     var rA = o.rank[L[0].name], rB = o.rank[L[1].name], lead = null, gap = '';
     if (rA && rB && started) { if (rA.place < rB.place) lead = 0; else if (rB.place < rA.place) lead = 1; var gr = lead === null ? null : (lead === 0 ? rA : rB); gap = lead === null ? 'All square' : esc(L[lead].name) + ' ' + (tdLow(td.game, td.scoring) ? 'up ' : 'ahead by ') + esc(tdPts(gr.lead)); }
@@ -2018,7 +2029,7 @@ function teamDetailHtml(td, t, o, thru, inline) {
     (r ? ' · <b>' + tdPlaceText(r) + '</b> ' + esc(tdGapText(r)) : '') + '</div>' +
     (td.desc ? '<div class="gdesc">' + esc(td.desc) + '</div>' : '')) +
     '<div class="tplayers">' + t.players.map(function (p, i) {
-      return esc(p.name) + (minThru[i] ? ' <span class="th' + (minThru[i] === 'F' ? ' f' : '') + '">' + esc(minThru[i] === 'F' ? 'Finished' : String(minThru[i]) === '0' ? 'Yet to Start' : 'Thru ' + minThru[i]) + '</span>' : '');
+      return esc(gName(p)) + (minThru[i] ? ' <span class="th' + (minThru[i] === 'F' ? ' f' : '') + '">' + esc(minThru[i] === 'F' ? 'Finished' : String(minThru[i]) === '0' ? 'Yet to Start' : 'Thru ' + minThru[i]) + '</span>' : '');
     }).join(' · ') + '</div>' +
     (t.eligible ? '' : '<div class="inel">Not eligible: ' + esc(game) + ' needs at least ' + td.minPlayers + ' players</div>') + '</div>';
   var short = function (n) { var sn = ((data && data.shortNames) || {})[n]; if (sn) return sn; return n.length > 7 ? n.slice(0, 6) + '…' : n; };
@@ -2105,7 +2116,7 @@ function teamDetailHtml(td, t, o, thru, inline) {
     return head + stable;
   }
   var table = '<div class="card"><table class="tdt"><tr><th class="n">Hole</th><th class="n">Par</th>' +
-    t.players.map(function (p) { return '<th class="n" title="' + esc(p.name) + '">' + esc(short(p.name)) + '</th>'; }).join('') +
+    t.players.map(function (p) { return '<th class="n" title="' + esc(gName(p)) + '">' + esc((p.ghost ? '\ud83d\udc7b' : '') + short(p.name)) + '</th>'; }).join('') +
     '<th class="n">' + (shaN ? 'Team net' : 'Team') + '</th>' + (shaN ? '<th class="n" title="Team putts">Putts</th>' : '') + '<th class="n">Pos</th></tr>' + rows +
     '<tr class="tot"><td colspan="2">Total</td>' + ptot + '<td class="n tv">' + (t.eligible ? teamTotHtml(td, t) : '') + '</td>' + (shaN ? '<td class="n">' + (ptAny ? ptTot : '') + '</td>' : '') + '<td></td></tr></table>' +
     (shaN ? '<div class="tleg">Player scores are net · shaded = counted · dots = strokes · putts = team total</div>' : '') + '</div>';
@@ -2337,7 +2348,7 @@ function renderField() {
   }
 
   function render(d) {
-    d = postedFix(d);
+    d = ghostMark(postedFix(d));
     data = d;
     if (groupOf(curTab) === 'board' && !boardPicked() && curTab !== boardDefault()) showTab(boardDefault(), true);
     updateNav();
@@ -2444,6 +2455,15 @@ function renderField() {
           (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
       }
     }
+    // Dec 4 (Ty): ghost player night: say who was drawn and how it works.
+    var gh = d.roundType === 'Casual' && d.night && d.night.ghost;
+    if (gh && g.game) {
+      var ghTeam = ((tdx.teams || [])[gh.team] || {}).name || ('Team ' + (gh.team + 1));
+      gSub = (gSub ? gSub + ' · ' : '') + '\ud83d\udc7b ' + gh.name + ' is the ghost for ' + ghTeam;
+      gPre += '<div class="rl-sec"><p><b>\ud83d\udc7b Ghost player</b></p>' +
+        '<p>' + esc(ghTeam) + ' is one man short, so it plays with a ghost. <b>' + esc(gh.name) + '</b> was drawn from the other teams: his round counts for his own team and again as the ghost.</p>' +
+        '<p>The ghost doesn\u2019t pay in and isn\u2019t in any individual game. If ' + esc(ghTeam) + ' wins, ' + esc(gh.name) + ' gets the ghost\u2019s share.</p></div>';
+    }
     document.getElementById('gameinfo').innerHTML = g.game ?
       '<div class="card gamecard"><button type="button" class="grow" id="grulesbtn" aria-expanded="' + !!window.rulesOpen + '" aria-controls="grules">' +
       '<span class="gname">' + esc(gTitle) + '</span><span class="gmore">' + (window.rulesOpen ? 'Hide rules ▴' : 'Rules ›') + '</span></button>' +
@@ -2540,25 +2560,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=205"></script>
-<script src="settings.js?v=205"></script>
-<script src="admin.js?v=205"></script>
-<script src="flip.js?v=205"></script>
-<script src="match.js?v=205"></script>
-<script src="msg.js?v=205"></script>
-<script src="puttstand.js?v=205"></script>
-<script src="stats.js?v=205"></script>
-<script src="bios.js?v=205"></script>
-<script src="ctp.js?v=205"></script>
-<script src="fine.js?v=205"></script>
-<script src="tonight.js?v=205"></script>
-<script src="scorebar.js?v=205"></script>
-<script src="anim.js?v=205"></script>
-<script src="bbb.js?v=205"></script>
-<script src="hio.js?v=205"></script>
-<script src="setup.js?v=205"></script>
-<script src="earnings.js?v=205"></script>
-<script src="notif.js?v=205"></script>
+<script src="tee.js?v=206"></script>
+<script src="settings.js?v=206"></script>
+<script src="admin.js?v=206"></script>
+<script src="flip.js?v=206"></script>
+<script src="match.js?v=206"></script>
+<script src="msg.js?v=206"></script>
+<script src="puttstand.js?v=206"></script>
+<script src="stats.js?v=206"></script>
+<script src="bios.js?v=206"></script>
+<script src="ctp.js?v=206"></script>
+<script src="fine.js?v=206"></script>
+<script src="tonight.js?v=206"></script>
+<script src="scorebar.js?v=206"></script>
+<script src="anim.js?v=206"></script>
+<script src="bbb.js?v=206"></script>
+<script src="hio.js?v=206"></script>
+<script src="setup.js?v=206"></script>
+<script src="earnings.js?v=206"></script>
+<script src="notif.js?v=206"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
