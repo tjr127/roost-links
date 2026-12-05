@@ -330,6 +330,7 @@
         if (q.played) {
           var gt = fr && num(fr.gross) !== null ? num(fr.gross) : q.sg, nt = fr && num(fr.net) !== null ? num(fr.net) : null;
           var nd = (d.posted || fin) && nt !== null ? nt - q.pg : (q.nn ? q.sn - q.pn : null);
+          if ((nightCfg(d) || {}).fmt === 'ass') nd = null;   // Dec 5: ASS nets are worked out per six (ass.js), not the sheet's
           var big = tpHtml(gt - q.pg, gt, fin) + ' <span class="tn-u">gross</span>' + (nd !== null ? ' · ' + tpHtml(nd, nt !== null ? nt : q.sn, fin) + ' <span class="tn-u">net</span>' : '');
           scoreT = tile('score', oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Yet to Start');
         }

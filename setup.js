@@ -306,7 +306,7 @@
         ['Card-off', 'Playoff hole', 'CTP shootout', 'Coin flip', 'Spin the wheel'].map(function (x) { return '<button type="button" class="su-pill off" disabled>' + e(x) + '</button>'; }).join('') + '</div>';
       var kind = c.fmt === 'ass' ? 'ass' : c.fmt === 'alt' ? 'alt' : oneBallFmt(c.fmt) ? 'scr' : 'own', order = tbList();
       out += '<div class="su-info" role="note"><b>If teams tie</b><ol class="su-ol">' + order.map(function (k) {
-        var T = TBINFO[k]; return '<li><b>' + e(T[0]) + '</b><span>' + T[1] + (T[2] ? ' ' + T[2][kind] : '') + '</span></li>';
+        var T = TBINFO[k]; if (kind === 'ass' && k === 'net') T = ['Low combined net', 'Team net on holes 1\u201312 plus both partners\u2019 nets on 13\u201318. Lowest wins.']; return '<li><b>' + e(T[0]) + '</b><span>' + T[1] + (T[2] ? ' ' + T[2][kind] : '') + '</span></li>';
       }).join('') + '</ol></div>' +
         '<button type="button" class="su-link" data-su="tbmore" aria-expanded="' + !!S.tbMore + '">' + (S.tbMore ? 'Hide the ones that are coming' : 'What are the greyed-out ones?') + '</button>' +
         (S.tbMore ? '<div class="su-info soon" role="note"><b>Coming later</b><ul class="su-ol">' + ['card', 'playoff', 'ctp', 'coin', 'wheel'].map(function (k) { var T = TBINFO[k]; return '<li><b>' + e(T[0]) + '</b><span>' + T[1] + '</span></li>'; }).join('') + '</ul></div>' : '');
@@ -326,7 +326,7 @@
       (S.ghost ? '<div><span>Ghost player<small>' + (S.ghostWhen === 'end' ? 'Spun for on the TV wheel after the round, from the other teams' : 'Drawn from the other teams when you save') + '; his round counts twice. Pays nothing.</small></span><b>\ud83d\udc7b ' + (S.ghostWhen === 'end' ? 'At the end' : 'At the start') + '</b></div>' : '') +
       '<div><span>Strokes</span><b>' + e(hc) + '</b></div></div>' +
       (rows.length ? '<div class="card su-rev">' + rows.map(function (r) {
-        return '<div><span>' + e(r.name) + '<small>' + e(r.how) + '</small></span><b>$' + S.amt[r.id] + (r.each ? '<small>a man, each six · ties carry</small>' : r.id === 'team' ? '<small>ties: ' + e(tbList().map(function (k) { return TBN[k].toLowerCase(); }).join(', then ')) + '</small>' : '<small>ties split</small>') + '</b></div>';
+        return '<div><span>' + e(r.name) + '<small>' + e(r.how) + '</small></span><b>$' + S.amt[r.id] + (r.each ? '<small>a man, each six · ties carry</small>' : r.id === 'team' ? '<small>ties: ' + e(tbList().map(function (k) { return (c.fmt === 'ass' && k === 'net' ? 'Low combined net' : TBN[k]).toLowerCase(); }).join(', then ')) + '</small>' : '<small>ties split</small>') + '</b></div>';
       }).join('') + '<div class="su-tot"><span>Each player is in for</span><b>$' + pots + '</b></div></div>' : '') +
       '<div class="card su-ind"><span><b>Cursed putts</b><small>' + (cz ? 'On tonight: a 3-putt can become a 4- or 5-putt' : 'Off tonight') + '</small></span>' + sw('cursed', cz, 'Cursed putts') + '</div>';
   }
