@@ -229,12 +229,13 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=211">
-<link rel="stylesheet" href="theme.css?v=211">
+<link rel="stylesheet" href="app.css?v=212">
+<link rel="stylesheet" href="theme.css?v=212">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=211"></script>
-<script src="app.js?v=211"></script>
-<script src="rules.js?v=211"></script>
+<script src="live.js?v=212"></script>
+<script src="six.js?v=212"></script>
+<script src="app.js?v=212"></script>
+<script src="rules.js?v=212"></script>
 </head>
 <body>
 <header>
@@ -1965,10 +1966,33 @@ function tdSkinsState(td) {
 }
 window.tdSkinsState = tdSkinsState;
 function teamTotHtml(td, t) { var tp = teamTp(td, t); return tp ? tpHtml(tp.d, t.total, tp.fin) : esc(t.total === '' || t.total == null ? '–' : tdVal(td.game, t.total)); }
+// Dec 5 (Ty): Six-six-six board: the three six-hole matches, who's partnered with whom, totals and money (six.js).
+function sixHtml(d, sx) {
+  var meN = you(), $ = function (v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); };
+  var nm = function (pr) { return pr.map(function (p) { return p === meN ? '<span class="me">' + esc(p) + '</span>' : esc(p); }).join(' &amp; '); };
+  var val = function (v) { return sx.game === 'Vegas' || sx.game === 'Reverse Vegas' || sx.game === 'Daytona' ? String(v) : String(v); };
+  return '<div class="card six">' + sx.segs.map(function (sg) {
+    var st;
+    if (sg.res === 'win') st = '<b>' + nm(sg.pairs[sg.win]) + '</b> win' + (sx.amt ? ' ' + $(sg.stake) + ' (' + $(sg.stake / 2) + ' each)' : '');
+    else if (sg.res === 'carry') st = 'Tied' + (sx.amt ? ': ' + $(sg.stake) + ' carries to holes ' + (sg.to + 1) + '\u2013' + (sg.to + 6) : '');
+    else if (sg.res === 'push') st = 'Tied: push' + (sx.amt ? ', everyone gets ' + $(sg.stake / 4) + ' back' : '');
+    else if (!sg.thru) st = 'Not started' + (sx.amt ? ' \u00b7 ' + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '') : '');
+    else st = (sg.lead < 0 ? 'All square' : '<b>' + nm(sg.pairs[sg.lead]) + '</b> up ' + Math.abs(sg.tot[0] - sg.tot[1])) + ' thru ' + sg.thru + (sx.amt ? ' \u00b7 ' + $(sg.stake) + ' pot' : '');
+    var row = function (k) {
+      var w = sg.res === 'win' && sg.win === k, l = sg.lead === k && !sg.done;
+      return '<div class="six-r' + (w ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b>' + (sg.thru ? esc(val(sg.tot[k])) : '\u2013') + '</b></div>';
+    };
+    return '<div class="six-seg' + (sg.done ? ' done' : sg.thru ? ' live' : '') + '"><div class="six-h"><span>Holes ' + sg.from + '\u2013' + sg.to + '</span><small>' + (sg.done ? 'Final' : sg.thru ? 'Thru ' + sg.thru : '') + '</small></div>' +
+      row(0) + row(1) + '<div class="six-st">' + st + '</div></div>';
+  }).join('') + '</div>' +
+  (meN && sx.order.indexOf(meN) >= 0 && sx.amt ? (function () { var net = (sx.won[meN] || 0) - sx.paid, any = sx.segs.some(function (sg) { return sg.done; }); return any ? '<div class="tcount">You: ' + (net > 0.004 ? 'up ' + $(net) : net < -0.004 ? 'down ' + $(-net) : 'even') + ' after ' + sx.segs.filter(function (sg) { return sg.done; }).length + ' of 3 sixes</div>' : ''; })() : '');
+}
 function renderTeams(d) {
   try { teamPostedCheck(d); } catch (x) { console.error(x); }
   var td = d.teamDetail, listEl = document.getElementById('teamlist'), det = document.getElementById('teamdetail');
   var info = document.getElementById('gameinfo');
+  var sx = window.sixCalc ? sixCalc(d) : null;
+  if (sx) { det.className = 'hide'; listEl.className = ''; info.className = ''; listEl.innerHTML = sixHtml(d, sx); return; }
   if (!td || !td.teams.length || !(d.teams || []).length) {
     det.className = 'hide'; listEl.className = ''; info.className = '';
     // Nov 25 (Ty): game picked but no teams yet → the game card above shows its rules; teams come on league night.
@@ -2538,6 +2562,22 @@ function renderField() {
           (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
       }
     }
+    // Dec 5 (Ty): Six-six-six night: its own title, line and rules.
+    var sixOn = !!(window.sixCalc && sixCalc(d));
+    if (sixOn) {
+      var sxn = d.night, sxO = sxn.six, sxNet = sxn.hcp !== 'gross', sxAmt = Number((sxn.pots || {}).team) || 0;
+      var sxG = { Min: 'best ball', Max: 'worst ball', Sum: 'combined score' }[g.game] || g.game;
+      gTitle = 'Six-six-six';
+      gSub = (sxNet ? 'Net ' : 'Gross ') + sxG + ' \u00b7 3 six-hole bets' + (sxAmt ? ' \u00b7 $' + sxAmt + ' a man each' : '');
+      gDesc = 'Partners swap every six holes, so everyone partners everyone once. Each six is its own bet: lowest total wins it' + (sxAmt ? ' and the pair splits that six\u2019s pot' : '') + '. A tied six carries to the next.';
+      gPre = '<div class="rl-sec"><p><b>How six-six-six works</b></p>' +
+        '<p>1. Four players, everyone plays his own ball, 18 holes.</p>' +
+        '<p>2. Partners change every six holes:</p>' +
+        window.SIX_PAIRS.map(function (pp, s) { return '<p>\u2003Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + ': <b>' + esc(sxO[pp[0][0]] + ' & ' + sxO[pp[0][1]]) + '</b> v <b>' + esc(sxO[pp[1][0]] + ' & ' + sxO[pp[1][1]]) + '</b></p>'; }).join('') +
+        '<p>3. On each hole the pair\u2019s score is <b>' + esc(sxG) + '</b>' + (sxNet ? ' on net scores' : '') + (g.game === 'Min' ? ' (only the lower score counts)' : '') + '. Lowest total over the six holes wins that six.</p>' +
+        (sxAmt ? '<p>Money: $' + sxAmt + ' a man for each six ($' + sxAmt * 3 + ' a man in all). The winning pair splits that six\u2019s $' + sxAmt * 4 + '.</p>' : '') +
+        '<p>Ties: a tied six carries its pot to the next six, which is then worth double. A tie on holes 13\u201318 is a push: everyone gets his share back.</p></div>';
+    }
     // Dec 4 (Ty): ghost player night: say who was drawn and how it works.
     var gh = d.roundType === 'Casual' && d.night && d.night.ghost;
     if (gh && g.game) {
@@ -2553,7 +2593,7 @@ function renderField() {
       '<span class="gname">' + esc(gTitle) + '</span><span class="gmore">' + (window.rulesOpen ? 'Hide rules ▴' : 'Rules ›') + '</span></button>' +
       (gSub ? '<div class="gsub">' + esc(gSub) + '</div>' : '') +
       (gDesc ? '<div class="gdesc">' + esc(gDesc) + '</div>' : '') +
-      '<div class="grules' + (window.rulesOpen ? '' : ' hide') + '" id="grules">' + gPre + (ncf ? '' : (window.gameRules ? gameRules(g.game, g.scoring, tdx.minPlayers, tdx.counted) : '')) + '</div></div>' : '';
+      '<div class="grules' + (window.rulesOpen ? '' : ' hide') + '" id="grules">' + gPre + (ncf || sixOn ? '' : (window.gameRules ? gameRules(g.game, g.scoring, tdx.minPlayers, tdx.counted) : '')) + '</div></div>' : '';
 
     // Current streak (Nov 23): W2, L3, T1 = the player's most recent results in a row, from the schedule's played matches.
     var stkBy = {};
@@ -2644,25 +2684,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=211"></script>
-<script src="settings.js?v=211"></script>
-<script src="admin.js?v=211"></script>
-<script src="flip.js?v=211"></script>
-<script src="match.js?v=211"></script>
-<script src="msg.js?v=211"></script>
-<script src="puttstand.js?v=211"></script>
-<script src="stats.js?v=211"></script>
-<script src="bios.js?v=211"></script>
-<script src="ctp.js?v=211"></script>
-<script src="fine.js?v=211"></script>
-<script src="tonight.js?v=211"></script>
-<script src="scorebar.js?v=211"></script>
-<script src="anim.js?v=211"></script>
-<script src="bbb.js?v=211"></script>
-<script src="hio.js?v=211"></script>
-<script src="setup.js?v=211"></script>
-<script src="earnings.js?v=211"></script>
-<script src="notif.js?v=211"></script>
+<script src="tee.js?v=212"></script>
+<script src="settings.js?v=212"></script>
+<script src="admin.js?v=212"></script>
+<script src="flip.js?v=212"></script>
+<script src="match.js?v=212"></script>
+<script src="msg.js?v=212"></script>
+<script src="puttstand.js?v=212"></script>
+<script src="stats.js?v=212"></script>
+<script src="bios.js?v=212"></script>
+<script src="ctp.js?v=212"></script>
+<script src="fine.js?v=212"></script>
+<script src="tonight.js?v=212"></script>
+<script src="scorebar.js?v=212"></script>
+<script src="anim.js?v=212"></script>
+<script src="bbb.js?v=212"></script>
+<script src="hio.js?v=212"></script>
+<script src="setup.js?v=212"></script>
+<script src="earnings.js?v=212"></script>
+<script src="notif.js?v=212"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

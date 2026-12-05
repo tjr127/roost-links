@@ -8,10 +8,13 @@
 (function () {
   // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
   function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
-  var SOON = { six: 1, skins: 1, stab: 1, wolf: 1, h2h: 1, seg: 1 };
+  var SOON = { skins: 1, stab: 1, wolf: 1, h2h: 1, seg: 1 };
   var FMT = { own: 'Own ball', scr: 'Scramble', sha: 'Shamble', alt: 'Alt Shot' };
   var FDESC = { own: 'Everyone plays his own ball', scr: 'Everyone hits, team plays the best shot', sha: 'Best drive, then own ball in', alt: 'Partners take turns, one ball' };
   var GAMES = [['Min', 1], ['Max', 1], ['Sum', 1], ['Avg', 1], ['Vegas', 2], ['Reverse Vegas', 2], ['3 Man Vegas', 3], ['Alt-Min-Max', 1], ['Min-Max', 1], ['Vegas Bird Flip', 2], ['Daytona', 2], ['Money Ball', 2], ['Team Skins - Best Ball', 1], ['Team Skins - Combined Score', 1], ['Low Ball/Low Total', 2]];
+  // Dec 5 (Ty): Six-six-six team games (teams of 2, worked out in six.js)
+  var SIXG = ['Min', 'Max', 'Sum', 'Vegas', 'Reverse Vegas', 'Alt-Min-Max', 'Min-Max', 'Daytona'];
+  var SIXP = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
   var TOP = ['Min', 'Vegas', 'Daytona', 'Money Ball', 'Team Skins - Best Ball', 'Low Ball/Low Total'];
   // Dec 4 (Ty): the sheet's game 'Min' is shown as 'Best ball' everywhere in the app.
   var GNAME = { 'Min': 'Best ball' };
@@ -91,7 +94,7 @@
       ghost: !!(cfg && (cfg.teams || []).some(function (t) { return t.indexOf(GH) >= 0; })),
       ghostWhen: cfg && cfg.ghost && cfg.ghost.when === 'end' ? 'end' : 'start',
       tie: cfg ? cfg.tie.team : 'tb', tb: cfg ? cfg.tb.filter(function (x) { return x !== 'split'; }) : ['putts'],
-      asg: null
+      asg: null, order: cfg && cfg.six ? cfg.six.slice() : null
     };
     if (cfg && cfg.hcp !== 'gross' && cfg.allow !== undefined) S.allow[S.fmt] = Math.round(cfg.allow * 100);
     if (cfg && cfg.teams && cfg.teams.length) { S.asg = {}; cfg.teams.forEach(function (tm, t) { tm.forEach(function (p) { S.asg[p] = t; }); }); }
@@ -111,10 +114,13 @@
     var fmt = S.fmt;
     if (fmtCheck[fmt]) fmt = ['own', 'sha', 'scr', 'alt'].filter(function (f) { return !fmtCheck[f]; })[0] || 'own';
     var own = fmt === 'own';
-    var sideCheck = { none: S.ghost ? 'Not with a ghost' : '', fixed: n >= 3 ? '' : 'Needs 3 or more', six: 'Coming soon' };
+    var sideCheck = { none: S.ghost ? 'Not with a ghost' : '', fixed: n >= 3 ? '' : 'Needs 3 or more',
+      six: S.ghost ? 'Not with a ghost' : realN !== 4 ? 'Needs exactly 4 players' : S.nine !== '18' ? 'Needs 18 holes' : 'Partners swap every 6 holes' };
+    if (sideCheck.six === 'Partners swap every 6 holes') sideCheck.six = '';
     var sides = own ? S.sides : 'fixed';
     if (own && sideCheck[sides]) sides = sideCheck.none ? 'fixed' : 'none';
-    var splitList = sides === 'none' ? [] : ((own ? SPLITS.own : fmt === 'alt' ? SPLITS.alt : SPLITS.team)[n] || []);
+    var six = sides === 'six';
+    var splitList = sides === 'none' ? [] : six ? [[2, 2]] : ((own ? SPLITS.own : fmt === 'alt' ? SPLITS.alt : SPLITS.team)[n] || []);
     var splitIdx = Math.min(S.split, Math.max(0, splitList.length - 1));
     var split = splitList[splitIdx] || [];
     if (sides !== 'none' && !split.length) sides = own ? 'none' : sides;
@@ -123,11 +129,14 @@
     var minOf = function (g) { return GAMES.filter(function (x) { return x[0] === g; })[0][1]; };
     var game = S.game;
     if (needsScore && minOf(game) > minTeam) game = GAMES.filter(function (x) { return x[1] <= minTeam; })[0][0];
+    if (six && SIXG.indexOf(game) < 0) game = 'Min';
+    // Six-six-six: the order of the four players sets who partners whom in each six (six.js)
+    var order = six ? ((S.order && S.order.length === 4 && S.order.every(function (x) { return real.indexOf(x) >= 0; })) ? S.order.slice() : real.slice()) : null;
     var auto = '';
     if (/vegas/i.test(game) || game === 'Daytona') auto = 'Lowest number wins';
     else if (/^Team Skins/.test(game)) auto = 'Most skins wins';
     else if (game === 'Low Ball/Low Total') auto = 'Most points wins';
-    var stable = S.count === 'stable' && needsScore, gross = S.hcp === 'gross';
+    var stable = S.count === 'stable' && needsScore && !six, gross = S.hcp === 'gross';
     var word = stable ? 'Stableford' : gross ? 'gross' : 'net';
     var won = auto || (stable ? 'Most points wins' : 'Lowest total wins');
     var allow = gross ? 0 : S.allow[fmt];
@@ -138,7 +147,7 @@
     var low = own && S.low;
     return { names: names, real: real, realN: realN, n: n, fmtCheck: fmtCheck, fmt: fmt, own: own, sideCheck: sideCheck, sides: sides, splitList: splitList, splitIdx: splitIdx,
       split: split, minTeam: minTeam, needsScore: needsScore, minOf: minOf, game: game, auto: auto, word: word, won: won, allow: allow, gross: gross,
-      steps: steps, step: Math.min(S.step, steps.length - 1), low: low };
+      steps: steps, step: Math.min(S.step, steps.length - 1), low: low, six: six, order: order };
   }
   function splitName(sp) { return sp.length === 2 ? sp.join(' v ') : sp.length + ' teams of ' + sp[0]; }
   function play(p, c) {
@@ -219,19 +228,21 @@
     if (c.own) out += '<div class="su-col">' + [['none', 'No team game', 'Individual games only'], ['fixed', 'Fixed teams', c.sideCheck.fixed || 'Same partners all round'], ['six', 'Six-six-six', c.sideCheck.six]].map(function (o) { return opt('sides:' + o[0], o[1], o[2], c.sides === o[0], !!c.sideCheck[o[0]], ' wide'); }).join('') + '</div>';
     else out += '<div class="su-fine">' + e(FMT[c.fmt]) + ' needs teams. You’ll put the guys on teams on the last step.</div>';
     if (c.sides === 'none') return out;
-    if (c.splitList.length) out += h('Team sizes') + '<div class="su-row2">' + c.splitList.map(function (sp, i) { return opt('split:' + i, splitName(sp), '', i === c.splitIdx); }).join('') + '</div>';
+    if (c.six) out += info('Six-six-six', 'Four players, three six-hole matches. <b>Partners swap every six holes</b>, so everyone partners everyone once:<br>Holes 1\u20136: A &amp; B v C &amp; D<br>Holes 7\u201312: A &amp; C v B &amp; D<br>Holes 13\u201318: A &amp; D v B &amp; C<br>Each six is its own bet, scored with the team game you pick below. The winning pair splits that six\u2019s pot. A tied six carries its pot to the next six; a tie on holes 13\u201318 is a push and everyone gets his money back.', 'Ty &amp; KOB win holes 1\u20136, Ty &amp; Clint lose 7\u201312, Ty &amp; Donnie win 13\u201318: Ty is up two bets.', 'You set A, B, C, D on the last step.');
+    if (c.splitList.length && !c.six) out += h('Team sizes') + '<div class="su-row2">' + c.splitList.map(function (sp, i) { return opt('split:' + i, splitName(sp), '', i === c.splitIdx); }).join('') + '</div>';
     if (c.needsScore) {
       var moreOpen = S.more || TOP.indexOf(c.game) < 0;
-      var shown = TOP.concat(moreOpen ? GAMES.map(function (x) { return x[0]; }).filter(function (g) { return TOP.indexOf(g) < 0; }) : []);
+      var shown = c.six ? SIXG.slice() : TOP.concat(moreOpen ? GAMES.map(function (x) { return x[0]; }).filter(function (g) { return TOP.indexOf(g) < 0; }) : []);
       var gi = shown.indexOf(c.game), after = gi < 0 ? -1 : Math.min(shown.length - 1, gi | 1);   // end of the picked game's row
       out += h(c.own ? 'Team game' : 'Team score') + '<div class="su-grid2">' + shown.map(function (g, k) {
         var m = c.minOf(g), I = GINFO[g];
         return opt('game:' + g, gn(g), m > c.minTeam ? 'Needs ' + m + ' a side' : GNOTE[g] || (m > 1 ? m + '+ a side' : 'Any size'), c.game === g, m > c.minTeam) +
           (k === after && I ? info(gn(c.game), GINFO[c.game][0], GINFO[c.game][1], (S.count === 'stable' && !c.auto ? 'Counted in Stableford points: most points wins.' : GINFO[c.game][2]) + (c.minOf(c.game) > 1 ? ' Needs ' + c.minOf(c.game) + ' or more a side.' : ''), gi % 2 ? 'pr' : 'pl') : '');   // notch points at the picked card
-      }).join('') + '</div><button type="button" class="su-link" data-su="more">' + (moreOpen ? 'Fewer games' : 'More games (' + (GAMES.length - TOP.length) + ')') + '</button>';
-      out += h('Count with') + '<div class="su-row2">' + opt('count:net', c.gross ? 'Gross strokes' : 'Net strokes', '', S.count !== 'stable') + opt('count:stable', 'Stableford points', '', S.count === 'stable') + '</div>';
+      }).join('') + '</div>' + (c.six ? '' : '<button type="button" class="su-link" data-su="more">' + (moreOpen ? 'Fewer games' : 'More games (' + (GAMES.length - TOP.length) + ')') + '</button>');
+      if (!c.six) out += h('Count with') + '<div class="su-row2">' + opt('count:net', c.gross ? 'Gross strokes' : 'Net strokes', '', S.count !== 'stable') + opt('count:stable', 'Stableford points', '', S.count === 'stable') + '</div>';
       out += '<div class="su-lock">' + e(c.won) + (c.auto ? ' · set by ' + e(gn(c.game)) : '') + '</div>';
     }
+    if (c.six) { out += '<div class="su-fine">Each six-hole match is scored on ' + e(c.word) + ' strokes and counted on its own.</div>'; return out; }
     out += h('Over') + '<div class="su-row2">' + opt('x', 'Whole round', 'One bet', true) + opt('x', S.nine === '18' ? '6-6-6' : '3-3-3', 'Coming soon', false, true) + '</div>';
     return out;
   }
@@ -247,7 +258,8 @@
   function puttHow(c, hi) { return (oneBallFmt(c.fmt) ? (hi ? 'Most' : 'Fewest') + ' team putts, the team splits it' : (hi ? 'Most' : 'Fewest') + ' putts over the round takes it'); }
   function moneyRows(c, noPutts) {
     var rows = [];
-    if (c.sides !== 'none') rows.push({ id: 'team', name: 'Team · ' + (c.needsScore ? gn(c.game) : FMT[c.fmt]), how: splitName(c.split) + ' · ' + c.won.toLowerCase() + ' · on ' + c.word, payout: 'Winning team splits the pot' });
+    if (c.six) rows.push({ id: 'team', name: 'Six-six-six · ' + gn(c.game), how: 'Three six-hole bets · ' + c.won.toLowerCase() + ' · on ' + c.word, payout: 'Each six: the winning pair splits it', each: 3 });
+    else if (c.sides !== 'none') rows.push({ id: 'team', name: 'Team · ' + (c.needsScore ? gn(c.game) : FMT[c.fmt]), how: splitName(c.split) + ' · ' + c.won.toLowerCase() + ' · on ' + c.word, payout: 'Winning team splits the pot' });
     if (c.low) rows.push({ id: 'low', name: c.gross ? 'Low gross' : 'Low net', how: 'Lowest ' + (c.gross ? 'gross' : 'net') + ' takes it', payout: 'Winner takes the pot' });
     if (!noPutts) {
       if (S.lputt) rows.push({ id: 'lputt', name: 'Low putts', how: puttHow(c, false) + ' · finished rounds only', payout: '' });
@@ -268,12 +280,13 @@
     var rows = moneyRows(c, true);
     if (!rows.length) return '<div class="card empty">No team or low net pot picked. Go back to add one, or use a putting side bet below.</div>' + puttBets(c);
     var out = '<div class="card su-money">' + rows.map(function (r) {
-      return '<div class="su-mrow"><div class="su-mtop"><span><b>' + e(r.name) + '</b><small>' + e(r.payout) + '</small></span>' + stepper(r.id, S.amt[r.id], 'a man') + '</div>' +
-        (r.id === 'team' ? '<div class="su-tie"><span>Teams tie:</span>' + pill('tie:tb', 'Tiebreak', S.tie === 'tb') + pill('tie:split', 'Split', S.tie === 'split') + '</div>'
+      return '<div class="su-mrow"><div class="su-mtop"><span><b>' + e(r.name) + '</b><small>' + e(r.payout) + '</small></span>' + stepper(r.id, S.amt[r.id], r.each ? 'a man, each six' : 'a man') + '</div>' +
+        (r.each ? '<div class="su-tie"><span>A six ties:</span>' + pill('x', 'Carries to the next six', true) + '</div>' : r.id === 'team' ? '<div class="su-tie"><span>Teams tie:</span>' + pill('tie:tb', 'Tiebreak', S.tie === 'tb') + pill('tie:split', 'Split', S.tie === 'split') + '</div>'
           : '<div class="su-tie"><span>Tie for low:</span>' + pill('x', 'Split', true) + '</div>') + '</div>';
     }).join('') + '</div>';
-    if (c.sides !== 'none' && S.tie !== 'tb') out += '<div class="su-info" role="note"><b>If teams tie</b><p>' + TBINFO.split[1].replace('Still tied after that: the', 'The') + '</p></div>';
-    if (c.sides !== 'none' && S.tie === 'tb') {
+    if (c.six) out += '<div class="su-info" role="note"><b>If a six ties</b><p>Its pot carries to the next six, so that one is worth double. A tie on holes 13\u201318 is a push: everyone gets his share back.</p></div>';
+    if (c.sides !== 'none' && !c.six && S.tie !== 'tb') out += '<div class="su-info" role="note"><b>If teams tie</b><p>' + TBINFO.split[1].replace('Still tied after that: the', 'The') + '</p></div>';
+    if (c.sides !== 'none' && !c.six && S.tie === 'tb') {
       out += h('Tiebreak order') + '<div class="su-fine">Tap to add or remove. They’re used in the order shown; if it’s still tied, the pot is split.</div><div class="su-chips">' +
         (oneBallFmt(c.fmt) ? ['putts'] : ['putts', 'net']).map(function (k) { var i = tbList().indexOf(k); return '<button type="button" class="su-pill' + (i >= 0 ? ' on' : '') + '" data-su="tb:' + k + '" aria-pressed="' + (i >= 0) + '">' + (i >= 0 ? '<i aria-hidden="true">' + (i + 1) + '</i>' : '') + e(TBN[k]) + '</button>'; }).join('') +
         ['Card-off', 'Playoff hole', 'CTP shootout', 'Coin flip', 'Spin the wheel'].map(function (x) { return '<button type="button" class="su-pill off" disabled>' + e(x) + '</button>'; }).join('') + '</div>';
@@ -289,7 +302,7 @@
   }
   function scrReview(c) {
     var rows = moneyRows(c), pots = 0;
-    rows.forEach(function (r) { pots += S.amt[r.id]; });
+    rows.forEach(function (r) { pots += S.amt[r.id] * (r.each || 1); });
     var hc = c.gross ? 'Gross (no strokes)' : c.fmt === 'sha' ? 'Net · ' + S.allow.sha + '% handicaps' : oneBallFmt(c.fmt) ? 'Net · one handicap per team' : 'Net · full handicaps';
     var cz = !!(D().cursed && D().cursed.on);
     return '<div class="card su-rev">' +
@@ -299,11 +312,25 @@
       (S.ghost ? '<div><span>Ghost player<small>' + (S.ghostWhen === 'end' ? 'Spun for on the TV wheel after the round, from the other teams' : 'Drawn from the other teams when you save') + '; his round counts twice. Pays nothing.</small></span><b>\ud83d\udc7b ' + (S.ghostWhen === 'end' ? 'At the end' : 'At the start') + '</b></div>' : '') +
       '<div><span>Strokes</span><b>' + e(hc) + '</b></div></div>' +
       (rows.length ? '<div class="card su-rev">' + rows.map(function (r) {
-        return '<div><span>' + e(r.name) + '<small>' + e(r.how) + '</small></span><b>$' + S.amt[r.id] + (r.id === 'team' ? '<small>ties: ' + e(tbList().map(function (k) { return TBN[k].toLowerCase(); }).join(', then ')) + '</small>' : '<small>ties split</small>') + '</b></div>';
+        return '<div><span>' + e(r.name) + '<small>' + e(r.how) + '</small></span><b>$' + S.amt[r.id] + (r.each ? '<small>a man, each six · ties carry</small>' : r.id === 'team' ? '<small>ties: ' + e(tbList().map(function (k) { return TBN[k].toLowerCase(); }).join(', then ')) + '</small>' : '<small>ties split</small>') + '</b></div>';
       }).join('') + '<div class="su-tot"><span>Each player is in for</span><b>$' + pots + '</b></div></div>' : '') +
       '<div class="card su-ind"><span><b>Cursed putts</b><small>' + (cz ? 'On tonight: a 3-putt can become a 4- or 5-putt' : 'Off tonight') + '</small></span>' + sw('cursed', cz, 'Cursed putts') + '</div>';
   }
   function scrLineup(c) {
+    if (c.six) {
+      var o = c.order, ph = function (pr) { var t = 0, ok = true; pr.forEach(function (x) { var v = play(x, c); if (v === null) ok = false; else t += v; }); return ok ? t : null; };
+      return '<div class="su-fine">The order sets who partners whom in each six. Tap a player to move him up one.</div>' +
+        '<div class="card su-team"><div class="su-th"><b>Order</b><span>' + (c.gross ? '' : 'strokes') + '</span></div>' + o.map(function (x, i) {
+          var p = play(x, c); return '<button type="button" class="su-pl" data-su="smove:' + e(x) + '" aria-label="Move ' + e(x) + ' up"><b>' + 'ABCD'.charAt(i) + ' · ' + e(x) + '</b><span>' + (c.gross ? '' : p === null ? '\u2013' : p) + '</span><i aria-hidden="true">\u2191</i></button>';
+        }).join('') + '</div>' +
+        SIXP.map(function (pp, s) {
+          var pr = pp.map(function (q) { return [o[q[0]], o[q[1]]]; }), hc = pr.map(ph);
+          return '<div class="card su-team"><div class="su-th"><b>Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + '</b><span>' + (c.gross || hc[0] === null || hc[1] === null ? '' : 'HDCP ' + hc[0] + ' v ' + hc[1]) + '</span></div>' +
+            '<div class="su-fine"><b>' + e(pr[0].join(' & ')) + '</b> v <b>' + e(pr[1].join(' & ')) + '</b></div></div>';
+        }).join('') +
+        '<div class="su-row2"><button type="button" class="su-btn2" data-su="sshuffle">Shuffle</button></div>' +
+        '<div class="su-fine">Everyone partners everyone once whatever the order; it only decides which six each partnership plays.</div>';
+    }
     var a = asgOf(c), ok = fits(a, c);
     var vals = c.split.map(function (sz, t) { return teamHc(c.names.filter(function (x) { return a[x] === t; }), c); });
     var gap = Math.max.apply(null, vals) - Math.min.apply(null, vals);
@@ -343,7 +370,8 @@
       var tn = (cfg.teams || []).map(function (t) { return t.map(function (x) { return x === GH ? '\ud83d\udc7b ' + (gname || 'Ghost') : x; }).join(' & '); }).join('  ·  ');
       out += '<div class="card su-rev"><div><span>Format</span><b>' + e(FMT[cfg.fmt] || cfg.fmt) + '</b></div>' +
         '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : oneBallFmt(cfg.fmt) ? 'Net · team handicaps' + (cfg.thc ? ' ' + cfg.thc.join(' / ') : '') : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
-        (cfg.game ? (oneBallFmt(cfg.fmt) ? '<div><span>Team pot</span><b>$' + cfg.pots.team + ' a man</b></div>' : '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man</b></div>') : '') +
+        (cfg.sides === 'six' && cfg.six ? '<div><span>Team game</span><b>Six-six-six · ' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man each six</b></div>' + SIXP.map(function (pp, s) { return '<div><span>Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + '</span><b>' + e(cfg.six[pp[0][0]] + ' & ' + cfg.six[pp[0][1]] + ' v ' + cfg.six[pp[1][0]] + ' & ' + cfg.six[pp[1][1]]) + '</b></div>'; }).join('') : '') +
+        (cfg.game && cfg.sides !== 'six' ? (oneBallFmt(cfg.fmt) ? '<div><span>Team pot</span><b>$' + cfg.pots.team + ' a man</b></div>' : '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man</b></div>') : '') +
         (cfg.pots.low ? '<div><span>Low net</span><b>$' + cfg.pots.low + ' a man</b></div>' : '') +
         (cfg.pots.lputt ? '<div><span>Low putts</span><b>$' + cfg.pots.lputt + ' a man</b></div>' : '') +
         (cfg.pots.hputt ? '<div><span>High putts</span><b>$' + cfg.pots.hputt + ' a man</b></div>' : '') +
@@ -365,7 +393,7 @@
   function wizard() {
     var c = calc(), cur = c.steps[c.step][0], last = c.step === c.steps.length - 1;
     var body = { players: scrPlayers, format: scrFormat, teams: scrTeams, indiv: scrIndiv, money: scrMoney, review: scrReview, lineup: scrLineup }[cur](c);
-    var nextOff = (cur === 'players' && (c.n < 2 || c.n > 8)) || (cur === 'lineup' && !fits(asgOf(c), c)) || busy;
+    var nextOff = (cur === 'players' && (c.n < 2 || c.n > 8)) || (cur === 'lineup' && !c.six && !fits(asgOf(c), c)) || busy;
     var nextLabel = last ? (busy ? 'Saving…' : 'Save tonight’s setup') : cur === 'review' ? 'Next · set teams' : 'Next';
     return '<div class="su-head"><b>' + e(c.steps[c.step][1]) + '</b><span>Step ' + (c.step + 1) + ' of ' + c.steps.length + '</span></div>' +
       '<div class="su-dots" aria-hidden="true">' + c.steps.map(function (x, i) { return '<i class="' + (i <= c.step ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
@@ -399,10 +427,11 @@
   function reload() { try { if (window.RL && RL.refresh) RL.refresh(); else if (typeof window.load === 'function') window.load(); } catch (x) {} }
   function save() {
     var c = calc(), teams = [];
-    if (c.sides !== 'none') { var a = asgOf(c); teams = c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }); }); }
-    var order = (teams.length ? [].concat.apply([], teams) : c.names).filter(function (x) { return x !== GH; });
-    var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: c.needsScore ? S.count : 'net',
-      ghostWhen: S.ghost ? S.ghostWhen : undefined,
+    if (c.six) teams = [];
+    else if (c.sides !== 'none') { var a = asgOf(c); teams = c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }); }); }
+    var order = (c.six ? c.order : teams.length ? [].concat.apply([], teams) : c.names).filter(function (x) { return x !== GH; });
+    var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: c.needsScore && !c.six ? S.count : 'net',
+      ghostWhen: S.ghost ? S.ghostWhen : undefined, sides: c.six ? 'six' : undefined, six: c.six ? c.order : undefined,
       pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0, lputt: S.lputt ? S.amt.lputt : 0, hputt: S.hputt ? S.amt.hputt : 0 }, tie: { team: S.tie }, tb: tbList() };
     gLocal = null; post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
       if (err) { note = err.message; noteErr = true; renderSetup(); return; }
@@ -458,6 +487,8 @@
     else if (k === 'tb') { var i = S.tb.indexOf(v); if (i >= 0) S.tb.splice(i, 1); else S.tb.push(v); }
     else if (k === 'move') { var a = Object.assign({}, asgOf(c)); a[v] = (a[v] + 1) % c.split.length; S.asg = a; }
     else if (k === 'balance') S.asg = bestAsg(c);
+    else if (k === 'smove') { var so = c.order.slice(), si = so.indexOf(v); if (si > 0) { so[si] = so[si - 1]; so[si - 1] = v; } else if (si === 0) { so.push(so.shift()); } S.order = so; }
+    else if (k === 'sshuffle') S.order = c.order.slice().sort(function () { return Math.random() - 0.5; });
     else if (k === 'shuffle') { var sh = c.names.slice().sort(function () { return Math.random() - 0.5; }), a2 = {}, n2 = 0; c.split.forEach(function (sz, t) { for (var j = 0; j < sz; j++) a2[sh[n2++]] = t; }); S.asg = a2; }
     else if (k === 'cursed') {
       var u = user(), want = !(D().cursed && D().cursed.on);

@@ -1891,3 +1891,17 @@ table.tall tr.par td.l { text-transform: uppercase; font-size: 10px; letter-spac
 .ghr i { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ghr em { font-style: normal; font-size: 12px; text-align: right; color: var(--muted, #9aa); }
 .ghr.win em { color: #7bd88f; } .ghr.lose em { color: #ef8a80; } .ghr.tie em { color: #f2c46b; }
+
+/* Dec 5: Six-six-six board (six.js) */
+.six { padding: 4px 16px; }
+.six-seg { padding: 12px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.six-seg:last-child { border-bottom: 0; }
+.six-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.six-h span { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; color: var(--amber); }
+.six-h small { color: var(--muted, #9aa); font-size: 12px; }
+.six-r { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; font-size: 16px; }
+.six-r b { font-variant-numeric: tabular-nums; font-size: 18px; }
+.six-r.w b, .six-r.w span { color: var(--amber); }
+.six-st { color: var(--muted, #9aa); font-size: 13px; margin-top: 4px; line-height: 1.35; }
+.six-st b { color: var(--text, #fff); font-weight: 600; }
+.six-seg:not(.done):not(.live) .six-r { opacity: .75; }

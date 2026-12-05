@@ -4,7 +4,7 @@
 // It applies only while Tonight still shows that night; a league night or any other date ignores it.
 //
 // cfg = { night, fmt: 'own'|'sha'|'scr'|'alt', hcp: 'net'|'gross', allow: 0..1 (handicap allowance),
-//         sides: 'none'|'fixed', game, count: 'net'|'stable', pots: { team, low, lputt, hputt }, tie: { team, low },
+//         sides: 'none'|'fixed'|'six', six: [A, B, C, D] (Six-six-six order), game, count: 'net'|'stable', pots: { team, low, lputt, hputt }, tie: { team, low },
 //         tb: ['putts'|'net'|'split', ...], teams: [[names], ...], thc: [team handicaps, Scramble only], by, at }
 //
 // What a save writes: Tonight B7 = Casual, B3 nine, A10:A25 players, B8 handicap % (blank = 100%; Tonight
@@ -77,7 +77,18 @@ function apiNight_(b) {
       if (gN > 1) return { ok: false, error: 'One ghost a night.' };
       if (gN && (fmt === 'scr' || fmt === 'alt')) return { ok: false, error: 'The ghost only works when everyone plays his own ball (own ball or Shamble).' };
       if (gN && teams.length < 2) return { ok: false, error: 'The ghost needs at least 2 teams.' };
-      var sides = teams.length ? 'fixed' : 'none';
+      // Dec 5 (Ty): Six-six-six = 4 players, own ball, 18 holes; partners swap every six holes (six.js in the app works
+      // it out from the scorecards). c.six = the order A, B, C, D. No Team Game slots are used.
+      var six = null;
+      if (c.sides === 'six') {
+        if (fmt !== 'own') return { ok: false, error: 'Six-six-six is own ball only.' };
+        if (gN) return { ok: false, error: 'Six-six-six doesn\'t use a ghost.' };
+        if (players.length !== 4) return { ok: false, error: 'Six-six-six needs exactly 4 players.' };
+        six = (c.six || []).map(String).filter(function (x, i, a) { return players.indexOf(x) >= 0 && a.indexOf(x) === i; });
+        if (six.length !== 4) six = players.slice();
+        teams = [];
+      }
+      var sides = six ? 'six' : teams.length ? 'fixed' : 'none';
       if (fmt !== 'own' && teams.length < 2) return { ok: false, error: 'A team format needs at least 2 teams.' };
       if (fmt === 'scr' && teams.some(function (tm) { return tm.length < 2; })) return { ok: false, error: 'Every scramble team needs at least 2 players.' };
       if (fmt === 'alt' && teams.some(function (tm) { return tm.length !== 2; })) return { ok: false, error: 'Alt Shot needs teams of exactly 2.' };
@@ -92,6 +103,7 @@ function apiNight_(b) {
       if (!same && sameSet && hasScores) { players = cur; same = true; }
       var nineNow = String(t.getRange('B3').getDisplayValue());
       var nine = ['Front', 'Back', '18'].indexOf(String(b.nine)) >= 0 ? String(b.nine) : nineNow;
+      if (six && nine !== '18') return { ok: false, error: 'Six-six-six needs 18 holes.' };
       if (hasScores && (!same || nine !== nineNow)) return { ok: false, error: 'Scores are already in for tonight, so the players and holes can\'t change. Clear tonight\'s scores first.' };
       if (!same) {
         var col = []; for (var i = 0; i < 16; i++) col.push([players[i] || '']);
@@ -107,7 +119,7 @@ function apiNight_(b) {
       var thc = null;
       if ((fmt === 'scr' || fmt === 'alt') && hcp === 'net') thc = scrWriteHcps_(t, teams, fmt === 'alt'); else scrClearHcps_(t);
 
-      var stable = c.count === 'stable' && fmt !== 'scr' && fmt !== 'alt';
+      var stable = c.count === 'stable' && fmt !== 'scr' && fmt !== 'alt' && !six;
       tg.getRange('B1').setValue(stable ? 'Stableford' : 'Net');
       tg.getRange('B2').setValue('Total');
       if (game) tg.getRange('B3').setValue(game); else tg.getRange('B3').clearContent();
@@ -143,6 +155,7 @@ function apiNight_(b) {
       };
       if (thc) cfg.thc = thc;
       if (ghost) cfg.ghost = ghost;
+      if (six) cfg.six = six;
       apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
       SpreadsheetApp.flush();
       return { ok: true, night: cfg };
