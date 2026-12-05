@@ -92,9 +92,9 @@ th.sorted { color: var(--amber); }
 .tdt th { background: var(--card2); color: var(--muted); }
 .tdt td { border-bottom: 1px solid var(--line); }
 .tdt td.use { background: rgba(245,177,60,.16); color: var(--amber); }
-.tdt td.out { color: #5C6660; }
+.tdt td.out { color: #8E949A; }   /* Dec 4 review: readable, still dimmer than the amber counted scores */
 .tdt td sup { color: var(--amber); }
-.tdt td.tv { background: rgba(245,177,60,.07); }
+.tdt td.tv { background: rgba(255,255,255,.035); }   /* neutral, so it isn't mistaken for the amber "counted" shading */
 .tdt .ttag.flip { color: var(--loss); }
 .tdt tr.tot td { border-top: 2px solid var(--amber); }
 .tdt .dash { color: #4E5852; }
@@ -1853,3 +1853,17 @@ table.sc td.cnt { position: relative; } table.sc td.cnt::after { content: ''; po
 /* Dec 4 (Ty): Scorecards tab uses the same golf marks as the all-teams scorecard */
 table.sc .gs { min-width: 22px; height: 22px; line-height: 19px; font-weight: 700; }
 .legend.tall-k { flex-wrap: wrap; } .legend.tall-k span { white-space: nowrap; }
+
+/* Dec 4 review of the team cards (claude/team-cards-review.md):
+   - "counted for the team" = amber cell shading everywhere (team hole-by-hole, player scorecard, opened player rows);
+     the amber bar now only means "best on hole".
+   - stroke dots: one position (top right of the number) and a bit bigger, on the scorecards and the hole-by-hole.
+   - same capitalization for the total columns and the Par label. */
+table.sc td.cnt::after { content: none; }
+table.sc td.cnt { background: rgba(245,177,60,.16); color: var(--amber); }
+table.tall tr.pl td.cnt { background: rgba(245,177,60,.16); color: var(--amber); }
+.legend .cnt-k, .tall-k .cnt-k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: rgba(245,177,60,.30); vertical-align: -1px; margin-right: 6px; }
+.tdt .tdots, .tdt.scr .tdots, table.sc .dots { display: inline-block; vertical-align: top; margin-left: 1px; font-size: 12px; line-height: 1; letter-spacing: 0; color: var(--amber); }
+table.sc tr.hole td.tot { text-transform: uppercase; }
+table.tall tr.par td.l { text-transform: uppercase; font-size: 10px; letter-spacing: .3px; }
+.tall-k:has(.cnt-k) { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }   /* the extra "counted" item wraps to a second line */

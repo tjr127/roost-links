@@ -1012,7 +1012,7 @@
       (noStbf ? '' : '<div><div class="v">' + esc(sum(p.holes, 'p')) + '</div><div class="k">Stableford</div></div>') +
       '<div><div class="v">' + esc(putts) + '</div><div class="k">Putts</div></div>' +
       '<div><div class="v">' + status + '</div><div class="k">Thru</div></div></div>' +
-      (scrC ? '<div class="sc-meta">Team card · one ball per team · team handicap ' + esc(p.thc !== undefined ? p.thc : p.hcp) + '</div>' : '<div class="sc-meta">' + (p.tees ? esc(p.tees) + ' tees' + (ty ? (ty.color ? ' (' + esc(ty.color) + ')' : '') + (ty.yards ? ' · ' + yds(ty.yards) + ' yds' : '') : '') : '') + (p.hcp !== '' ? ' · Course handicap ' + esc(p.hcp) + (ncf && ncf.hcp !== 'gross' && ncf.allow && ncf.allow < 1 ? ' (' + Math.round(ncf.allow * 100) + '%)' : '') : '') + (sum(p.holes, 'pen') ? ' · Penalties ' + esc(sum(p.holes, 'pen')) : '') + (sum(p.holes, 'm') ? ' · Mulligans ' + esc(sum(p.holes, 'm')) : '') + '</div>');
+      (scrC ? '<div class="sc-meta">Team handicap ' + esc(p.thc !== undefined ? p.thc : p.hcp) + ' · one ball per team</div>' : '<div class="sc-meta">' + (p.tees ? esc(p.tees) + ' tees' + (ty ? (ty.color ? ' (' + esc(ty.color) + ')' : '') + (ty.yards ? ' · ' + yds(ty.yards) + ' yds' : '') : '') : '') + (p.hcp !== '' ? ' · Course handicap ' + esc(p.hcp) + (ncf && ncf.hcp !== 'gross' && ncf.allow && ncf.allow < 1 ? ' (' + Math.round(ncf.allow * 100) + '%)' : '') : '') + (sum(p.holes, 'pen') ? ' · Penalties ' + esc(sum(p.holes, 'pen')) : '') + (sum(p.holes, 'm') ? ' · Mulligans ' + esc(sum(p.holes, 'm')) : '') + '</div>');
     if (scrC) yv = null;   // partners can be on different tees
 
     if (front.length && back.length) {
@@ -1022,7 +1022,7 @@
       html += cardTable('', p.holes, [{ label: front.length ? 'Out' : 'In', holes: p.holes }], yv, noStbf, cnt);
     }
     html += '<div class="legend tall-k"><span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span>' +
-      '<span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span><span>• ' + (scrC ? 'team handicap stroke' : 'stroke received') + '</span>' + (cnt ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div>';
+      '<span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span>' + (p.holes.some(function (h) { return (n(h.s) || 0) > 0; }) ? '<span>• ' + (scrC ? 'team handicap stroke' : 'stroke received') + '</span>' : '') + (cnt ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div>';
     body.innerHTML = html;
   }
 
@@ -1828,9 +1828,11 @@ function teamAllHtml(td, o) {
         var best = all.length > 1 && v === (low ? Math.min.apply(null, all) : Math.max.apply(null, all)) && all.filter(function (q) { return q === v; }).length < all.length;
         return '<td' + (best ? ' class="best"' : '') + '>' + mark(v, Number(x.par) || 0) + '</td>';
       }).join('') + '<td class="s">' + (any ? esc(tdVal(td.game, sum)) : '') + '</td></tr>';
+      // Dec 4 (Ty): on a Shamble best ball, shade the player score that counted for the team (same as the player card)
+      var shaC = data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min';
       if (open) (t.players || []).forEach(function (p) {
         var ps = 0;
-        h += '<tr class="pl' + (p === t.players[t.players.length - 1] ? ' last' : '') + '"><td class="l">' + esc(short(p.name)) + '</td>' + hs.map(function (x, k) { var v = tdNum(p.scores[st + k]); if (v === null) return '<td class="e">·</td>'; ps += v; return '<td>' + mark(v, Number(x.par) || 0) + '</td>'; }).join('') + '<td class="s">' + ps + '</td></tr>';
+        h += '<tr class="pl' + (p === t.players[t.players.length - 1] ? ' last' : '') + '"><td class="l">' + esc(short(p.name)) + '</td>' + hs.map(function (x, k) { var v = tdNum(p.scores[st + k]); if (v === null) return '<td class="e">·</td>'; ps += v; return '<td' + (shaC && v === tdNum(t.team[st + k]) ? ' class="cnt"' : '') + '>' + mark(v, Number(x.par) || 0) + '</td>'; }).join('') + '<td class="s">' + ps + '</td></tr>';
       });
     });
     out += (nine ? '<div class="tall-9' + (st ? ' back' : '') + '"><span>' + (st === 0 ? 'Front 9' : 'Back 9') + '</span>' + (st === 0 ? '@@ALLBTN@@' : '') + '</div>' + (st === 0 ? '@@HINT@@' : '') : '') + '<table class="tall">' + h + '</table>';
@@ -1843,7 +1845,7 @@ function teamAllHtml(td, o) {
   var thruN = 0; td.teams.forEach(function (t) { var n = (t.team || []).filter(function (v) { return tdNum(v) !== null; }).length; if (n > thruN) thruN = n; });
   var stand = '<div class="tall-ts"><div class="tall-sh">Standings' + (thruN ? (thruN >= td.holes.length ? ' · final' : ' · thru ' + thruN) : '') + '</div>' + tots + '</div>';
   return '<div class="card tall-c">' + stand + out +
-    '<div class="tall-k"><span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span><span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span><span><i class="k best"></i>best on hole</span></div></div>';
+    '<div class="tall-k"><span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span><span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span><span><i class="k best"></i>best on hole</span>' + (anyPl && data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min' ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div></div>';
 }
 function teamTotHtml(td, t) { var tp = teamTp(td, t); return tp ? tpHtml(tp.d, t.total, tp.fin) : esc(t.total === '' || t.total == null ? '–' : tdVal(td.game, t.total)); }
 function renderTeams(d) {
@@ -2059,7 +2061,7 @@ function teamDetailHtml(td, t, o, thru, inline) {
     }).join('');
     var stable = '<div class="card"><table class="tdt scr"><tr><th class="n">Hole</th><th class="n">Par</th><th class="n">Gross</th><th class="n">Team net</th><th class="n">Putts</th><th class="n">Pos</th></tr>' + srows +
       '<tr class="tot"><td colspan="2">Total</td><td class="n">' + (anyG ? tpHtml(gT - parT, String(gT), allG) : '') + '</td><td class="n tv">' + (t.eligible ? teamTotHtml(td, t) : '') + '</td><td class="n">' + (anyP ? ptT : '') + '</td><td></td></tr></table>' +
-      '<div class="tleg">Net scores · one ball per team · dots = team handicap strokes</div></div>';
+      '<div class="tleg">Dots = team handicap strokes · team net = gross minus strokes</div></div>';
     if (inline === 'table') return stable;
     return head + stable;
   }
@@ -2067,7 +2069,7 @@ function teamDetailHtml(td, t, o, thru, inline) {
     t.players.map(function (p) { return '<th class="n" title="' + esc(p.name) + '">' + esc(short(p.name)) + '</th>'; }).join('') +
     '<th class="n">' + (shaN ? 'Team net' : 'Team') + '</th>' + (shaN ? '<th class="n" title="Team putts">Putts</th>' : '') + '<th class="n">Pos</th></tr>' + rows +
     '<tr class="tot"><td colspan="2">Total</td>' + ptot + '<td class="n tv">' + (t.eligible ? teamTotHtml(td, t) : '') + '</td>' + (shaN ? '<td class="n">' + (ptAny ? ptTot : '') + '</td>' : '') + '<td></td></tr></table>' +
-    (shaN ? '<div class="tleg">Net scores · shaded = counts for the team · dots = strokes · putts = both players added up</div>' : '') + '</div>';
+    (shaN ? '<div class="tleg">Player scores are net · shaded = counted · dots = strokes · putts = team total</div>' : '') + '</div>';
   if (inline === 'table') return table;
   return head + table;
 }
