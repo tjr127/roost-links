@@ -182,9 +182,10 @@
   function sixOn(d) { var c = nightCfg(d); return !!(c && c.sides === 'six'); }
   function sixTile(sx, y, done) {
     var mine = function (sg) { return sg.pairs[0].indexOf(y) >= 0 ? 0 : sg.pairs[1].indexOf(y) >= 0 ? 1 : -1; };
-    var cur = sx.segs.filter(function (sg) { return !sg.done; })[0], wonN = 0, lostN = 0;
-    sx.segs.forEach(function (sg) { var m = mine(sg); if (sg.res === 'win' && m >= 0) { if (sg.win === m) wonN++; else lostN++; } });
-    var rec = (wonN || lostN) ? 'Won ' + wonN + ', lost ' + lostN : '';
+    var cur = sx.segs.filter(function (sg) { return !sg.done; })[0], wonN = 0, lostN = 0, tieN = 0;
+    sx.segs.forEach(function (sg) { var m = mine(sg); if (!sg.done || m < 0) return; if (sg.res === 'win') { if (sg.win === m) wonN++; else lostN++; } else tieN++; });
+    // Dec 5 review: ties (carried / pushed sixes) count in the record too.
+    var rec = (wonN || lostN || tieN) ? 'Won ' + wonN + ', lost ' + lostN + (tieN ? ', tied ' + tieN : '') : '';
     if (!cur || done) {
       var net = (sx.won[y] || 0) - sx.paid;
       return tile('team', 'Six-six-six', rec || 'All pushed', sx.amt ? (net >= 0 ? 'Up ' : 'Down ') + money(Math.abs(net)) : '', net > 0.004 ? 'win' : net < -0.004 ? 'loss' : '');
@@ -293,7 +294,7 @@
       } else if (d.roundType === 'Casual') {
         // Dec 4: no matches on a casual night, so this spot shows what's being played for instead.
         var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : 1), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length, pS = (potOf(d, 'lputt') + potOf(d, 'hputt')) * (d.cards || []).length;
-        if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), [pT ? money(potOf(d, 'team')) + ' a man · ' + (sixOn(d) ? 'each six' : 'team') : '', pL ? money(potOf(d, 'low')) + ' a man · low net' : '', pS ? money(potOf(d, 'lputt') + potOf(d, 'hputt')) + ' a man · putts' : ''].filter(Boolean).join(' · '), ''));
+        if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), [pT ? (sixOn(d) ? money(potOf(d, 'team') * 3) + ' a man on the sixes' : money(potOf(d, 'team')) + ' a man · team') : '', pL ? money(potOf(d, 'low')) + (sixOn(d) ? ' low net' : ' a man · low net') : '', pS ? money(potOf(d, 'lputt') + potOf(d, 'hputt')) + ' a man · putts' : ''].filter(Boolean).join(' · '), ''));
         else out.push(tile('match', 'Your match', 'Casual round', ''));
       } else out.push(tile('match', 'Your match', 'No match tonight', ''));
       // Nov 24: your round so far, to par the Tour way (gross and net). Posted nights use the posted totals.

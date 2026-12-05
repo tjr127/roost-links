@@ -1967,32 +1967,84 @@ function tdSkinsState(td) {
 window.tdSkinsState = tdSkinsState;
 function teamTotHtml(td, t) { var tp = teamTp(td, t); return tp ? tpHtml(tp.d, t.total, tp.fin) : esc(t.total === '' || t.total == null ? '–' : tdVal(td.game, t.total)); }
 // Dec 5 (Ty): Six-six-six board: the three six-hole matches, who's partnered with whom, totals and money (six.js).
+// Dec 5 review (Gemini + Claude): the six being played is the big block (LIVE pill, leading pair highlighted, margin as
+// the hero number); finished sixes fold to one line and upcoming ones are a dim line, both tap to open; every six
+// opens to a hole-by-hole table; the money card counts only sixes that are paid out and ends as Tonight's money
+// (sixes + low net).
+window.sixOpen = window.sixOpen || {};
+function sixToggle(n) { window.sixOpen[n] = !window.sixOpen[n]; var el = document.getElementById('six-seg-' + n); if (el) el.classList.toggle('open', !!window.sixOpen[n]); }
+window.sixToggle = sixToggle;
 function sixHtml(d, sx) {
   var meN = you(), $ = function (v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); };
   var nm = function (pr) { return pr.map(function (p) { return p === meN ? '<span class="me">' + esc(p) + '</span>' : esc(p); }).join(' &amp; '); };
-  var val = function (v) { return sx.game === 'Vegas' || sx.game === 'Reverse Vegas' || sx.game === 'Daytona' ? String(v) : String(v); };
-  return '<div class="card six">' + sx.segs.map(function (sg) {
-    var st;
-    if (sg.res === 'win') st = '<b>' + nm(sg.pairs[sg.win]) + '</b> win' + (sx.amt ? ' ' + $(sg.stake) + ' (' + $(sg.stake / 2) + ' each)' : '');
-    else if (sg.res === 'carry') st = 'Tied' + (sx.amt ? ': ' + $(sg.stake) + ' carries to holes ' + (sg.to + 1) + '\u2013' + (sg.to + 6) : '');
-    else if (sg.res === 'push') st = 'Tied: push' + (sx.amt ? ', everyone gets ' + $(sg.stake / 4) + ' back' : '');
-    else if (!sg.thru) st = 'Not started' + (sx.amt ? ' \u00b7 ' + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '') : '');
-    else st = (sg.lead < 0 ? 'All square' : '<b>' + nm(sg.pairs[sg.lead]) + '</b> up ' + Math.abs(sg.tot[0] - sg.tot[1])) + ' thru ' + sg.thru + (sx.amt ? ' \u00b7 ' + $(sg.stake) + ' pot' : '');
-    var row = function (k) {
-      var w = sg.res === 'win' && sg.win === k, l = sg.lead === k && !sg.done;
-      return '<div class="six-r' + (w ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b>' + (sg.thru ? esc(val(sg.tot[k])) : '\u2013') + '</b></div>';
-    };
-    return '<div class="six-seg' + (sg.done ? ' done' : sg.thru ? ' live' : '') + '"><div class="six-h"><span>Holes ' + sg.from + '\u2013' + sg.to + '</span><small>' + (sg.done ? 'Final' : sg.thru ? 'Thru ' + sg.thru : '') + '</small></div>' +
-      row(0) + row(1) + '<div class="six-st">' + st + '</div></div>';
-  }).join('') + '</div>' +
-  (sx.amt && sx.segs.some(function (sg) { return sg.done; }) ? (function () {
-    // Payouts: each man's winnings less his $X x 3, so far (a six not yet decided counts as paid in, its pot still to come)
-    var nd = sx.segs.filter(function (sg) { return sg.done; }).length, rows = sx.order.map(function (p) { return { p: p, net: (sx.won[p] || 0) - sx.amt * nd }; });
-    rows.sort(function (a, b) { return b.net - a.net; });
-    return '<div class="card six six-pay"><div class="six-h"><span>' + (sx.done ? 'Payouts' : 'Money so far') + '</span><small>' + (sx.done ? 'All 3 sixes' : nd + ' of 3 sixes') + '</small></div>' +
-      rows.map(function (r) { return '<div class="six-r' + (r.net > 0.004 ? ' w' : '') + '"><span>' + (r.p === meN ? '<span class="me">' + esc(r.p) + '</span>' : esc(r.p)) + '</span><b>' + (r.net > 0.004 ? '+' : r.net < -0.004 ? '\u2212' : '') + $(Math.abs(r.net)) + '</b></div>'; }).join('') +
-      '<div class="six-st">' + (sx.done ? 'Each man put in ' + $(sx.paid) + ' ($' + sx.amt + ' a six).' : 'Counts the sixes that are decided; a carried pot is paid out when a later six is won.') + '</div></div>';
-  })() : '');
+  var by = function (sg) { return Math.abs(sg.tot[0] - sg.tot[1]); };
+  var cur = sx.segs.filter(function (sg) { return !sg.done; })[0];
+  var holes = function (sg) {
+    if (!sg.holes.length) return '';
+    var cells = function (k) { return sg.holes.map(function (h) { var a = h.v[k], b = h.v[1 - k]; return '<td' + (a < b ? ' class="w"' : '') + '>' + esc(String(a)) + '</td>'; }).join(''); };
+    return '<table class="six-ht"><tr><th></th>' + sg.holes.map(function (h) { return '<th>' + h.h + '</th>'; }).join('') + '</tr>' +
+      [0, 1].map(function (k) { return '<tr><th>' + nm(sg.pairs[k]) + '</th>' + cells(k) + '</tr>'; }).join('') + '</table>';
+  };
+  var segHtml = function (sg) {
+    var id = 'six-seg-' + sg.n, open = !!window.sixOpen[sg.n], tap = ' onclick="sixToggle(' + sg.n + ')"';
+    var hdr = function (right) { return '<div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + '</span>' + right + '</div>'; };
+    if (sg.done) {
+      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake / 2) + ' each' : '')
+        : sg.res === 'carry' ? 'Tied' + (sx.amt ? ' · ' + $(sg.stake) + ' carried to holes ' + (sg.to + 1) + '–' + (sg.to + 6) : '')
+        : 'Tied · push' + (sx.amt ? ', ' + $(sg.stake / 4) + ' back each' : '');
+      return '<div class="six-seg done fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>Final <i class="six-chev">›</i></small>') +
+        '<div class="six-st">' + line + '</div><div class="six-more">' +
+        [0, 1].map(function (k) { return '<div class="six-r' + (sg.res === 'win' && sg.win === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b>' + esc(String(sg.tot[k])) + '</b></div>'; }).join('') +
+        holes(sg) + '</div></div>';
+    }
+    if (sg !== cur) {   // upcoming
+      return '<div class="six-seg next fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>' + (sx.amt ? $(sg.stake) + ' pot' : '') + '</small>') +
+        '<div class="six-st">' + nm(sg.pairs[0]) + ' v ' + nm(sg.pairs[1]) + '</div></div>';
+    }
+    // the six being played (or up next): big block
+    var pill = sg.thru ? '<em class="six-live">LIVE</em>' : '<em class="six-live nx">NEXT</em>';
+    var hero = !sg.thru ? '' : sg.lead < 0 ? '<div class="six-hero"><b>AS</b><small>thru ' + sg.thru + '</small></div>'
+      : '<div class="six-hero"><b>UP ' + by(sg) + '</b><small>thru ' + sg.thru + '</small></div>';
+    var rows = [0, 1].map(function (k) {
+      return '<div class="six-r' + (sg.thru && sg.lead === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b class="sm">' + (sg.thru ? esc(String(sg.tot[k])) : '–') + '</b></div>';
+    }).join('');
+    var st = !sg.thru ? 'Not started' : sg.lead < 0 ? 'All square' : '<b>' + nm(sg.pairs[sg.lead]) + '</b> up ' + by(sg);
+    st += sx.amt ? ' · ' + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '') : '';
+    return '<div class="six-seg cur' + (sg.thru ? ' live' : '') + (open ? ' open' : '') + '" id="' + id + '">' + hdr(pill) +
+      '<div class="six-body"><div class="six-rows">' + rows + '</div>' + hero + '</div><div class="six-st">' + st + '</div>' +
+      (sg.thru ? '<div class="six-hb"' + tap + '>Hole by hole <i class="six-chev">›</i></div><div class="six-more">' + holes(sg) + '</div>' : '') + '</div>';
+  };
+  var board = '<div class="card six">' + sx.segs.map(segHtml).join('') + '</div>';
+  if (!sx.amt || !sx.segs.some(function (sg) { return sg.done; })) return board;
+  // Money: only sixes that are paid out count (a carried pot is "riding" until a later six is won or pushed).
+  var rec = function (p) {
+    var w = 0, l = 0, t = 0;
+    sx.segs.forEach(function (sg) { if (!sg.done) return; var m = sg.pairs[0].indexOf(p) >= 0 ? 0 : 1; if (sg.res === 'win') { if (sg.win === m) w++; else l++; } else t++; });
+    return w + '–' + l + (t ? '–' + t : '');
+  };
+  var c = d.night || {}, lowAmt = Number((c.pots || {}).low) || 0, n = sx.order.length, low = {};
+  var lowOn = sx.done && lowAmt > 0 && c.fmt !== 'scr' && c.fmt !== 'alt' && c.fmt !== 'sha';
+  if (lowOn) {
+    var f = (d.field || []).filter(function (x) { return sx.order.indexOf(x.player) >= 0 && x.net !== '' && !isNaN(parseFloat(x.net)); });
+    var lo = f.length ? Math.min.apply(null, f.map(function (x) { return parseFloat(x.net); })) : null;
+    var lw = f.filter(function (x) { return parseFloat(x.net) === lo; }).map(function (x) { return x.player; });
+    sx.order.forEach(function (p) { low[p] = (lw.indexOf(p) >= 0 ? lowAmt * n / lw.length : 0) - lowAmt; });
+    if (!lw.length) lowOn = false;
+  }
+  var rows = sx.order.map(function (p) { var six = (sx.won[p] || 0) - sx.amt * sx.settled; return { p: p, six: six, low: lowOn ? low[p] : 0, tot: six + (lowOn ? low[p] : 0) }; });
+  rows.sort(function (a, b) { return b.tot - a.tot; });
+  var sg$ = function (v) { return (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + $(Math.abs(v)); };
+  var cls = function (v) { return v > 0.004 ? ' class="w"' : v < -0.004 ? ' class="l"' : ''; };
+  var title = sx.done ? (lowOn ? 'Tonight’s money' : 'Payouts') : 'Money so far';
+  var note = sx.done ? 'Each man put in ' + $(sx.paid) + ' on the sixes ($' + sx.amt + ' a six)' + (lowOn ? ' and ' + $(lowAmt) + ' on low net.' : '.')
+    : (sx.riding ? '<b>' + $(sx.riding) + ' riding</b> on holes ' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { from: '' }).from + '–' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { to: '' }).to + '. ' : '') +
+      (sx.settled ? 'Counts the ' + (sx.settled === 1 ? 'six' : sx.settled + ' sixes') + ' paid out so far.' : 'Nothing paid out yet.');
+  return board + '<div class="card six six-pay"><div class="six-h"><span>' + title + '</span><small>' + (sx.done ? 'All 3 sixes' : sx.settled + ' of 3 sixes paid') + '</small></div>' +
+    '<table class="six-mt"><tr><th></th><th>W–L' + (sx.segs.some(function (sg) { return sg.done && sg.res !== 'win'; }) ? '–T' : '') + '</th><th>Sixes</th>' + (lowOn ? '<th>Low net</th><th>Total</th>' : '') + '</tr>' +
+    rows.map(function (r) {
+      return '<tr><td>' + (r.p === meN ? '<span class="me">' + esc(r.p) + '</span>' : esc(r.p)) + '</td><td class="rec">' + rec(r.p) + '</td><td' + cls(r.six) + '>' + sg$(r.six) + '</td>' +
+        (lowOn ? '<td' + cls(r.low) + '>' + sg$(r.low) + '</td><td' + cls(r.tot) + '><b>' + sg$(r.tot) + '</b></td>' : '') + '</tr>';
+    }).join('') + '</table><div class="six-st">' + note + '</div></div>';
 }
 function renderTeams(d) {
   try { teamPostedCheck(d); } catch (x) { console.error(x); }

@@ -1905,3 +1905,38 @@ table.tall tr.par td.l { text-transform: uppercase; font-size: 10px; letter-spac
 .six-st { color: var(--muted, #9aa); font-size: 13px; margin-top: 4px; line-height: 1.35; }
 .six-st b { color: var(--text, #fff); font-weight: 600; }
 .six-seg:not(.done):not(.live) .six-r { opacity: .75; }
+/* Dec 5 review: live six is the big block; finished / upcoming sixes fold to one line (tap to open) */
+.six-seg.cur { margin: 8px -16px; padding: 12px 16px 12px 13px; border-left: 3px solid var(--amber); background: rgba(245,177,60,.06); border-bottom: 0; }
+.six-seg.cur:not(.live) { border-left-color: var(--line, rgba(255,255,255,.18)); background: transparent; }
+.six-live { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--amber-ink); background: var(--amber); border-radius: 999px; padding: 2px 8px; }
+.six-live.nx { background: transparent; color: var(--muted, #9aa); border: 1px solid var(--line, rgba(255,255,255,.2)); }
+.six-body { display: flex; align-items: center; gap: 12px; }
+.six-rows { flex: 1; min-width: 0; }
+.six-rows .six-r b.sm { font-size: 14px; color: var(--muted, #9aa); font-weight: 600; }
+.six-rows .six-r.w b.sm { color: var(--amber); }
+.six-hero { text-align: center; min-width: 76px; }
+.six-hero b { display: block; font-size: 30px; line-height: 1; font-weight: 800; color: var(--amber); font-variant-numeric: tabular-nums; }
+.six-hero small { display: block; font-size: 12px; color: var(--muted, #9aa); margin-top: 3px; }
+.six-seg.fold { cursor: pointer; padding: 10px 0; }
+.six-seg.fold .six-h { margin-bottom: 2px; }
+.six-seg.fold .six-st { margin-top: 0; color: var(--text, #fff); font-size: 14px; }
+.six-seg.next .six-st { color: var(--muted, #9aa); }
+.six-seg.next .six-h span { color: var(--muted, #9aa); }
+.six-chev { font-style: normal; display: inline-block; margin-left: 4px; transition: transform .15s; }
+.six-seg.open .six-chev { transform: rotate(90deg); }
+.six-more { display: none; margin-top: 6px; }
+.six-seg.open .six-more { display: block; }
+.six-hb { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--amber); cursor: pointer; }
+table.six-ht { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.six-ht th, table.six-ht td { padding: 4px 2px; text-align: center; }
+table.six-ht tr:first-child th { color: var(--muted, #9aa); font-weight: 600; font-size: 12px; }
+table.six-ht tr th:first-child { text-align: left; font-weight: 600; white-space: nowrap; padding-right: 6px; }
+table.six-ht td { border-radius: 6px; }
+table.six-ht td.w { background: rgba(245,177,60,.18); color: var(--amber); font-weight: 700; }
+table.six-mt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.six-mt th { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #9aa); text-align: right; padding: 2px 0 6px 8px; }
+table.six-mt td { text-align: right; padding: 5px 0 5px 8px; font-size: 15px; }
+table.six-mt td:first-child { text-align: left; padding-left: 0; font-size: 16px; }
+table.six-mt td.rec { color: var(--muted, #9aa); font-size: 13px; }
+table.six-mt td.w { color: var(--amber); }
+table.six-mt td b { font-size: 17px; }

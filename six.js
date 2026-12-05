@@ -11,7 +11,8 @@
  *
  * window.sixCalc(d) -> null, or { order, game, amt, gross, segs: [...], won: { name: $ }, paid: $ a man, done }
  *   seg = { n, from, to, pairs: [[a, b], [c, d]], tot: [x, y], thru, done, res: 'live'|'win'|'carry'|'push',
- *           win: 0|1|-1, lead: 0|1|-1, stake, carryIn }
+ *           win: 0|1|-1, lead: 0|1|-1, stake, carryIn, holes: [{ h, par, v: [x, y] }] }
+ * Also settled (sixes paid out so far) and riding (a carried pot waiting on the next six).
  */
 (function () {
   var PAIRS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
@@ -40,14 +41,16 @@
     var won = {}; o.forEach(function (p) { won[p] = 0; });
     var segs = [], carry = 0, pot = amt * 4;
     PAIRS.forEach(function (pp, s) {
-      var pairs = pp.map(function (q) { return [o[q[0]], o[q[1]]]; }), tot = [0, 0], thru = 0;
+      var pairs = pp.map(function (q) { return [o[q[0]], o[q[1]]]; }), tot = [0, 0], thru = 0, hs = [];
       for (var k = 0; k < 6; k++) {
         var i = s * 6 + k, m = meta(i), v = pairs.map(function (pr) { return [val(pr[0], i), val(pr[1], i)]; });
         if (!m || v.some(function (x) { return x[0] === null || x[1] === null; })) break;
         var hn = num(m.hole) || i + 1, par = num(m.par) || 4;
-        tot[0] += teamVal(game, v[0][0], v[0][1], hn, par); tot[1] += teamVal(game, v[1][0], v[1][1], hn, par); thru++;
+        var tv = [teamVal(game, v[0][0], v[0][1], hn, par), teamVal(game, v[1][0], v[1][1], hn, par)];
+        tot[0] += tv[0]; tot[1] += tv[1]; thru++; hs.push({ h: hn, par: par, v: tv });
       }
-      var done = thru === 6, carryIn = carry, stake = pot + carry, res = 'live', win = -1;
+      // Dec 5 review: a carried pot only rides on the six right after the tie (a later six shows its own pot until then).
+      var done = thru === 6, carryIn = s === 0 || done || segs[s - 1].done ? carry : 0, stake = pot + carryIn, res = 'live', win = -1;
       var lead = thru ? (tot[0] < tot[1] ? 0 : tot[1] < tot[0] ? 1 : -1) : -1;
       if (done) {
         if (tot[0] === tot[1]) {
@@ -57,9 +60,13 @@
           res = 'win'; win = lead; pairs[win].forEach(function (p) { won[p] += stake / 2; }); carry = 0;
         }
       }
-      segs.push({ n: s + 1, from: s * 6 + 1, to: s * 6 + 6, pairs: pairs, tot: tot, thru: thru, done: done, res: res, win: win, lead: lead, stake: stake, carryIn: carryIn });
+      segs.push({ n: s + 1, from: s * 6 + 1, to: s * 6 + 6, pairs: pairs, tot: tot, thru: thru, done: done, res: res, win: win, lead: lead, stake: stake, carryIn: carryIn, holes: hs });
     });
-    return { order: o, game: game, amt: amt, gross: gross, segs: segs, won: won, paid: amt * 3, done: segs[2].done };
+    // settled = sixes whose money has been paid out (a carried six settles with the next six that's won or pushed);
+    // riding = a carried pot still waiting on the next six.
+    var settled = 0; segs.forEach(function (sg, k) { if (sg.res === 'win' || sg.res === 'push') settled = k + 1; });
+    var riding = segs.filter(function (sg, k) { return sg.res === 'carry' && k >= settled; }).length ? carry : 0;
+    return { order: o, game: game, amt: amt, gross: gross, segs: segs, won: won, paid: amt * 3, done: segs[2].done, settled: settled, riding: riding };
   }
   window.sixCalc = sixCalc;
   window.SIX_GAMES = GAMES;
