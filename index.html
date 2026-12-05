@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=191">
-<link rel="stylesheet" href="theme.css?v=191">
+<link rel="stylesheet" href="app.css?v=192">
+<link rel="stylesheet" href="theme.css?v=192">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=191"></script>
-<script src="app.js?v=191"></script>
-<script src="rules.js?v=191"></script>
+<script src="live.js?v=192"></script>
+<script src="app.js?v=192"></script>
+<script src="rules.js?v=192"></script>
 </head>
 <body>
 <header>
@@ -1836,13 +1836,56 @@ function renderTeams(d) {
   var thead = '<div class="tcount">' + o.list.length + ' teams' + (tsame && tsz[0] ? ' of ' + tsz[0] : '') + ' · each row is one team playing together</div>';
   if (d.night && (d.night.fmt === 'sha' || d.night.fmt === 'scr')) thead = '';   // the game card above already says it
   var allBtn = '<button type="button" class="tall-b" id="tallbtn" aria-expanded="' + teamAll.open + '">' + (teamAll.open ? 'Hide the scorecard ▴' : 'Scorecard: all teams ▾') + '</button>' + (teamAll.open ? teamAllHtml(td, o) : '');
-  listEl.innerHTML = thead + cnt + allBtn + o.list.map(function (t) {
-    var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
-    return '<div class="card tbasic tacc' + (open ? ' open' : '') + '"><div class="trow tap' + (r && r.place === 1 ? ' first' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '"><span class="tpl' + (r && r.place <= 3 ? ' m' + r.place : '') + '">' + (r ? tdPlaceText(r) : '–') + '</span>' +
-      '<span class="tlab">' + ((t.players || []).length ? '<b class="tnum">' + esc(t.name) + '</b><span class="tps">' + t.players.map(function (p) { return pn(p.name); }).join('') + '</span>' : esc(tLabel(t))) + (r && tdGapText(r) ? '<i>' + esc(tdGapText(r)) + '</i>' : '') + '</span>' +
-      '<span class="score" data-fx="t|' + esc(t.name) + '">' + (t.eligible ? teamTotHtml(td, t) : '<span class="inel">Needs ' + td.minPlayers + '</span>') + '</span></div></div>' +
-      (open ? '<div class="tacc-body' + (teamJust === t.name ? ' fx-in' : '') + '">' + teamDetailHtml(td, t, o, thru, 'table') + '</div>' : '');
-  }).join('') + (anyOpen ? teamLegend(td.game) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
+  // Dec 4 (Ty): teams as leaderboard rows in one card (names on one line, score and "thru" on the right). On a night with
+  // exactly two teams they face off side by side instead. Before anyone scores: team handicap / "Not started", no dashes.
+  var meN = you();
+  var nmList = function (t) {
+    var ns = (t.players || []).map(function (p) { return p.name === meN ? '<span class="me">' + esc(p.name) + '</span>' : esc(p.name); });
+    return ns.length > 1 ? ns.slice(0, -1).join(', ') + ' &amp; ' + ns[ns.length - 1] : (ns[0] || esc(tLabel(t)));
+  };
+  var tThru = function (t) { return (t.team || []).filter(function (v) { return tdNum(v) !== null; }).length; };
+  var nc = d.night && d.roundType === 'Casual' ? d.night : null;
+  var tHcp = function (t) {   // Scramble: the team's handicap from the night setup
+    if (!nc || !nc.thc || !nc.teams) return null; var f = t.players && t.players[0] && t.players[0].name;
+    for (var k = 0; k < nc.teams.length; k++) if (nc.teams[k].indexOf(f) >= 0 && nc.thc[k] !== undefined) return nc.thc[k];
+    return null;
+  };
+  var started = o.list.some(function (t) { return tThru(t) > 0; });
+  var body = function (t, open) { return open ? '<div class="tacc-body' + (teamJust === t.name ? ' fx-in' : '') + '">' + teamDetailHtml(td, t, o, thru, 'table') + '</div>' : ''; };
+  var scoreOf = function (t) { return t.eligible ? teamTotHtml(td, t) : '<span class="inel">Needs ' + td.minPlayers + '</span>'; };
+  var two = o.list.length === 2 && o.list.every(function (t) { return (t.players || []).length; });
+  var html;
+  if (two) {
+    var L = td.teams.filter(function (t) { return o.list.indexOf(t) >= 0; });   // keep Team 1 on the left whoever leads
+    if (L.length !== 2) L = o.list;
+    var side = function (t, right) {
+      var h = tHcp(t), open = !!teamOpen[t.name]; if (open) anyOpen = true;
+      return '<div class="tvs-side' + (right ? ' r' : '') + (open ? ' open' : '') + ' tap" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '" aria-label="' + esc(t.name) + ': show hole by hole">' +
+        '<span class="tvs-lab">' + esc(t.name) + (!started && h !== null ? ' · hcp ' + esc(h) : '') + '</span>' +
+        (t.players || []).map(function (p) { return '<span class="tvs-nm' + (p.name === meN ? ' me' : '') + '">' + chip(p.name) + '<span>' + esc(p.name) + '</span></span>'; }).join('') + '</div>';
+    };
+    var rA = o.rank[L[0].name], rB = o.rank[L[1].name], lead = null, gap = '';
+    if (rA && rB && started) { if (rA.place < rB.place) lead = 0; else if (rB.place < rA.place) lead = 1; var gr = lead === null ? null : (lead === 0 ? rA : rB); gap = lead === null ? 'All square' : esc(L[lead].name) + ' ' + (tdLow(td.game, td.scoring) ? 'up ' : 'ahead by ') + esc(tdPts(gr.lead)); }
+    var thN = Math.max(tThru(L[0]), tThru(L[1]));
+    var pot = nc && nc.pots && nc.pots.team ? nc.pots.team * (d.cards || []).length : 0;
+    var foot = started ?
+      '<div class="tvs-sc"><span class="score" data-fx="t|' + esc(L[0].name) + '">' + scoreOf(L[0]) + '</span><span class="tvs-mid">' + gap + '<br>thru ' + thN + '</span><span class="score r" data-fx="t|' + esc(L[1].name) + '">' + scoreOf(L[1]) + '</span></div>' +
+      (lead !== null ? '<div class="tvs-bar' + (lead ? ' r' : '') + '"><i style="width:' + Math.min(92, 54 + 8 * Number(lead === 0 ? rA.lead : rB.lead || 0)) + '%"></i></div>' : '')
+      : '<div class="tvs-sc pre"><span>' + (pot ? '$' + pot + ' to the winners' : 'Not started') + '</span><span></span><span class="r">' + (pot ? 'Not started' : '') + '</span></div>';
+    html = '<div class="card tvs"><div class="tvs-cols">' + side(L[0]) + '<div class="tvs-vs">VS</div>' + side(L[1], true) + '</div>' + foot + '</div>' + L.map(function (t) { return body(t, !!teamOpen[t.name]); }).join('');
+  } else {
+    html = '<div class="card tlb">' + o.list.map(function (t) {
+      var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
+      var th = tThru(t), h = tHcp(t), g = r && th ? tdGapText(r) : '';
+      var right = th ? '<span class="score" data-fx="t|' + esc(t.name) + '">' + scoreOf(t) + '</span><small>thru ' + th + '</small>'
+        : (h !== null ? '<b class="tlb-h">hcp ' + esc(h) + '</b>' : '') + '<small>Not started</small>';
+      return '<div class="tlb-row tap' + (r && r.place === 1 && th ? ' first' : '') + (open ? ' open' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
+        '<span class="tlb-pl">' + (r && th ? esc(tdPlaceText(r).replace(/(st|nd|rd|th)$/, '')) : '<i></i>') + '</span>' +
+        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (g ? ' · ' + esc(g === 'tied' ? 'tied for the lead' : /^by /.test(g) ? 'leads ' + g : g) : '') + '</small></span>' +
+        '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
+    }).join('') + '</div>';
+  }
+  listEl.innerHTML = thead + cnt + allBtn + html + (anyOpen ? teamLegend(td.game) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
   teamJust = '';
   var tb = document.getElementById('tallbtn'); if (tb) tb.addEventListener('click', function () { teamAll.open = !teamAll.open; renderTeams(data); });
   var tp = document.getElementById('tallpl'); if (tp) tp.addEventListener('click', function () { var on = tp.getAttribute('data-all') === '1'; td.teams.forEach(function (t) { teamAll.exp[t.name] = on; }); renderTeams(data); });
@@ -2363,25 +2406,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=191"></script>
-<script src="settings.js?v=191"></script>
-<script src="admin.js?v=191"></script>
-<script src="flip.js?v=191"></script>
-<script src="match.js?v=191"></script>
-<script src="msg.js?v=191"></script>
-<script src="puttstand.js?v=191"></script>
-<script src="stats.js?v=191"></script>
-<script src="bios.js?v=191"></script>
-<script src="ctp.js?v=191"></script>
-<script src="fine.js?v=191"></script>
-<script src="tonight.js?v=191"></script>
-<script src="scorebar.js?v=191"></script>
-<script src="anim.js?v=191"></script>
-<script src="bbb.js?v=191"></script>
-<script src="hio.js?v=191"></script>
-<script src="setup.js?v=191"></script>
-<script src="earnings.js?v=191"></script>
-<script src="notif.js?v=191"></script>
+<script src="tee.js?v=192"></script>
+<script src="settings.js?v=192"></script>
+<script src="admin.js?v=192"></script>
+<script src="flip.js?v=192"></script>
+<script src="match.js?v=192"></script>
+<script src="msg.js?v=192"></script>
+<script src="puttstand.js?v=192"></script>
+<script src="stats.js?v=192"></script>
+<script src="bios.js?v=192"></script>
+<script src="ctp.js?v=192"></script>
+<script src="fine.js?v=192"></script>
+<script src="tonight.js?v=192"></script>
+<script src="scorebar.js?v=192"></script>
+<script src="anim.js?v=192"></script>
+<script src="bbb.js?v=192"></script>
+<script src="hio.js?v=192"></script>
+<script src="setup.js?v=192"></script>
+<script src="earnings.js?v=192"></script>
+<script src="notif.js?v=192"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
