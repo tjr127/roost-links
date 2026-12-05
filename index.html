@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=195">
-<link rel="stylesheet" href="theme.css?v=195">
+<link rel="stylesheet" href="app.css?v=196">
+<link rel="stylesheet" href="theme.css?v=196">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=195"></script>
-<script src="app.js?v=195"></script>
-<script src="rules.js?v=195"></script>
+<script src="live.js?v=196"></script>
+<script src="app.js?v=196"></script>
+<script src="rules.js?v=196"></script>
 </head>
 <body>
 <header>
@@ -2373,12 +2373,16 @@ function renderField() {
         gTitle = 'Shamble';
         var ncGame = { Min: 'best ball', Max: 'worst ball', Sum: 'combined score', Avg: 'team average' }[g.game] || g.game;
         gSub = (ncNet ? 'Net ' : 'Gross ') + ncGame + (ncTeams.length ? ' · ' + ncTeams.length + ' teams' + (ncSz.every(function (n) { return n === ncSz[0]; }) ? ' of ' + ncSz[0] : '') : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
-        gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts' + (ncNet && ncPct < 100 ? ', with everyone getting ' + ncPct + '% of his handicap' : '') + '.' + (ncPot ? ' Winning team takes the pot.' : '');
+        // Dec 4 (Ty): say how the picked team game scores (it was always worded as best ball).
+        var ncBest = g.game === 'Min', ncHow = ncBest ? 'The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts' : (g.game + ': ' + String(g.desc || '').replace(/\.\s*$/, '').replace(/^./, function (c) { return c.toLowerCase(); }));
+        var ncWin = /^Team Skins/.test(g.game) ? 'Most skins' : g.game === 'Low Ball/Low Total' ? 'Most points' : (tdLow(g.game, g.scoring) ? 'Lowest total' : 'Highest total');
+        gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. ' + ncHow + '.' + (ncNet && ncPct < 100 ? ' Everyone gets ' + ncPct + '% of his handicap.' : '') + (ncPot ? ' Winning team takes the pot.' : '');
         gPre = '<div class="rl-sec"><p><b>How a shamble works</b></p>' +
           '<p>1. Everybody on the team hits a tee shot.</p>' +
           '<p>2. The team picks the best drive. Everyone plays their next shot from that spot.</p>' +
           '<p>3. From there each player plays <b>his own ball</b> until it\u2019s in the hole.</p>' +
-          '<p>4. The team\u2019s <b>lowest ' + (ncNet ? 'net ' : '') + 'score</b> on the hole is the team score (best ball). Lowest total after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>' +
+          (ncBest ? '<p>4. The team\u2019s <b>lowest ' + (ncNet ? 'net ' : '') + 'score</b> on the hole is the team score (best ball). Lowest total after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>'
+            : '<p>4. The team score on each hole is <b>' + esc(g.game) + '</b>' + (ncNet ? ', on net scores' : '') + ': ' + esc(String(g.desc || '').replace(/\.\s*$/, '')) + '. ' + ncWin + ' after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>') +
           '<p>On par 3s there\u2019s no drive to pick: everyone plays his own tee shot.</p>' +
           (ncNet ? '<p>Strokes: each player gets <b>' + ncPct + '%</b> of his course handicap tonight' + (ncPct < 100 ? ', because starting from the best drive helps the higher handicaps most' : '') + '.</p>' : '<p>Gross scores tonight, no strokes.</p>') +
           (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
@@ -2480,25 +2484,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=195"></script>
-<script src="settings.js?v=195"></script>
-<script src="admin.js?v=195"></script>
-<script src="flip.js?v=195"></script>
-<script src="match.js?v=195"></script>
-<script src="msg.js?v=195"></script>
-<script src="puttstand.js?v=195"></script>
-<script src="stats.js?v=195"></script>
-<script src="bios.js?v=195"></script>
-<script src="ctp.js?v=195"></script>
-<script src="fine.js?v=195"></script>
-<script src="tonight.js?v=195"></script>
-<script src="scorebar.js?v=195"></script>
-<script src="anim.js?v=195"></script>
-<script src="bbb.js?v=195"></script>
-<script src="hio.js?v=195"></script>
-<script src="setup.js?v=195"></script>
-<script src="earnings.js?v=195"></script>
-<script src="notif.js?v=195"></script>
+<script src="tee.js?v=196"></script>
+<script src="settings.js?v=196"></script>
+<script src="admin.js?v=196"></script>
+<script src="flip.js?v=196"></script>
+<script src="match.js?v=196"></script>
+<script src="msg.js?v=196"></script>
+<script src="puttstand.js?v=196"></script>
+<script src="stats.js?v=196"></script>
+<script src="bios.js?v=196"></script>
+<script src="ctp.js?v=196"></script>
+<script src="fine.js?v=196"></script>
+<script src="tonight.js?v=196"></script>
+<script src="scorebar.js?v=196"></script>
+<script src="anim.js?v=196"></script>
+<script src="bbb.js?v=196"></script>
+<script src="hio.js?v=196"></script>
+<script src="setup.js?v=196"></script>
+<script src="earnings.js?v=196"></script>
+<script src="notif.js?v=196"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
