@@ -69,13 +69,20 @@
     var hi = k === 'hputt', cfg = nightCfg(d), n = (d.cards || []).length, pot = buy * n;
     var cardOf = function (nm) { return (d.cards || []).filter(function (c) { return c.name === nm; })[0]; };
     var units = [];
-    if (cfg && oneBallFmt(cfg.fmt)) (cfg.teams || []).forEach(function (tm) { if (tm.length) units.push({ who: tm, label: tm.join(' & '), v: num(fieldOf(d, tm[0]).putts), fin: cardFin(cardOf(tm[0])) || !!d.posted }); });
-    else (d.cards || []).forEach(function (c) { units.push({ who: [c.name], label: c.name, v: num(fieldOf(d, c.name).putts), fin: cardFin(c) || !!d.posted }); });
+    var thruOf = function (c) { return c && window.tpCard ? tpCard(c).played : 0; };
+    if (cfg && oneBallFmt(cfg.fmt)) (cfg.teams || []).forEach(function (tm) { if (tm.length) units.push({ who: tm, label: tm.join(' & '), v: num(fieldOf(d, tm[0]).putts), fin: cardFin(cardOf(tm[0])) || !!d.posted, thru: thruOf(cardOf(tm[0])) }); });
+    else (d.cards || []).forEach(function (c) { units.push({ who: [c.name], label: c.name, v: num(fieldOf(d, c.name).putts), fin: cardFin(c) || !!d.posted, thru: thruOf(c) }); });
     var done = units.filter(function (u) { return u.fin && u.v !== null; });
     var best = done.length ? (hi ? Math.max : Math.min).apply(null, done.map(function (u) { return u.v; })) : null;
     var win = done.filter(function (u) { return u.v === best; });
     var share = {}; win.forEach(function (u) { u.who.forEach(function (p) { share[p] = (share[p] || 0) + pot / win.length / u.who.length; }); });
-    return { k: k, hi: hi, buy: buy, pot: pot, units: units, best: best, win: win, share: share, nDone: done.length };
+    // Dec 4 (Ty): casual nights play hole by hole together, so show who's leading during the round: compare the
+    // players (teams) on the most holes played; anyone a hole behind is left out until he catches up.
+    var withV = units.filter(function (u) { return u.v !== null && u.thru > 0; }), mt = withV.length ? Math.max.apply(null, withV.map(function (u) { return u.thru; })) : 0;
+    var cmp = withV.filter(function (u) { return u.thru === mt; });
+    var lb = cmp.length ? (hi ? Math.max : Math.min).apply(null, cmp.map(function (u) { return u.v; })) : null;
+    var lead = cmp.filter(function (u) { return u.v === lb; });
+    return { k: k, hi: hi, buy: buy, pot: pot, units: units, best: best, win: win, share: share, nDone: done.length, lead: lead, leadV: lb, leadThru: mt, behind: withV.length - cmp.length };
   }
   function sideTile(d, y, done, k) {
     var r = sideResult(d, k); if (!r) return '';
@@ -86,8 +93,11 @@
       var sub = !r.win.length ? 'Nobody finished' : iWin ? (r.win.length > 1 ? 'Tie · you get ' + money(r.share[y]) : 'You won ' + money(r.share[y])) : names(wl) + (r.win.length > 1 ? ' split ' : ' won ') + money(r.pot) + ' with ' + r.best;
       return tile('pot', lab, big, sub, iWin ? 'win' : '');
     }
-    var sub2 = (mine !== null ? 'You ' + mine + ' · ' : '') + (r.win.length ? (iWin && r.win.length === 1 ? 'you lead' : (r.hi ? 'most' : 'fewest') + ': ' + names(wl) + ' ' + r.best) : 'counts once a round is finished');
-    return tile('pot', lab, money(r.pot), sub2);
+    if (!r.lead.length) return tile('pot', lab, money(r.pot), 'Nobody has putted yet');
+    var ll = r.lead.map(function (u) { return u.label; }), iLead = r.lead.some(function (u) { return u.who.indexOf(y) >= 0; });
+    var bigL = (iLead && r.lead.length === 1 ? 'You' : names(ll)) + ' · ' + r.leadV;
+    var sub3 = (r.lead.length > 1 ? 'Tied · ' : 'Leading · ') + money(r.pot) + ' pot · thru ' + r.leadThru + (mine !== null && !iLead ? ' · you ' + mine : '') + (r.behind ? ' · ' + r.behind + ' a hole behind' : '');
+    return tile('pot', lab, bigL, sub3, iLead ? 'win' : '');
   }
   // Low net: rank by net to par so players on different holes compare fairly; final = posted/total net.
   function netTile(d, y, done) {
