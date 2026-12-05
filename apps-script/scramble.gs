@@ -90,28 +90,72 @@ function scrHoles_(holesIn, swings, teams, canon, curseOn) {
   return out;
 }
 
-/** agentSave_ hook: on a Scramble night swap the agent's holes for team holes; any other night returns them as sent. */
+// ===================================================================
+// Alt Shot (Dec 4, 2026): cfg.fmt = 'alt', GSPro's Alternate Shot mode, pairs.
+// Partners share one stroke count and each swing is recorded under whoever hit it. Whoever holes out gets the putts;
+// the partner gets a copy "holed" record at the same stroke (on the green, no travel, an old distance to the pin),
+// which the agent flags as copy: true and wrongly counts as one putt. So once both partners have finished a hole:
+// team score = their (equal) gross; team putts = the partners' putts added up, minus one for each copy record.
+// A cursed putt only comes from a real auto-putt 3-putt (never the copy) and adds to the team score.
+// Team handicap = 50% of the pair's combined course handicaps (USGA), rounded.
+// ===================================================================
+function altHoles_(holesIn, teams, canon, curseOn) {
+  var teamOf = {}, out = [], by = {}, seen = {};
+  teams.forEach(function (tm, i) { tm.forEach(function (p) { teamOf[p] = i; }); });
+  (holesIn || []).forEach(function (h) {
+    var p = canon(h.player);
+    if (!p || !(p in teamOf)) { out.push(h); return; }
+    by[p + '|' + Number(h.hole)] = h;
+    seen[teamOf[p] + '|' + Number(h.hole)] = true;
+  });
+  Object.keys(seen).forEach(function (k) {
+    var tm = teams[Number(k.split('|')[0])], hole = Number(k.split('|')[1]);
+    var hs = tm.map(function (p) { return by[p + '|' + hole]; });
+    if (hs.some(function (h) { return !h; })) return;                 // partner not finished yet
+    var g = 0; hs.forEach(function (h) { g = Math.max(g, Number(h.gross) || 0); });
+    var putts = 0, cz = 0, cp = null;
+    hs.forEach(function (h, i) {
+      putts += (Number(h.putts) || 0) - (h.copy ? 1 : 0);
+      var c = Number(h.curse);
+      if (!h.copy && curseOn && (c === 4 || c === 5) && Number(h.putts) === 3) { cz = c; cp = i; }
+    });
+    putts = Math.max(0, putts);
+    var eff = g + (cz ? cz - 3 : 0);
+    var label = 'Hole ' + hole + '  ' + tm.join(' / ') + '  ' + eff + ' (alt shot, ' + (cz ? cz : putts) + (putts === 1 && !cz ? ' putt' : ' putts') + ')';
+    tm.forEach(function (p, i) {
+      var mine = cp === i;
+      out.push({ round: hs[i].round, player: p, hole: hole, par: hs[i].par, alt: 1,
+        gross: mine ? g : eff, putts: mine ? 3 : (cz ? cz : putts), curse: mine ? cz : 0,
+        firstPuttFt: mine ? hs[i].firstPuttFt : undefined, mulligans: Number(hs[i].mulligans) || 0, penalties: Number(hs[i].penalties) || 0, text: label });
+    });
+  });
+  return out;
+}
+
+/** agentSave_ hook: on a Scramble or Alt Shot night swap the agent's holes for team holes; any other night returns them as sent. */
 function scrAgentHoles_(ss, holesIn, swings, names, lower, alias, curseOn) {
   try {
     var cfg = nightCfgNow_(ss);
-    if (!cfg || cfg.fmt !== 'scr' || !cfg.teams || !cfg.teams.length) return holesIn;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt') || !cfg.teams || !cfg.teams.length) return holesIn;
     var canon = function (n) {
       var k = String(n || '').trim().toLowerCase(), r = lower.indexOf(k);
       if (r < 0 && alias[k]) r = lower.indexOf(alias[k]);
       return r < 0 ? '' : names[r];
     };
-    return scrHoles_(holesIn, swings, cfg.teams, canon, curseOn);
+    return cfg.fmt === 'alt' ? altHoles_(holesIn, cfg.teams, canon, curseOn) : scrHoles_(holesIn, swings, cfg.teams, canon, curseOn);
   } catch (e) { console.error(e); return holesIn; }
 }
 
 /** Dry run for testing (agent key needed): POST { key, scrTest: { teams, curse }, holes, swings } -> the team holes, nothing saved. */
 function scrTest_(req) {
   var t = req.scrTest || {};
-  return { ok: true, test: true, holes: scrHoles_(req.holes || [], req.swings || null, t.teams || [], function (n) { return String(n || '').trim(); }, !!t.curse) };
+  var id = function (n) { return String(n || '').trim(); };
+  return { ok: true, test: true, holes: t.alt ? altHoles_(req.holes || [], t.teams || [], id, !!t.curse) : scrHoles_(req.holes || [], req.swings || null, t.teams || [], id, !!t.curse) };
 }
 
-/** Night setup save: work out each team's handicap from Tonight and write the override column. Returns [hcp per team]. */
-function scrWriteHcps_(t, teams) {
+/** Night setup save: work out each team's handicap from Tonight and write the override column. Returns [hcp per team].
+ *  alt = true: Alt Shot, 50% of the pair's combined course handicaps. Otherwise the scramble allowances. */
+function scrWriteHcps_(t, teams, alt) {
   if (t.getMaxColumns() < 32) t.insertColumnsAfter(t.getMaxColumns(), 32 - t.getMaxColumns());
   SpreadsheetApp.flush();
   var names = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); });
@@ -125,7 +169,11 @@ function scrWriteHcps_(t, teams) {
     ch[n] = scrRound_(Number(ix) * (Number(slope) / 113) * (holes / 18) + (Number(rating) * holes / 18 - par));
   });
   if (missing.length) throw new Error('No handicap or tees yet for ' + missing.join(', ') + '. Fix that on the sheet, then save again.');
-  var thc = teams.map(function (tm) { return scrTeamHcp_(tm.map(function (p) { return ch[p]; })); });
+  var thc = teams.map(function (tm) {
+    var v = tm.map(function (p) { return ch[p]; });
+    if (alt) { var sum = 0; v.forEach(function (x) { sum += Number(x) || 0; }); return scrRound_(sum * 0.5); }
+    return scrTeamHcp_(v);
+  });
   var col = names.map(function (n) {
     for (var k = 0; k < teams.length; k++) if (teams[k].indexOf(n) >= 0) return [thc[k]];
     return [''];
@@ -138,11 +186,11 @@ function scrWriteHcps_(t, teams) {
 }
 function scrClearHcps_(t) { if (t.getMaxColumns() >= 32) t.getRange('AF8:AF25').clearContent(); }
 
-/** Teammates of a player on a Scramble night (including himself); null on any other night. */
+/** Teammates of a player on a Scramble or Alt Shot night (including himself); null on any other night. */
 function scrMates_(name) {
   try {
     var cfg = nightCfgNow_();
-    if (!cfg || cfg.fmt !== 'scr') return null;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt')) return null;
     for (var k = 0; k < (cfg.teams || []).length; k++) if (cfg.teams[k].indexOf(String(name)) >= 0) return cfg.teams[k];
   } catch (e) { console.error(e); }
   return null;

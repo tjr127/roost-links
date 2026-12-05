@@ -67,13 +67,13 @@ function apiNight_(b) {
       if (players.length > 16) return { ok: false, error: 'Tonight holds 16 players at most.' };
       if (!(t.getRange('B1').getValue() instanceof Date)) return { ok: false, error: 'Tonight has no date yet. Set the date and course on the Tonight tab first.' };
       var fmt = ['own', 'sha', 'scr', 'alt'].indexOf(c.fmt) >= 0 ? c.fmt : 'own';
-      if (fmt === 'alt') return { ok: false, error: 'Alt Shot setup is not switched on yet.' };
       var teams = (b.teams || []).map(function (tm) { return (tm || []).map(String).filter(function (x) { return players.indexOf(x) >= 0; }).slice(0, 4); })
         .filter(function (tm) { return tm.length; }).slice(0, 5);
       var sides = teams.length ? 'fixed' : 'none';
       if (fmt !== 'own' && teams.length < 2) return { ok: false, error: 'A team format needs at least 2 teams.' };
       if (fmt === 'scr' && teams.some(function (tm) { return tm.length < 2; })) return { ok: false, error: 'Every scramble team needs at least 2 players.' };
-      var game = sides === 'none' ? '' : fmt === 'scr' ? 'Min' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
+      if (fmt === 'alt' && teams.some(function (tm) { return tm.length !== 2; })) return { ok: false, error: 'Alt Shot needs teams of exactly 2.' };
+      var game = sides === 'none' ? '' : (fmt === 'scr' || fmt === 'alt') ? 'Min' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
 
       var cur = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
       var hasScores = t.getRange('E10:V25').getDisplayValues().some(function (r) { return r.some(function (x) { return x !== ''; }); });
@@ -93,13 +93,13 @@ function apiNight_(b) {
       t.getRange('B7').setValue('Casual');
 
       var hcp = c.hcp === 'gross' ? 'gross' : 'net';
-      var allow = hcp === 'gross' ? 0 : fmt === 'scr' ? 1 : nightNum_(c.allow, 0, 1, 1);
+      var allow = hcp === 'gross' ? 0 : (fmt === 'scr' || fmt === 'alt') ? 1 : nightNum_(c.allow, 0, 1, 1);
       if (allow === 1) t.getRange('B8').clearContent(); else t.getRange('B8').setValue(allow);
       // Scramble, net: every teammate plays off the team handicap (scramble.gs). Anything else: no override.
       var thc = null;
-      if (fmt === 'scr' && hcp === 'net') thc = scrWriteHcps_(t, teams); else scrClearHcps_(t);
+      if ((fmt === 'scr' || fmt === 'alt') && hcp === 'net') thc = scrWriteHcps_(t, teams, fmt === 'alt'); else scrClearHcps_(t);
 
-      var stable = c.count === 'stable' && fmt !== 'scr';
+      var stable = c.count === 'stable' && fmt !== 'scr' && fmt !== 'alt';
       tg.getRange('B1').setValue(stable ? 'Stableford' : 'Net');
       tg.getRange('B2').setValue('Total');
       if (game) tg.getRange('B3').setValue(game); else tg.getRange('B3').clearContent();
