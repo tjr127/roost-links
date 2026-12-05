@@ -1877,3 +1877,4 @@ table.tall tr.par td.l { text-transform: uppercase; font-size: 10px; letter-spac
 .skc-r.hot { background: rgba(245,177,60,.14); border-color: rgba(245,177,60,.5); } .skc-r.hot b { color: var(--amber); }
 .skc-f { grid-column: 1 / -1; font-size: 13.5px; color: #D1D5D2; line-height: 1.4; }
 .skc.done { display: block; }
+.tn-hot { color: var(--amber); }

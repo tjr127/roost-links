@@ -264,6 +264,11 @@
             out.push(tile('team', 'Team game', lostTb ? 'T1 · lost tiebreak' : (r ? e(tdPlaceText(r)) : '–') + ' of ' + teams.length,
               tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + ' won ' + money(tr.share) + ' each' + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), lostTb ? 'loss' : ''));
           }
+        } else if (!done && window.tdSkinsState && tdSkinsState(td) && tdSkinsState(td).next) {
+          // Dec 4 (Ty): Team Skins during the round: the hole being decided and what it's worth, then your team's skins.
+          var sk = tdSkinsState(td), mySk = Number(mine.total) || 0;
+          out.push(tile('team', 'Team skins', 'Hole ' + e(sk.next.hole) + ' · <span class="' + (sk.worth > 1 ? 'tn-hot' : '') + '">' + sk.worth + ' skin' + (sk.worth === 1 ? '' : 's') + '</span>',
+            'Your team ' + mySk + ' skin' + (mySk === 1 ? '' : 's') + (r ? ', ' + e(tdPlaceText(r)) : '') + (sk.carry ? ' · ' + sk.carry + ' riding' : '') + ' · ' + sk.left + ' left', r && r.place === 1 && !r.tied ? 'win' : ''));
         } else
         out.push(tile('team', 'Team game', (r ? e(tdPlaceText(r)) : '–') + (gap && !done ? ' · ' + e(gap) : done ? ' of ' + teams.length : ''), (mates.length ? 'With ' + mates.map(e).join(', ') + ' · ' : '') + game, r && r.place === 1 ? 'win' : ''));
       } else out.push(tile('team', 'Team game', game || 'Team game', teams.length + ' teams'));
