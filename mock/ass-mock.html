@@ -1,0 +1,322 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASS mock</title>
+<link rel="stylesheet" href="https://tjr127.github.io/roost-links/app.css?v=214"><link rel="stylesheet" href="https://tjr127.github.io/roost-links/theme.css?v=214">
+<style>/* ASS board (mock) */
+body.mock { max-width: 390px; margin: 0 auto; padding: 0 12px 40px; }
+.mhead { display: flex; align-items: center; gap: 10px; padding: 14px 2px 12px; }
+.mhead b { display: block; font: 800 20px var(--num), sans-serif; color: var(--ink); }
+.mhead small { display: block; font: 700 12px Inter, sans-serif; letter-spacing: .6px; color: var(--amber); text-transform: uppercase; }
+.mhead .logo { width: 36px; height: 36px; border-radius: 10px; background: #1f6b3a; }
+.card { margin-bottom: 10px; }
+.ass-game { padding: 14px 16px; }
+.ass-gt { display: flex; justify-content: space-between; align-items: baseline; }
+.ass-title { font: 800 26px var(--num), sans-serif; color: var(--amber); letter-spacing: .02em; }
+.ass-rules { color: var(--amber); font-weight: 600; font-size: 14px; }
+.ass-gs { color: var(--ink); font-weight: 600; font-size: 14px; margin-top: 2px; }
+.ass-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 10px; }
+.ass-chip { position: relative; border-radius: 14px; border: 1px solid var(--line2, rgba(255,255,255,.1)); background: var(--card); padding: 8px 9px 9px; }
+.ass-chip b { display: block; font-size: 13px; color: var(--ink); }
+.ass-chip small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+.ass-chip i { position: absolute; top: 8px; right: 8px; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ass-chip.now { border-color: var(--amber); background: rgba(245,177,60,.10); }
+.ass-chip.now i { color: var(--amber-ink); background: var(--amber); border-radius: 999px; padding: 1px 6px; top: 7px; }
+.ass-chip.done { opacity: .7; }
+.ass-chip.done i { color: var(--win); }
+.ass-now { padding: 12px 16px 14px; border-color: rgba(245,177,60,.45); }
+.ass-nk { display: flex; justify-content: space-between; align-items: center; font: 700 12px Inter, sans-serif; letter-spacing: .5px; text-transform: uppercase; color: var(--amber); }
+.ass-hot { font-style: normal; color: var(--amber-ink); background: var(--amber); border-radius: 999px; padding: 2px 8px; font-size: 11px; letter-spacing: .06em; }
+.ass-nb { font: 800 30px var(--num), sans-serif; color: var(--ink); margin-top: 4px; line-height: 1.1; }
+.ass-nb small { font: 500 14px Inter, sans-serif; color: var(--muted); margin-left: 6px; }
+.ass-ns { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.ass-last { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; }
+.ass-st { padding: 6px 16px 12px; }
+.ass-st .six-h { padding-top: 8px; }
+.ass-row { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.ass-pl { width: 22px; flex: none; color: var(--muted); font-weight: 700; font-size: 14px; }
+.ass-tm { flex: 1; min-width: 0; }
+.ass-tm b { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
+.ass-tm small { display: flex; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ass-tm small .cur { color: var(--amber); font-weight: 700; }
+.ass-pt { text-align: right; flex: none; }
+.ass-pt b { display: block; font: 800 24px var(--num), sans-serif; color: var(--ink); line-height: 1; font-variant-numeric: tabular-nums; }
+.ass-pt small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ass-row.w .ass-tm b, .ass-row.w .ass-pt b { color: var(--amber); }
+.ass-row.w .ass-pt small { color: var(--win); }
+.ass-det { padding: 2px 0 10px 32px; }
+table.ass-ht { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.ass-ht th, table.ass-ht td { padding: 3px 4px; text-align: right; color: var(--ink); }
+table.ass-ht tr:first-child th { color: var(--muted); font-weight: 600; }
+table.ass-ht th:first-child { text-align: left; font-weight: 600; }
+table.ass-ht td.hs { text-align: left; color: var(--muted); }
+.ass-dn { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.ass-holes { padding: 6px 12px 12px; }
+.ass-holes .six-h { padding: 8px 4px 0; }
+.ass-tabs { display: flex; gap: 6px; margin: 6px 0 8px; }
+.ass-tabs button { all: unset; flex: 1; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 0; border-radius: 999px; border: 1px solid var(--line2, rgba(255,255,255,.1)); cursor: pointer; }
+.ass-tabs button.on { color: var(--amber-ink); background: var(--amber); border-color: var(--amber); }
+table.ass-hg { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-variant-numeric: tabular-nums; }
+table.ass-hg th { font-size: 11px; color: var(--muted); font-weight: 600; text-align: center; padding: 2px 2px 4px; }
+table.ass-hg th:first-child { text-align: left; width: 46px; }
+table.ass-hg tr th b { display: block; font-size: 15px; color: var(--ink); }
+table.ass-hg tr th small { display: block; font-size: 10px; color: var(--muted); font-weight: 400; }
+table.ass-hg td { text-align: center; font-size: 16px; color: var(--ink); padding: 6px 2px; border-radius: 8px; position: relative; }
+table.ass-hg td.w { background: rgba(245,177,60,.18); color: var(--amber); font-weight: 700; }
+table.ass-hg td i { font-style: normal; font-size: 10px; font-weight: 800; margin-left: 3px; vertical-align: top; }
+table.ass-hg tr.sc td { font-size: 14px; color: var(--muted); padding-top: 2px; }
+table.ass-hg tr.sc td.w { color: var(--amber); }
+table.ass-hg tr.push td { font-size: 11px; color: var(--muted); text-align: left; padding: 0 2px 4px 48px; font-style: italic; }
+table.ass-hg tr.open td { background: rgba(255,255,255,.03); height: 18px; }
+.ass-key { font-size: 12px; color: var(--muted); margin: 6px 4px 0; }
+</style></head><body class="mock"><div class="mhead"><span class="logo"></span><span><b>Roost Golf</b><small>Nightly leaderboard</small></span></div><div id="app"></div>
+<script>/* ASS (Alt shot, Scramble, Shamble) scoring engine — prototype for the mock (Dec 5, 2026).
+ * Rules (Ty): 4/6/8 players, two-man fixed teams, no ghost, 18 holes, net.
+ *  Holes 1-6 Alt shot, 7-12 Scramble: 1 point a hole to the best team net.
+ *  Holes 13-18 Shamble: 2 points a hole: 1 for best individual net, 1 for best combined (both partners) net.
+ *  Ties: 2 teams tied for best -> split (but with only 2 teams in the game, push); 3+ tied -> push.
+ *  Pushed points ride like skins onto the next point; in the shamble they ride on the team-score point
+ *  (an individual point pushed on a hole rides on that same hole's team point).
+ *  Points still riding after 18 go to the lowest combined net total over 18 (1-12 team net + both partners' net
+ *  on 13-18); tied -> split. Most points takes the pot; a points tie uses the setup tiebreak.
+ *  Handicaps: Alt shot 50% of the pair's course handicaps, Scramble 35% low / 15% high, Shamble 85% each;
+ *  each six gets a third (rounded), given on that six's hardest holes (lowest stroke index first).
+ */
+(function (root) {
+  function rnd(x) { return x < 0 ? -Math.round(-x) : Math.round(x); }
+  function sixStrokes(h, holes) {          // h strokes over these 6 holes -> {holeNo: strokes}
+    var order = holes.slice().sort(function (a, b) { return a.idx - b.idx; }), out = {};
+    holes.forEach(function (x) { out[x.n] = 0; });
+    if (h >= 0) { for (var i = 0; i < h; i++) out[order[i % 6].n]++; }
+    else { var rev = order.slice().reverse(); for (var j = 0; j < -h; j++) out[rev[j % 6].n]--; }
+    return out;
+  }
+  var SEG = [{ k: 'alt', name: 'Alt shot', from: 1, to: 6 }, { k: 'scr', name: 'Scramble', from: 7, to: 12 }, { k: 'sha', name: 'Shamble', from: 13, to: 18 }];
+  function calc(g) {
+    // g = { course: [{n, par, idx}], teams: [[p1, p2]], ch: {name: course hcp}, team: {teamIdx: [gross by hole 1..12]},
+    //       ind: {name: [gross 13..18]}, putts: {teamIdx: n}, thru, tb: ['putts', 'net', 'split'], amt }
+    var T = g.teams.length, segs = SEG.map(function (s) { return Object.assign({}, s, { holes: g.course.slice(s.from - 1, s.to) }); });
+    var hc = {};   // hc[team][seg] = {h18, h6, strokes} ; for sha per player
+    g.teams.forEach(function (pr, t) {
+      var a = g.ch[pr[0]], b = g.ch[pr[1]], lo = Math.min(a, b), hi = Math.max(a, b);
+      var alt = rnd((a + b) * 0.5), scr = rnd(lo * 0.35 + hi * 0.15);
+      hc[t] = {
+        alt: { h18: alt, h6: rnd(alt / 3) }, scr: { h18: scr, h6: rnd(scr / 3) },
+        sha: pr.map(function (p) { var h18 = rnd(g.ch[p] * 0.85); return { p: p, h18: h18, h6: rnd(h18 / 3) }; })
+      };
+      hc[t].alt.st = sixStrokes(hc[t].alt.h6, segs[0].holes); hc[t].scr.st = sixStrokes(hc[t].scr.h6, segs[1].holes);
+      hc[t].sha.forEach(function (x) { x.st = sixStrokes(x.h6, segs[2].holes); });
+    });
+    var pts = g.teams.map(function () { return 0; }), segPts = g.teams.map(function () { return [0, 0, 0]; });
+    var carry = 0, rows = [], tot = g.teams.map(function () { return 0; }), thru = 0;
+    function award(vals, value, segI) {     // vals: net per team (null = not in yet); returns result
+      var best = Math.min.apply(null, vals), win = []; vals.forEach(function (v, t) { if (v === best) win.push(t); });
+      if (win.length === 1 || (win.length === 2 && T > 2)) {
+        win.forEach(function (t) { pts[t] += value / win.length; segPts[t][segI] += value / win.length; });
+        return { win: win, value: value, each: value / win.length, push: false };
+      }
+      return { win: win, value: value, push: true };
+    }
+    for (var n = 1; n <= 18; n++) {
+      var si = n <= 6 ? 0 : n <= 12 ? 1 : 2, hole = g.course[n - 1], row = { n: n, par: hole.par, idx: hole.idx, seg: si, carryIn: carry };
+      if (si < 2) {
+        var net = g.teams.map(function (pr, t) { var gr = (g.team[t] || [])[n - 1]; return gr == null ? null : gr - hc[t][si === 0 ? 'alt' : 'scr'].st[n]; });
+        if (n > g.thru || net.some(function (v) { return v === null; })) { row.open = true; rows.push(row); continue; }
+        row.net = net; row.gross = g.teams.map(function (pr, t) { return g.team[t][n - 1]; });
+        net.forEach(function (v, t) { tot[t] += v; });
+        row.res = award(net, 1 + carry, si); carry = row.res.push ? row.res.value : 0;
+      } else {
+        var k = n - 13, pn = g.teams.map(function (pr, t) { return pr.map(function (p, j) { var gr = (g.ind[p] || [])[k]; return gr == null ? null : gr - hc[t].sha[j].st[n]; }); });
+        if (n > g.thru || pn.some(function (x) { return x[0] === null || x[1] === null; })) { row.open = true; rows.push(row); continue; }
+        row.pnet = pn; row.pgross = g.teams.map(function (pr) { return pr.map(function (p) { return g.ind[p][k]; }); });
+        var best = pn.map(function (x) { return Math.min(x[0], x[1]); }), comb = pn.map(function (x) { return x[0] + x[1]; });
+        comb.forEach(function (v, t) { tot[t] += v; });
+        row.ind = award(best, 1, 2); row.best = best;
+        var c2 = carry + (row.ind.push ? 1 : 0);
+        row.teamCarryIn = c2; row.comb = comb;
+        row.tm = award(comb, 1 + c2, 2); carry = row.tm.push ? row.tm.value : 0;
+      }
+      rows.push(row); thru = n;
+    }
+    var done = thru === 18, left = null;
+    if (done && carry) {
+      var lo2 = Math.min.apply(null, tot), lw = []; tot.forEach(function (v, t) { if (v === lo2) lw.push(t); });
+      lw.forEach(function (t) { pts[t] += carry / lw.length; });
+      left = { pts: carry, to: lw, total: lo2 }; carry = 0;
+    }
+    // standings + payouts
+    var order = g.teams.map(function (pr, t) { return t; }).sort(function (a, b) { return pts[b] - pts[a] || tot[a] - tot[b]; });
+    var top = Math.max.apply(null, pts), lead = order.filter(function (t) { return pts[t] === top; }), winners = lead, tbUsed = null;
+    if (done && lead.length > 1) {
+      for (var i = 0; i < (g.tb || []).length && winners.length > 1; i++) {
+        var key = g.tb[i]; if (key === 'split') { tbUsed = 'split'; break; }
+        var v = function (t) { return key === 'putts' ? g.putts[t] : tot[t]; };
+        var m = Math.min.apply(null, winners.map(v)); winners = winners.filter(function (t) { return v(t) === m; }); tbUsed = key;
+      }
+    }
+    var pot = (g.amt || 0) * g.teams.length * 2;
+    return { segs: segs, hc: hc, rows: rows, pts: pts, segPts: segPts, carry: carry, thru: thru, done: done, left: left, tot: tot,
+      order: order, lead: lead, winners: done ? winners : null, tbUsed: tbUsed, pot: pot, seg: thru >= 18 ? 2 : (thru < 6 ? 0 : thru < 12 ? 1 : 2) };
+  }
+  root.assCalc = calc; root.ASS_SEG = SEG;
+})(typeof window !== 'undefined' ? window : global);
+</script><script>(function (root) {
+  var par = '445434345454354344'.split('').map(Number), idx = [7,13,11,3,15,1,17,5,9,8,10,4,16,14,12,18,2,6];
+  var course = par.map(function (p, i) { return { n: i + 1, par: p, idx: idx[i] }; });
+  root.ASS_DATA = {
+    course: course,
+    teams: [['Ty', 'Donnie'], ['Clint', 'KOB'], ['Broadwater', 'Sunderman']],
+    ch: { Ty: -1, Donnie: 8, Clint: 2, KOB: 9, Broadwater: 12, Sunderman: 15 },
+    team: {
+      //     1  2  3  4  5  6   7  8  9 10 11 12
+      0: [   5, 4, 5, 4, 3, 5,  3, 4, 4, 4, 5, 4],
+      1: [   5, 5, 5, 4, 3, 4,  3, 4, 5, 3, 5, 4],
+      2: [   6, 5, 6, 5, 3, 5,  3, 4, 5, 4, 4, 4]
+    },
+    ind: {
+      //           13 14 15 16 17 18
+      Ty:         [3, 5, 3, 3, 5, 4],
+      Donnie:     [4, 6, 5, 3, 5, 5],
+      Clint:      [3, 5, 4, 4, 4, 4],
+      KOB:        [4, 6, 5, 3, 5, 5],
+      Broadwater: [4, 6, 5, 4, 5, 5],
+      Sunderman:  [4, 6, 6, 3, 6, 5]
+    },
+    putts: { 0: 30, 1: 29, 2: 32 },
+    tb: ['putts', 'split'], amt: 5, thru: 18
+  };
+})(typeof window !== 'undefined' ? window : global);
+</script><script>/* ASS board views (mock). Uses the app's theme.css classes (.card, .tn-*, .six-*) plus .ass-* below. */
+(function (root) {
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fr(v) {                       // 2.5 -> 2½
+    var w = Math.floor(v + 1e-9), f = Math.round((v - w) * 4);
+    var s = ['', '¼', '½', '¾'][f]; return (w || !s ? String(w) : '') + s;
+  }
+  function tname(tm, me) { return tm.map(function (p) { return p === me ? '<span class="me">' + esc(p) + '</span>' : esc(p); }).join(' &amp; '); }
+  function short(tm) { return tm.map(function (p) { return esc(p.length > 6 ? p.slice(0, 5) + '.' : p); }).join(' / '); }
+  function money(v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
+  var SEGN = ['Alt shot', 'Scramble', 'Shamble'];
+
+  function gameCard(g, r) {
+    return '<div class="card ass-game"><div class="ass-gt"><span class="ass-title">ASS</span><a class="ass-rules">Rules ›</a></div>' +
+      '<div class="ass-gs">Alt shot → Scramble → Shamble · net · ' + g.teams.length + ' teams of 2' + (g.amt ? ' · $' + g.amt + ' a man' : '') + '</div></div>';
+  }
+  function strip(r) {
+    return '<div class="ass-strip">' + r.segs.map(function (s, i) {
+      var st = r.done || i < r.seg ? 'done' : i === r.seg ? 'now' : 'next';
+      return '<div class="ass-chip ' + st + '"><b>' + s.name + '</b><small>' + s.from + '–' + s.to + ' · ' + (i === 2 ? '2 pts a hole' : '1 pt a hole') + '</small>' +
+        '<i>' + (st === 'done' ? 'Done' : st === 'now' ? 'Now' : 'Next') + '</i></div>';
+    }).join('') + '</div>';
+  }
+  function lastLine(g, r) {
+    var last = r.rows[r.thru - 1]; if (!last) return '';
+    var who = function (w) { return w.map(function (t) { return short(g.teams[t]); }).join(' & '); };
+    var one = function (res, lab) {
+      if (res.push) return lab + 'pushed (' + (res.win.length === g.teams.length ? 'all tied' : res.win.length + ' tied') + ')';
+      return lab + who(res.win) + ' +' + fr(res.each) + (res.win.length > 1 ? ' each' : '');
+    };
+    return 'Hole ' + last.n + ': ' + (last.seg < 2 ? one(last.res, '') : one(last.ind, 'best ball ') + ' · ' + one(last.tm, 'team '));
+  }
+  function nowCard(g, r) {
+    if (r.done) return '';
+    var n = r.thru + 1, h = g.course[n - 1], si = n <= 6 ? 0 : n <= 12 ? 1 : 2;
+    var big = si < 2 ? (1 + r.carry) + ' pt' + (1 + r.carry === 1 ? '' : 's')
+      : '1 + ' + (1 + r.carry) + ' pts';
+    var sub = si < 2 ? (r.carry ? r.carry + ' riding from earlier holes' : 'Best team net wins it')
+      : 'Best ball 1 pt · best team total ' + (1 + r.carry) + (r.carry ? ' (' + r.carry + ' riding)' : '');
+    return '<div class="card ass-now"><div class="ass-nk"><span>Hole ' + n + ' · Par ' + h.par + ' · ' + SEGN[si] + '</span>' + (r.carry ? '<em class="ass-hot">' + r.carry + ' riding</em>' : '') + '</div>' +
+      '<div class="ass-nb">' + big + '<small>up for grabs</small></div><div class="ass-ns">' + sub + '</div>' +
+      (r.thru ? '<div class="ass-last">' + lastLine(g, r) + '</div>' : '') + '</div>';
+  }
+  function standings(g, r, me, openT) {
+    var top = Math.max.apply(null, r.pts);
+    var rows = r.order.map(function (t, i) {
+      var tie = r.order.filter(function (u) { return r.pts[u] === r.pts[t]; }).length > 1, place = r.order.filter(function (u) { return r.pts[u] > r.pts[t]; }).length + 1;
+      var segs = r.segPts[t].map(function (v, k) { var started = r.thru >= r.segs[k].from; return '<span class="' + (k === r.seg && !r.done ? 'cur' : '') + '">' + ['A', 'S', 'S'][k] + ' ' + (started ? fr(v) : '–') + '</span>'; }).join('');
+      var win = r.done && r.winners.indexOf(t) >= 0, lead = !r.done && r.pts[t] === top && top > 0;
+      var pay = r.done && r.pot ? (win ? '+' + money(r.pot / r.winners.length - g.amt * 2) : '−' + money(g.amt * 2)) : '';
+      return '<button type="button" class="ass-row' + (win || lead ? ' w' : '') + (openT === t ? ' open' : '') + '" data-team="' + t + '"><span class="ass-pl">' + (tie ? 'T' : '') + place + '</span>' +
+        '<span class="ass-tm"><b>' + tname(g.teams[t], me) + '</b><small>' + segs + '</small></span>' +
+        '<span class="ass-pt"><b>' + fr(r.pts[t]) + '</b><small>' + (pay || 'pts') + '</small></span></button>' + (openT === t ? teamDetail(g, r, t) : '');
+    }).join('');
+    var foot = r.done ? finalNote(g, r) : (r.carry ? '<b>' + r.carry + ' pt' + (r.carry > 1 ? 's' : '') + ' riding</b> on hole ' + (r.thru + 1) + '. ' : '') + 'Tap a team for its handicaps and holes.';
+    return '<div class="card ass-st"><div class="six-h"><span>' + (r.done ? 'Final' : 'Points') + '</span><small>' + (r.done ? 'All 18' : r.thru ? 'Thru ' + r.thru : 'Not started') + '</small></div>' + rows +
+      '<div class="six-st">' + foot + '</div></div>';
+  }
+  function finalNote(g, r) {
+    var s = [];
+    if (r.left) s.push('<b>' + fr(r.left.pts) + ' pts</b> still riding after 18 went to ' + r.left.to.map(function (t) { return short(g.teams[t]); }).join(' & ') + ' (lowest combined net, ' + r.left.total + ').');
+    if (r.pot) s.push(r.winners.map(function (t) { return short(g.teams[t]); }).join(' & ') + ' take' + (r.winners.length > 1 ? ' a share of' : '') + ' the ' + money(r.pot) + ' pot' + (r.tbUsed && r.tbUsed !== 'split' ? ' on ' + (r.tbUsed === 'putts' ? 'low team putts' : 'low combined net') : '') + '. Money is net of the $' + g.amt * 2 + ' each team put in.');
+    return s.join(' ');
+  }
+  function teamDetail(g, r, t) {
+    var hc = r.hc[t], st = function (m) { var hs = Object.keys(m).filter(function (k) { return m[k]; }); return hs.length ? hs.map(function (k) { return k + (m[k] > 1 ? '×' + m[k] : m[k] < 0 ? ' (gives 1)' : ''); }).join(', ') : 'none'; };
+    var line = function (lab, h18, h6, m) { return '<tr><th>' + lab + '</th><td>' + h18 + '</td><td>' + h6 + '</td><td class="hs">' + st(m) + '</td></tr>'; };
+    return '<div class="ass-det"><table class="ass-ht"><tr><th></th><th>Hcp</th><th>This six</th><th>Strokes on</th></tr>' +
+      line('Alt shot', hc.alt.h18, hc.alt.h6, hc.alt.st) + line('Scramble', hc.scr.h18, hc.scr.h6, hc.scr.st) +
+      hc.sha.map(function (x) { return line('Shamble · ' + esc(x.p), x.h18, x.h6, x.st); }).join('') + '</table>' +
+      '<div class="ass-dn">Combined net so far: <b>' + r.tot[t] + '</b> (decides points still riding after 18)</div></div>';
+  }
+  function holes(g, r, si) {
+    var s = r.segs[si], T = g.teams.length;
+    var head = '<tr><th>Hole</th>' + g.teams.map(function (tm) { return '<th>' + short(tm) + '</th>'; }).join('') + '</tr>';
+    var cell = function (v, res, t, gross) {
+      var won = res && !res.push && res.win.indexOf(t) >= 0;
+      return '<td class="' + (won ? 'w' : '') + '">' + (v == null ? '' : v) + (won ? '<i>+' + fr(res.each) + '</i>' : '') + '</td>';
+    };
+    var body = r.rows.slice(s.from - 1, s.to).map(function (row) {
+      var hh = '<th><b>' + row.n + '</b><small>Par ' + row.par + '</small></th>';
+      if (row.open) return '<tr class="open">' + hh + g.teams.map(function () { return '<td></td>'; }).join('') + '</tr>';
+      if (si < 2) {
+        return '<tr>' + hh + g.teams.map(function (tm, t) { return cell(row.net[t], row.res, t); }).join('') + '</tr>' +
+          (row.res.push ? '<tr class="push"><td colspan="' + (T + 1) + '">Push · ' + row.res.value + ' pt' + (row.res.value > 1 ? 's' : '') + ' ride' + (row.res.value > 1 ? '' : 's') + ' to the next hole</td></tr>' : '');
+      }
+      return '<tr class="sb">' + '<th rowspan="2"><b>' + row.n + '</b><small>Par ' + row.par + '</small></th>' + g.teams.map(function (tm, t) { return cell(row.best[t], row.ind, t); }).join('') + '</tr>' +
+        '<tr class="sc">' + g.teams.map(function (tm, t) { return cell(row.comb[t], row.tm, t); }).join('') + '</tr>' +
+        (row.ind.push || row.tm.push ? '<tr class="push"><td colspan="' + (T + 1) + '">' + (row.ind.push ? 'Best ball pushed' : '') + (row.ind.push && row.tm.push ? ' · ' : '') + (row.tm.push ? 'Team pushed · ' + row.tm.value + ' pts ride on' : row.ind.push ? ' (rode on the team point)' : '') + '</td></tr>' : '');
+    }).join('');
+    var key = si === 2 ? '<div class="ass-key">Top line: best ball (each team’s better net). Bottom line: team total (both nets added).</div>' : '<div class="ass-key">Team net score per hole; the shaded cell took the point.</div>';
+    return '<div class="card ass-holes"><div class="six-h"><span>Holes ' + s.from + '–' + s.to + ' · ' + s.name + '</span><small>' + (si === r.seg && !r.done ? 'Now' : '') + '</small></div>' +
+      '<div class="ass-tabs">' + r.segs.map(function (x, k) { return '<button type="button" data-seg="' + k + '" class="' + (k === si ? 'on' : '') + '">' + x.name + '</button>'; }).join('') + '</div>' +
+      '<table class="ass-hg">' + head + body + '</table>' + key + '</div>';
+  }
+  function tonight(g, r, me) {
+    var t = g.teams.findIndex(function (tm) { return tm.indexOf(me) >= 0; }), mate = g.teams[t].filter(function (p) { return p !== me; })[0];
+    var place = r.order.filter(function (u) { return r.pts[u] > r.pts[t]; }).length + 1, tie = r.order.filter(function (u) { return r.pts[u] === r.pts[t]; }).length > 1;
+    var ord = function (n) { return n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'); };
+    var best = Math.max.apply(null, r.pts.filter(function (v, u) { return u !== t; }));
+    var diff = r.pts[t] - best;
+    var tile = function (k, b, s, c) { return '<button type="button" class="tn-t"><span class="tn-k">' + k + '</span><span class="tn-b' + (c ? ' ' + c : '') + '">' + b + '</span><span class="tn-s">' + s + '</span></button>'; };
+    var tiles = [tile('Playing for', money(r.pot), '$' + g.amt + ' a man · most points wins')];
+    if (r.done) {
+      var won = r.winners.indexOf(t) >= 0;
+      tiles.push(tile('ASS', (tie ? 'T' : '') + ord(place) + ' · ' + fr(r.pts[t]) + ' pts', won ? 'You and ' + esc(mate) + ' won' : 'Won by ' + r.winners.map(function (u) { return short(g.teams[u]); }).join(' & '), won ? 'win' : ''));
+      tiles.push(tile('Money', won ? '+' + money(r.pot / r.winners.length / 2 - g.amt) : '−' + money(g.amt), won ? 'Your half of the pot' : 'Paid in $' + g.amt, won ? 'win' : 'loss'));
+    } else {
+      tiles.push(tile('ASS · with ' + esc(mate), (tie ? 'T' : '') + ord(place) + ' · ' + fr(r.pts[t]) + ' pts', diff > 0 ? 'Up ' + fr(diff) + ' on 2nd' : diff < 0 ? 'Down ' + fr(-diff) + ' on the lead' : 'Tied for the lead', diff > 0 ? 'win' : ''));
+      var n = r.thru + 1, si = n <= 6 ? 0 : n <= 12 ? 1 : 2;
+      tiles.push(tile('Hole ' + n + ' · ' + SEGN[si], (si < 2 ? 1 + r.carry : 2 + r.carry) + ' pts up', r.carry ? r.carry + ' riding' : (si < 2 ? '1 pt a hole' : 'Best ball + team'), r.carry ? 'amb' : ''));
+      var hh = si === 0 ? r.hc[t].alt : si === 1 ? r.hc[t].scr : null;
+      tiles.push(tile('Strokes this six', si < 2 ? String(hh.h6) : r.hc[t].sha.map(function (x) { return esc(x.p) + ' ' + x.h6; }).join(' · '), si < 2 ? 'Team hcp ' + hh.h18 + ' · a third each six' : 'Shamble 85%, a third each six'));
+    }
+    return '<div class="card tn open"><div class="tn-h"><span class="tn-hh"><span class="tn-kick">' + (r.done ? 'Your night · final' : '<span class="tn-live"></span>Tonight') + '</span><span class="tn-title">Sat Dec 5, Teeth of the Dog</span></span><span class="tn-chev">›</span></div><div class="tn-g">' + tiles.join('') + '</div></div>';
+  }
+  root.assViews = { gameCard: gameCard, strip: strip, nowCard: nowCard, standings: standings, holes: holes, tonight: tonight, fr: fr };
+})(window);
+</script>
+<script>
+var Q = new URLSearchParams(location.search), S = { thru: +(Q.get('thru') || 14), seg: Q.get('seg'), team: Q.get('team'), me: 'Ty', eight: Q.get('eight') === '1' };
+function data() {
+  var g = JSON.parse(JSON.stringify(ASS_DATA)); g.thru = S.thru;
+  if (S.eight) { g.teams.push(['Nick', 'Schertzer']); g.ch.Nick = 6; g.ch.Schertzer = 18; g.team[3] = [5,5,6,4,3,5, 4,4,5,4,5,4]; g.ind.Nick = [3,6,5,3,5,5]; g.ind.Schertzer = [5,6,5,4,5,6]; g.putts[3] = 31; }
+  return g;
+}
+function draw() {
+  var g = data(), r = assCalc(g), V = assViews, si = S.seg !== null && S.seg !== undefined && S.seg !== '' ? +S.seg : r.seg;
+  document.getElementById('app').innerHTML = V.tonight(g, r, S.me) + V.gameCard(g, r) + V.strip(r) + V.nowCard(g, r) + V.standings(g, r, S.me, S.team === null || S.team === '' ? -1 : +S.team) + V.holes(g, r, si);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-seg]'); if (b) { S.seg = b.dataset.seg; draw(); return; }
+  var t = e.target.closest('[data-team]'); if (t) { S.team = String(S.team) === t.dataset.team ? '' : t.dataset.team; draw(); }
+});
+draw();
+</script></body></html>
