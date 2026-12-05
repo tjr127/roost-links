@@ -22,12 +22,12 @@
     'Sum': ['Every player\u2019s score is added together on each hole.', 'A 4 and a 6 make 10.', 'Lowest total wins.'],
     'Avg': ['The team\u2019s average score on each hole. Fair when teams are different sizes.', 'A 4 and a 6 make 5.', 'Lowest total wins.'],
     'Vegas': ['The team\u2019s low and high scores go side by side as one number, low first.', 'A 4 and a 6 make 46.', 'Lowest total wins.'],
-    'Reverse Vegas': ['Like Vegas, but the high score goes first.', 'A 4 and a 6 make 64.', 'Lowest total wins.'],
+    'Reverse Vegas': ['The team\u2019s low and high scores go side by side as one number, high first.', 'A 4 and a 6 make 64.', 'Lowest total wins.'],
     '3 Man Vegas': ['Lowest, middle and highest scores side by side.', 'A 4, 5 and 6 make 456.', 'Lowest total wins.'],
     'Alt-Min-Max': ['The low score counts on even holes, the high score on odd holes.', 'A 4 and a 6: 4 on hole 2, 6 on hole 3.', 'Lowest total wins.'],
     'Min-Max': ['The high score counts on even holes, the low score on odd holes.', 'A 4 and a 6: 6 on hole 2, 4 on hole 3.', 'Lowest total wins.'],
-    'Vegas Bird Flip': ['Vegas, but when everyone on a team makes a net birdie, every other team\u2019s number flips (high first) on that hole.', 'Your 4 and 6 turn from 46 into 64.', 'Lowest total wins.'],
-    'Daytona': ['Vegas, but the low score only goes first if someone on the team made net par or better. Otherwise the high score goes first.', 'A 5 and a 6 with no par make 65.', 'Lowest total wins.'],
+    'Vegas Bird Flip': ['Low and high scores side by side as one number, low first. When everyone on a team makes a net birdie, every other team\u2019s number flips to high first on that hole.', 'Your 4 and 6 turn from 46 into 64.', 'Lowest total wins.'],
+    'Daytona': ['Low and high scores side by side as one number. Low goes first only if someone on the team made net par or better; otherwise high goes first.', 'A 5 and a 6 make 56 with a net par, 65 without.', 'Lowest total wins.'],
     'Money Ball': ['One player has the money ball each hole, taking turns in team order. His score counts double, plus the best of the rest.', 'Money ball 5, partner 4: 5 + 5 + 4 = 14.', 'Lowest total wins.'],
     'Team Skins - Best Ball': ['Each team\u2019s best ball against every other team. Win the hole outright to take the skin; a tied hole carries over.', 'Two tied holes, then a win, is worth 3 skins.', 'Most skins wins.'],
     'Team Skins - Combined Score': ['Everyone\u2019s scores added up against every other team. Win the hole outright to take the skin; a tied hole carries over.', 'One blow-up hole can lose the skin.', 'Most skins wins.'],
@@ -43,8 +43,8 @@
     coin: ['Coin flip', 'The app flips a coin on the TV.'],
     wheel: ['Spin the wheel', 'The tied teams go on the wheel on the TV and it picks the winner.']
   };
-  function info(title, d, eg, win) {
-    return '<div class="su-info" role="note"><b>' + e(title) + '</b><p>' + d + '</p>' + (eg ? '<div class="su-eg"><span>Example</span>' + eg + '</div>' : '') + (win ? '<div class="su-win">' + e(win) + '</div>' : '') + '</div>';
+  function info(title, d, eg, win, side) {
+    return '<div class="su-info' + (side ? ' ' + side : '') + '" role="note"><b>' + e(title) + '</b><p>' + d + '</p>' + (eg ? '<div class="su-eg"><span>Example</span>' + eg + '</div>' : '') + (win ? '<div class="su-win">' + e(win) + '</div>' : '') + '</div>';
   }
   var SPLITS = {
     own: { 3: [[2, 1]], 4: [[2, 2]], 5: [[3, 2]] },
@@ -207,7 +207,7 @@
       out += h(c.own ? 'Team game' : 'Team score') + '<div class="su-grid2">' + shown.map(function (g, k) {
         var m = c.minOf(g), I = GINFO[g];
         return opt('game:' + g, gn(g), m > c.minTeam ? 'Needs ' + m + ' a side' : GNOTE[g] || (m > 1 ? m + '+ a side' : 'Any size'), c.game === g, m > c.minTeam) +
-          (k === after && I ? info(gn(c.game), GINFO[c.game][0], GINFO[c.game][1], (S.count === 'stable' && !c.auto ? 'Counted in Stableford points: most points wins.' : GINFO[c.game][2]) + (c.minOf(c.game) > 1 ? ' Needs ' + c.minOf(c.game) + ' or more a side.' : '')) : '');
+          (k === after && I ? info(gn(c.game), GINFO[c.game][0], GINFO[c.game][1], (S.count === 'stable' && !c.auto ? 'Counted in Stableford points: most points wins.' : GINFO[c.game][2]) + (c.minOf(c.game) > 1 ? ' Needs ' + c.minOf(c.game) + ' or more a side.' : ''), gi % 2 ? 'pr' : 'pl') : '');   // notch points at the picked card
       }).join('') + '</div><button type="button" class="su-link" data-su="more">' + (moreOpen ? 'Fewer games' : 'More games (' + (GAMES.length - TOP.length) + ')') + '</button>';
       out += h('Count with') + '<div class="su-row2">' + opt('count:net', c.gross ? 'Gross strokes' : 'Net strokes', '', S.count !== 'stable') + opt('count:stable', 'Stableford points', '', S.count === 'stable') + '</div>';
       out += '<div class="su-lock">' + e(c.won) + (c.auto ? ' · set by ' + e(gn(c.game)) : '') + '</div>';
@@ -386,7 +386,11 @@
       if (window.data) window.data.cursed = { on: want };
       RL.post({ action: 'cursed', token: u && u.token, on: want }, { ms: 20000, tries: 1 }).then(function (j) { if (j && j.ok && window.data) window.data.cursed = { on: !!j.on }; renderSetup(); }, function () { if (window.data) window.data.cursed = { on: !want }; note = 'Cursed putts didn’t save. Tap again.'; noteErr = true; renderSetup(); });
     }
+    // Keep the tapped button where it was on screen, so a box opening or closing above it doesn't move it under the thumb.
+    var key = b.getAttribute('data-su'), top0 = b.getBoundingClientRect().top;
     var st0 = c.step; renderSetup();
-    if ((k === 'next' || k === 'back') && S.step !== st0) window.scrollTo(0, 0);
+    if ((k === 'next' || k === 'back') && S.step !== st0) { window.scrollTo(0, 0); return; }
+    var b2 = box.querySelector('[data-su="' + key.replace(/"/g, '\\"') + '"]');
+    if (b2) { var dy = b2.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); }
   });
 })();
