@@ -60,6 +60,7 @@ function apiNight_(b) {
         scrClearHcps_(t);
         return { ok: true, night: null };
       }
+      if (b.op === 'ghostReady' || b.op === 'ghostSpin' || b.op === 'ghostUndo') return ghostOp_(ss, b, user);
       if (b.op !== 'save') return { ok: false, error: 'Unknown night request' };
       var c = b.cfg || {};
       var players = (b.players || []).map(function (x) { return String(x).trim(); }).filter(String);
@@ -113,15 +114,18 @@ function apiNight_(b) {
       // Ghost: drawn now (the start of the round) from the players who aren't on the ghost's team. A save that keeps the
       // ghost on the same team keeps the same draw. His name goes in the ghost's slot on Team Game, so the sheet counts
       // his round for both teams.
-      var ghost = null;
+      // Part 2 (Dec 5): c.ghostWhen 'end' = no draw yet; the slot stays empty until Ty spins the wheel (op ghostSpin).
+      var ghost = null, gWhen = c.ghostWhen === 'end' ? 'end' : 'start';
       if (gN) {
         var elig = players.filter(function (x) { return teams[gT].indexOf(x) < 0; });
         var prev = nightCfgNow_(ss), pg = prev && prev.ghost;
-        if (pg && pg.team === gT && elig.indexOf(pg.name) >= 0) ghost = pg;
-        else ghost = { team: gT, name: elig[Math.floor(Math.random() * elig.length)], at: new Date().toISOString(), by: user.name };
+        var keep = pg && pg.team === gT && (pg.when || 'start') === gWhen && (gWhen === 'end' ? (!pg.name || elig.indexOf(pg.name) >= 0) : elig.indexOf(pg.name) >= 0);
+        if (keep) ghost = pg;
+        else if (gWhen === 'end') ghost = { team: gT, when: 'end', name: '', spin: null };
+        else ghost = { team: gT, when: 'start', name: elig[Math.floor(Math.random() * elig.length)], at: new Date().toISOString(), by: user.name };
       }
       NIGHT_TEAM_ROWS_.forEach(function (row, k) {
-        var tm = (teams[k] || []).map(function (x) { return x === GHOST_ && ghost ? ghost.name : x; }), v = [];
+        var tm = (teams[k] || []).map(function (x) { return x === GHOST_ ? (ghost && ghost.name ? ghost.name : '') : x; }), v = [];
         for (var j = 0; j < 4; j++) v.push([tm[j] || '']);
         tg.getRange(row, 2, 4, 1).setValues(v);
       });
@@ -187,3 +191,51 @@ function nightPost_(ss, countsOk) {
   if (out.length) log.getRange(last + 1, 1, out.length, out[0].length).setValues(out);
   return { posted: out.length, skipped: skipped };
 }
+
+
+// ===================================================================
+// Ghost player, part 2 (Dec 5, 2026): the ghost is drawn at the END with a spin of the wheel (ghost-player.md).
+//   op 'ghostReady' { odds: [{ name, total, result, place }] }: tells the booth and the TV wheel a spin is coming;
+//                   the odds (what the ghost's team gets with each possible draw) are worked out in the app.
+//   op 'ghostSpin':  draws the ghost (random, from the players not on the ghost's team), writes his name into the
+//                    ghost's slot on Team Game so the sheet counts his round twice, and marks the spin done.
+//   op 'ghostUndo':  takes the draw back (empty slot, no spin), e.g. if it was spun by mistake.
+// GET ?api=ghost -> { night } (cheap, no board build) for the TV wheel page and the booth.
+// ===================================================================
+function ghostOp_(ss, b, user) {
+  var cfg = nightCfgNow_(ss);
+  if (!cfg || !cfg.ghost) return { ok: false, error: 'There is no ghost tonight.' };
+  var g = cfg.ghost;
+  if (g.when !== 'end') return { ok: false, error: 'Tonight\'s ghost was drawn at the start.' };
+  var t = ss.getSheetByName('Tonight'), tg = ss.getSheetByName('Team Game');
+  var slotRow = function () {
+    var tm = (cfg.teams || [])[g.team] || [], j = tm.indexOf(GHOST_);
+    return j < 0 ? 0 : NIGHT_TEAM_ROWS_[g.team] + j;
+  };
+  if (b.op === 'ghostReady') {
+    if (g.name) return { ok: false, error: 'The ghost has already been drawn.' };
+    var odds = (b.odds || []).slice(0, 16).map(function (o) {
+      return { name: String(o.name || ''), total: o.total === null || o.total === undefined ? null : Number(o.total),
+        result: ['win', 'tie', 'lose'].indexOf(o.result) >= 0 ? o.result : '', place: Number(o.place) || 0 };
+    }).filter(function (o) { return o.name; });
+    g.spin = { state: 'ready', at: new Date().toISOString(), odds: odds, by: user.name };
+  } else if (b.op === 'ghostSpin') {
+    if (g.name) return { ok: false, error: 'The ghost has already been drawn.' };
+    var players = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
+    var mine = (cfg.teams || [])[g.team] || [];
+    var elig = players.filter(function (x) { return mine.indexOf(x) < 0; });
+    if (!elig.length) return { ok: false, error: 'Nobody can be drawn.' };
+    g.name = elig[Math.floor(Math.random() * elig.length)];
+    g.spin = { state: 'spun', at: (g.spin && g.spin.at) || new Date().toISOString(), spunAt: new Date().toISOString(), odds: (g.spin && g.spin.odds) || [], by: user.name };
+    var r = slotRow(); if (r) tg.getRange(r, 2).setValue(g.name);
+  } else {
+    var r2 = slotRow(); if (r2) tg.getRange(r2, 2).clearContent();
+    g.name = ''; g.spin = null;
+  }
+  cfg.ghost = g;
+  apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
+  SpreadsheetApp.flush();
+  try { boardBust_(); } catch (e) {}
+  return { ok: true, night: cfg };
+}
+function apiGhost_() { return { ok: true, night: nightCfgNow_() }; }

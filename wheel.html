@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Roost Golf · Ghost wheel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Dec 5 (Ty): ghost player spun for at the end of the round. Shown on the TV as an OBS browser source over GSPro
+     (1920 x 1080). Watches ?api=ghost every 2 s; spins when the admin taps Spin in Night setup and lands on the
+     server's draw, so every screen shows the same name. ?bg=1 gives a dark background (for testing in a browser). */
+  html, body { margin: 0; height: 100%; background: transparent; font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: #fff; overflow: hidden; }
+  body.bg { background: #0d1210; }
+  .wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 70px; opacity: 0; transition: opacity .6s; }
+  .wrap.on { opacity: 1; }
+  .side { width: 560px; text-shadow: 0 3px 12px rgba(0,0,0,.8); }
+  .kick { font-size: 30px; letter-spacing: .14em; text-transform: uppercase; color: #f4b340; font-weight: 800; }
+  .title { font-size: 64px; font-weight: 900; line-height: 1.05; margin: 10px 0 18px; }
+  .sub { font-size: 30px; color: #d9e2dc; line-height: 1.3; }
+  .odds { margin-top: 26px; display: grid; gap: 8px; }
+  .odd { display: grid; grid-template-columns: 1fr 120px 140px; font-size: 30px; background: rgba(10,14,12,.72); border-radius: 14px; padding: 10px 18px; align-items: center; }
+  .odd i { font-style: normal; font-weight: 800; text-align: right; }
+  .odd em { font-style: normal; text-align: right; font-weight: 800; font-size: 26px; }
+  .odd.win em { color: #7bd88f; } .odd.tie em { color: #f2c46b; } .odd.lose em { color: #ef8a80; }
+  .odd.hit { outline: 4px solid #f4b340; }
+  .wheel { position: relative; width: 760px; height: 760px; filter: drop-shadow(0 10px 30px rgba(0,0,0,.7)); }
+  #wh { width: 100%; height: 100%; }
+  .ptr { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 30px solid transparent; border-right: 30px solid transparent; border-top: 64px solid #f4b340; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+  .hub { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px; border-radius: 50%; background: #121916; border: 6px solid #f4b340; display: flex; align-items: center; justify-content: center; font-size: 76px; }
+  .result { position: absolute; left: calc(50% - 695px); width: 560px; bottom: 90px; text-align: left; font-size: 84px; font-weight: 900; text-shadow: 0 4px 18px rgba(0,0,0,.9); opacity: 0; transform: scale(.7); transition: all .5s cubic-bezier(.2,1.6,.4,1); }
+  .result.on { opacity: 1; transform: scale(1); }
+  .result small { display: block; font-size: 40px; font-weight: 700; color: #f4b340; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="side">
+    <div class="kick">👻 Ghost spin</div>
+    <div class="title" id="title">Spinning for the ghost</div>
+    <div class="sub" id="sub"></div>
+    <div class="odds" id="odds"></div>
+  </div>
+  <div class="wheel"><div class="ptr"></div><canvas id="wh" width="1520" height="1520"></canvas><div class="hub">👻</div></div>
+</div>
+<div class="result" id="result"></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec';
+  var q = new URLSearchParams(location.search);
+  if (q.get('bg') === '1') document.body.classList.add('bg');
+  var COLORS = ['#2f6f4f', '#f4b340', '#3a5f8f', '#b5543f', '#6d4f8f', '#3f8f86', '#8f7a3f', '#4f6f2f'];
+  var cv = document.getElementById('wh'), cx = cv.getContext('2d');
+  var names = [], angle = 0, spinning = false, shownSpin = '', lastKey = '', landed = '';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function draw() {
+    var W = cv.width, R = W / 2 - 10, n = Math.max(1, names.length), seg = Math.PI * 2 / n;
+    cx.clearRect(0, 0, W, W); cx.save(); cx.translate(W / 2, W / 2); cx.rotate(angle);
+    for (var i = 0; i < n; i++) {
+      cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R, i * seg - Math.PI / 2, (i + 1) * seg - Math.PI / 2); cx.closePath();
+      cx.fillStyle = COLORS[i % COLORS.length]; cx.fill(); cx.lineWidth = 8; cx.strokeStyle = '#0d1210'; cx.stroke();
+      cx.save(); cx.rotate(i * seg + seg / 2 - Math.PI / 2); cx.textAlign = 'right'; cx.textBaseline = 'middle';
+      cx.fillStyle = '#fff'; cx.font = '800 ' + (n > 6 ? 70 : 84) + 'px Inter, Segoe UI, sans-serif';
+      cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 10; cx.fillText(names[i] || '', R - 40, 0); cx.restore();
+    }
+    cx.restore();
+  }
+  // Angle that puts segment i under the pointer (top).
+  function angleFor(i) { var seg = Math.PI * 2 / names.length; return -(i * seg + seg / 2); }
+  function spinTo(name, done) {
+    var i = names.indexOf(name); if (i < 0) { done(); return; }
+    spinning = true;
+    var base = angle % (Math.PI * 2), target = angleFor(i) + (Math.random() - 0.5) * (Math.PI * 2 / names.length) * 0.6;
+    while (target < base) target += Math.PI * 2;
+    target += Math.PI * 2 * 6;   // six full turns
+    var from = angle, dist = target - from, t0 = performance.now(), dur = 7000;
+    (function step(now) {
+      var t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 4);
+      angle = from + dist * e; draw();
+      if (t < 1) requestAnimationFrame(step); else { spinning = false; done(); }
+    })(t0);
+  }
+  function render(cfg) {
+    var g = cfg && cfg.ghost, wrap = document.getElementById('wrap'), res = document.getElementById('result');
+    if (!g || g.when !== 'end' || !(g.spin || g.name)) { wrap.classList.remove('on'); res.classList.remove('on'); return; }
+    var mine = ((cfg.teams || [])[g.team] || []).filter(function (x) { return x !== 'Ghost'; });
+    var all = []; (cfg.teams || []).forEach(function (t, k) { if (k !== g.team) t.forEach(function (x) { if (x !== 'Ghost' && all.indexOf(x) < 0) all.push(x); }); });
+    var odds = (g.spin && g.spin.odds) || [];
+    var key = all.join('|');
+    if (key !== lastKey && !spinning) { names = all; lastKey = key; draw(); }
+    document.getElementById('title').textContent = 'Team ' + (g.team + 1) + '’s ghost';
+    document.getElementById('sub').innerHTML = esc(mine.join(' & ')) + (mine.length === 1 ? ' gets' : ' get') + ' one of these rounds. Who will it be?';
+    var lab = { win: 'WIN', tie: 'TIE', lose: 'LOSE' };
+    document.getElementById('odds').innerHTML = odds.map(function (o) { return '<div class="odd ' + esc(o.result) + (g.name && o.name === g.name && landed === g.name ? ' hit' : '') + '"><span>' + esc(o.name) + '</span><i>' + (o.total === null ? '–' : esc(Math.round(o.total * 100) / 100)) + '</i><em>' + (lab[o.result] || '') + '</em></div>'; }).join('');
+    wrap.classList.add('on');
+    var sk = g.name ? (g.spin && g.spin.spunAt) || g.name : '';
+    if (g.name && sk !== shownSpin && !spinning) {
+      shownSpin = sk; landed = ''; res.classList.remove('on');
+      var fresh = g.spin && g.spin.spunAt && (Date.now() - Date.parse(g.spin.spunAt)) < 60000;
+      var show = function () {
+        var o = odds.filter(function (x) { return x.name === g.name; })[0];
+        res.innerHTML = '👻 ' + esc(g.name) + '!' + (o && o.result ? '<small>' + esc(mine.join(' & ')) + ' ' + (mine.length === 1 ? (o.result === 'win' ? 'WINS' : o.result === 'tie' ? 'TIES' : 'LOSES') : (o.result === 'win' ? 'WIN' : o.result === 'tie' ? 'TIE' : 'LOSE')) + '</small>' : '');
+        landed = g.name; res.classList.add('on'); render(cfg);
+      };
+      if (fresh) spinTo(g.name, show); else { var i = names.indexOf(g.name); if (i >= 0) { angle = angleFor(i); draw(); } show(); }
+    }
+    if (!g.name) { res.classList.remove('on'); shownSpin = ''; landed = ''; }
+  }
+  function poll() {
+    fetch(API + '?api=ghost&_=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) render(j.night); }).catch(function () {}).then(function () { setTimeout(poll, spinning ? 4000 : 2000); });
+  }
+  draw(); poll();
+})();
+</script>
+</body>
+</html>

@@ -89,6 +89,7 @@
       amt: { team: cfg && cfg.pots.team ? cfg.pots.team : 5, low: cfg && cfg.pots.low ? cfg.pots.low : 5, lputt: cfg && cfg.pots.lputt ? cfg.pots.lputt : 1, hputt: cfg && cfg.pots.hputt ? cfg.pots.hputt : 1 },
       lputt: !!(cfg && cfg.pots.lputt > 0), hputt: !!(cfg && cfg.pots.hputt > 0),
       ghost: !!(cfg && (cfg.teams || []).some(function (t) { return t.indexOf(GH) >= 0; })),
+      ghostWhen: cfg && cfg.ghost && cfg.ghost.when === 'end' ? 'end' : 'start',
       tie: cfg ? cfg.tie.team : 'tb', tb: cfg ? cfg.tb.filter(function (x) { return x !== 'split'; }) : ['putts'],
       asg: null
     };
@@ -197,6 +198,7 @@
       '<div class="su-chips">' + ro.map(function (p) { return pill('sel:' + p.name, p.name + (p.guest ? ' (guest)' : ''), !!S.sel[p.name], locked || (!S.sel[p.name] && c.n >= 8)); }).join('') + '</div>' +
       '<div class="su-fine">A new guest has to be on the Players tab first.</div>' +
       h('Ghost player') + '<div class="su-chips">' + pill('ghost', '\ud83d\udc7b Ghost player', !!S.ghost, !S.ghost && c.n >= 8) + '</div>' +
+      (S.ghost ? '<div class="su-row2">' + opt('gwhen:start', 'Drawn at the start', 'Picked when you save', S.ghostWhen !== 'end') + opt('gwhen:end', 'Spun for at the end', 'Wheel on the TV after the round', S.ghostWhen === 'end') + '</div>' : '') +
       '<div class="su-fine">Fills an empty spot so an odd group can play teams (own ball or Shamble). When you save, one player from the other teams is drawn as the ghost: his round counts for his own team and for the ghost\u2019s team. The ghost doesn\u2019t pay in; if his team wins, the drawn player gets the ghost\u2019s share.</div>' +
       h('Holes') + '<div class="su-row3">' + [['18', '18 holes'], ['Front', 'Front 9'], ['Back', 'Back 9']].map(function (o) { return opt('nine:' + o[0], o[1], '', S.nine === o[0], locked && S.nine !== o[0]); }).join('') + '</div>' +
       '<div class="su-fine">' + e(D().title || '') + '. The date and course are set on the sheet’s Tonight tab.</div>';
@@ -294,7 +296,7 @@
       '<div><span>Players</span><b>' + c.n + ' · ' + e(c.names.join(', ')) + '</b></div>' +
       '<div><span>Holes</span><b>' + (S.nine === '18' ? '18' : S.nine + ' 9') + '</b></div>' +
       '<div><span>Format</span><b>' + e(FMT[c.fmt]) + '</b></div>' +
-      (S.ghost ? '<div><span>Ghost player<small>Drawn from the other teams when you save; his round counts twice. Pays nothing.</small></span><b>\ud83d\udc7b On</b></div>' : '') +
+      (S.ghost ? '<div><span>Ghost player<small>' + (S.ghostWhen === 'end' ? 'Spun for on the TV wheel after the round, from the other teams' : 'Drawn from the other teams when you save') + '; his round counts twice. Pays nothing.</small></span><b>\ud83d\udc7b ' + (S.ghostWhen === 'end' ? 'At the end' : 'At the start') + '</b></div>' : '') +
       '<div><span>Strokes</span><b>' + e(hc) + '</b></div></div>' +
       (rows.length ? '<div class="card su-rev">' + rows.map(function (r) {
         return '<div><span>' + e(r.name) + '<small>' + e(r.how) + '</small></span><b>$' + S.amt[r.id] + (r.id === 'team' ? '<small>ties: ' + e(tbList().map(function (k) { return TBN[k].toLowerCase(); }).join(', then ')) + '</small>' : '<small>ties split</small>') + '</b></div>';
@@ -314,10 +316,21 @@
           (ps.length ? '' : '<div class="su-fine">Nobody yet</div>') + '</div>';
       }).join('') +
       '<div class="su-row2"><button type="button" class="su-btn2" data-su="shuffle">Shuffle</button><button type="button" class="su-btn2" data-su="balance">Balance for me</button></div>' +
-      (S.ghost ? '<div class="su-fine">\ud83d\udc7b The ghost is drawn when you save, from the players who aren\u2019t on his team. His number here (?) is counted as the field\u2019s average for balancing.</div>' : '') +
+      (S.ghost ? '<div class="su-fine">\ud83d\udc7b The ghost is ' + (S.ghostWhen === 'end' ? 'spun for after the round' : 'drawn when you save') + ', from the players who aren\u2019t on his team. His number here (?) is counted as the field\u2019s average for balancing.</div>' : '') +
       '<div class="su-fine">Tap a player to move him to the next team. ' + (oneBallFmt(c.fmt) ? 'Each man’s number is his own course handicap; the team plays off the HDCP on its card.' : 'Handicaps shown are the strokes he gets tonight.') + '</div>';
   }
 
+  // Ghost spin (Dec 5): 1) Get the booth ready: sends what each possible draw means to the server (the booth sets up the
+  // spin, the TV wheel shows the names); 2) Spin: the server draws, the TV wheel lands on him, the booth calls it.
+  function ghostPanel(cfg) {
+    var g = cfg && cfg.ghost; if (!g || g.when !== 'end') return '';
+    var tv = '<div class="su-fine">TV wheel: add <b>tjr127.github.io/roost-links/wheel.html</b> as a browser source in OBS (1920 \u00d7 1080).</div>';
+    if (g.name) return '<div class="card su-ghost"><b>\ud83d\udc7b The wheel picked ' + e(g.name) + '</b><button type="button" class="su-link" data-su="gundo"' + (busy ? ' disabled' : '') + '>Undo the spin</button></div>' + tv;
+    var ready = g.spin && g.spin.state === 'ready';
+    return '<div class="card su-ghost"><b>\ud83d\udc7b Spin for the ghost</b><small>' + (ready ? 'The booth and the TV know it\u2019s coming. Give the commentators a moment, then spin.' : 'When everyone has finished: get the booth ready first, then spin.') + '</small>' +
+      '<div class="su-row2"><button type="button" class="su-btn2" data-su="gready"' + (busy ? ' disabled' : '') + '>' + (ready ? 'Update the booth' : '1. Get the booth ready') + '</button>' +
+      '<button type="button" class="en-save" data-su="gspin"' + (busy || !ready ? ' disabled' : '') + '>2. Spin!</button></div></div>' + tv;
+  }
   function home() {
     var d = D(), cfg = d.night, casual = d.roundType === 'Casual';
     var out = '<div class="ah-sub">' + e(d.title || '') + (d.roundType ? ' · ' + e(d.roundType) + ' round' : '') + '</div>';
@@ -331,7 +344,9 @@
         (cfg.pots.lputt ? '<div><span>Low putts</span><b>$' + cfg.pots.lputt + ' a man</b></div>' : '') +
         (cfg.pots.hputt ? '<div><span>High putts</span><b>$' + cfg.pots.hputt + ' a man</b></div>' : '') +
         (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') +
-        (gname ? '<div><span>Ghost<small>Drawn for Team ' + (cfg.ghost.team + 1) + '; his round counts for both teams</small></span><b>\ud83d\udc7b ' + e(gname) + '</b></div>' : '') + '</div>' +
+        (gname ? '<div><span>Ghost<small>' + (cfg.ghost.when === 'end' ? 'Spun for' : 'Drawn') + ' for Team ' + (cfg.ghost.team + 1) + '; his round counts for both teams</small></span><b>\ud83d\udc7b ' + e(gname) + '</b></div>' : '') +
+        (cfg.ghost && cfg.ghost.when === 'end' && !gname ? '<div><span>Ghost<small>Team ' + (cfg.ghost.team + 1) + '\u2019s ghost is spun for after the round</small></span><b>\ud83d\udc7b ?</b></div>' : '') + '</div>' +
+        ghostPanel(cfg) +
         '<button type="button" class="en-save" data-su="start">Change the setup</button>' +
         '<button type="button" class="su-btn2" data-su="finish"' + (busy ? ' disabled' : '') + '>Finish the night: save results and post rounds</button>' +
         '<button type="button" class="su-link" data-su="forget">Forget this setup</button>';
@@ -383,6 +398,7 @@
     if (c.sides !== 'none') { var a = asgOf(c); teams = c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }); }); }
     var order = (teams.length ? [].concat.apply([], teams) : c.names).filter(function (x) { return x !== GH; });
     var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: c.needsScore ? S.count : 'net',
+      ghostWhen: S.ghost ? S.ghostWhen : undefined,
       pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0, lputt: S.lputt ? S.amt.lputt : 0, hputt: S.hputt ? S.amt.hputt : 0 }, tie: { team: S.tie }, tb: tbList() };
     post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
       if (err) { note = err.message; noteErr = true; renderSetup(); return; }
@@ -398,6 +414,15 @@
     note = '';
     if (k === 'start') { fresh(); view = 'wiz'; renderSetup(); window.scrollTo(0, 0); return; }
     if (k === 'forget') { if (!window.confirm || window.confirm('Forget tonight’s setup? Handicaps go back to 100%. Players, teams and scores stay.')) post({ op: 'clear' }, function (err) { if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = null; note = 'Setup forgotten.'; noteErr = false; } renderSetup(); if (window.renderAdminHome) renderAdminHome(); reload(); }); return; }
+    if (k === 'gready' || k === 'gspin' || k === 'gundo') {
+      if (k === 'gundo' && window.confirm && !window.confirm('Undo the spin? The ghost slot goes back to empty and you can spin again.')) return;
+      var o = k === 'gready' && window.ghostOdds ? window.ghostOdds(D()) : null;
+      post({ op: k === 'gready' ? 'ghostReady' : k === 'gspin' ? 'ghostSpin' : 'ghostUndo', odds: o ? o.list : [] }, function (err, j) {
+        if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = j.night; note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload(); }
+        renderSetup();
+      });
+      return;
+    }
     if (k === 'finish') { if (!window.confirm || window.confirm('Finish the night? This saves the team result and posts tonight’s rounds to the Round Log.')) post({ op: 'finish' }, function (err, j) { if (err) { note = err.message; noteErr = true; } else { note = 'Done. ' + j.posted + ' round' + (j.posted === 1 ? '' : 's') + ' posted' + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' already posted)' : '') + (j.teamSaved ? ', team result saved.' : '. No team result to save.'); noteErr = false; } renderSetup(); }); return; }
     if (!S) return;
     var c = calc();
@@ -417,6 +442,7 @@
     else if (k === 'ind') { if (v === 'low') S.low = !S.low; }
     else if (k === 'putt') S[v] = !S[v];
     else if (k === 'ghost') { S.ghost = !S.ghost; S.split = 0; S.asg = null; }
+    else if (k === 'gwhen') S.ghostWhen = v === 'end' ? 'end' : 'start';
     else if (k === 'amt') { var q = v.split(':'); S.amt[q[0]] = Math.max(1, Math.min(50, S.amt[q[0]] + Number(q[1]))); }
     else if (k === 'tie') S.tie = v;
     else if (k === 'tb') { var i = S.tb.indexOf(v); if (i >= 0) S.tb.splice(i, 1); else S.tb.push(v); }
