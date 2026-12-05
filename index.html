@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=198">
-<link rel="stylesheet" href="theme.css?v=198">
+<link rel="stylesheet" href="app.css?v=199">
+<link rel="stylesheet" href="theme.css?v=199">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=198"></script>
-<script src="app.js?v=198"></script>
-<script src="rules.js?v=198"></script>
+<script src="live.js?v=199"></script>
+<script src="app.js?v=199"></script>
+<script src="rules.js?v=199"></script>
 </head>
 <body>
 <header>
@@ -1780,7 +1780,7 @@ function tdOrder(td) {
 // player (Sum). Vegas numbers and Stableford points aren't strokes, so they stay as they are.
 function teamTp(td, t) {
   if (!td || !/net/i.test(td.scoring || '') || !t || !t.eligible) return null;
-  var k = { 'Min': 1, 'Max': 1, 'Alt-Min-Max': 1, 'Min-Max': 1, 'Avg': 1, 'Money Ball': 3, 'Sum': (t.players || []).length }[td.game];
+  var k = { 'Min': 1, 'Max': 1, 'Alt-Min-Max': 1, 'Min-Max': 1, 'Avg': 1, 'Sum': (t.players || []).length }[td.game];   // Dec 4 (Ty): Money Ball shows its raw total, not to par
   if (!k) return null;
   var par = 0, any = false, all = true;
   td.holes.forEach(function (h, i) {
@@ -2508,25 +2508,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=198"></script>
-<script src="settings.js?v=198"></script>
-<script src="admin.js?v=198"></script>
-<script src="flip.js?v=198"></script>
-<script src="match.js?v=198"></script>
-<script src="msg.js?v=198"></script>
-<script src="puttstand.js?v=198"></script>
-<script src="stats.js?v=198"></script>
-<script src="bios.js?v=198"></script>
-<script src="ctp.js?v=198"></script>
-<script src="fine.js?v=198"></script>
-<script src="tonight.js?v=198"></script>
-<script src="scorebar.js?v=198"></script>
-<script src="anim.js?v=198"></script>
-<script src="bbb.js?v=198"></script>
-<script src="hio.js?v=198"></script>
-<script src="setup.js?v=198"></script>
-<script src="earnings.js?v=198"></script>
-<script src="notif.js?v=198"></script>
+<script src="tee.js?v=199"></script>
+<script src="settings.js?v=199"></script>
+<script src="admin.js?v=199"></script>
+<script src="flip.js?v=199"></script>
+<script src="match.js?v=199"></script>
+<script src="msg.js?v=199"></script>
+<script src="puttstand.js?v=199"></script>
+<script src="stats.js?v=199"></script>
+<script src="bios.js?v=199"></script>
+<script src="ctp.js?v=199"></script>
+<script src="fine.js?v=199"></script>
+<script src="tonight.js?v=199"></script>
+<script src="scorebar.js?v=199"></script>
+<script src="anim.js?v=199"></script>
+<script src="bbb.js?v=199"></script>
+<script src="hio.js?v=199"></script>
+<script src="setup.js?v=199"></script>
+<script src="earnings.js?v=199"></script>
+<script src="notif.js?v=199"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
