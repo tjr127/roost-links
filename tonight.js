@@ -61,6 +61,34 @@
     var sub2 = (mine !== null ? 'You ' + mine + ' · ' : '') + (lead.length ? (lead.indexOf(y) >= 0 && lead.length === 1 ? 'you lead' : 'leading: ' + names(lead) + ' ' + best) : 'nobody finished yet');
     return tile('pot', 'Putting pot', '$<span data-fxnum="pot2" data-v="' + pc.pot + '">' + pc.pot + '</span> · ' + mode, sub2);
   }
+  // Putting side bets (Ty, Dec 4): casual nights set up with low putts and/or high putts ($ a man each). Only
+  // finished rounds count, a tie splits the pot, nothing carries over. On Scramble / Alt Shot the putts are the
+  // team's (every partner's row holds them), so teams compete and the winning team splits it.
+  function sideResult(d, k) {
+    var buy = potOf(d, k); if (!(buy > 0)) return null;
+    var hi = k === 'hputt', cfg = nightCfg(d), n = (d.cards || []).length, pot = buy * n;
+    var cardOf = function (nm) { return (d.cards || []).filter(function (c) { return c.name === nm; })[0]; };
+    var units = [];
+    if (cfg && oneBallFmt(cfg.fmt)) (cfg.teams || []).forEach(function (tm) { if (tm.length) units.push({ who: tm, label: tm.join(' & '), v: num(fieldOf(d, tm[0]).putts), fin: cardFin(cardOf(tm[0])) || !!d.posted }); });
+    else (d.cards || []).forEach(function (c) { units.push({ who: [c.name], label: c.name, v: num(fieldOf(d, c.name).putts), fin: cardFin(c) || !!d.posted }); });
+    var done = units.filter(function (u) { return u.fin && u.v !== null; });
+    var best = done.length ? (hi ? Math.max : Math.min).apply(null, done.map(function (u) { return u.v; })) : null;
+    var win = done.filter(function (u) { return u.v === best; });
+    var share = {}; win.forEach(function (u) { u.who.forEach(function (p) { share[p] = (share[p] || 0) + pot / win.length / u.who.length; }); });
+    return { k: k, hi: hi, buy: buy, pot: pot, units: units, best: best, win: win, share: share, nDone: done.length };
+  }
+  function sideTile(d, y, done, k) {
+    var r = sideResult(d, k); if (!r) return '';
+    var lab = r.hi ? 'High putts' : 'Low putts', mineU = r.units.filter(function (u) { return u.who.indexOf(y) >= 0; })[0];
+    var mine = mineU ? mineU.v : null, iWin = r.share[y] > 0, wl = r.win.map(function (u) { return u.label; });
+    if (done) {
+      var big = mine !== null ? mine + ' putts' : money(r.pot);
+      var sub = !r.win.length ? 'Nobody finished' : iWin ? (r.win.length > 1 ? 'Tie · you get ' + money(r.share[y]) : 'You won ' + money(r.share[y])) : names(wl) + (r.win.length > 1 ? ' split ' : ' won ') + money(r.pot) + ' with ' + r.best;
+      return tile('pot', lab, big, sub, iWin ? 'win' : '');
+    }
+    var sub2 = (mine !== null ? 'You ' + mine + ' · ' : '') + (r.win.length ? (iWin && r.win.length === 1 ? 'you lead' : (r.hi ? 'most' : 'fewest') + ': ' + names(wl) + ' ' + r.best) : 'counts once a round is finished');
+    return tile('pot', lab, money(r.pot), sub2);
+  }
   // Low net: rank by net to par so players on different holes compare fairly; final = posted/total net.
   function netTile(d, y, done) {
     var rows = (d.cards || []).map(function (c) {
@@ -111,6 +139,7 @@
       var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0];
       if (tr) add('team', mine && tr.winners.indexOf(mine) >= 0 ? tr.share : 0, bt);
     }
+    ['lputt', 'hputt'].forEach(function (k) { var r = sideResult(d, k); if (r) add(r.hi ? 'high putts' : 'low putts', r.share[y] || 0, r.buy); });
     var pc = d.putts;
     if (d.roundType !== 'Casual' && pc && pc.tonight) {
       var hi = pc.mode === 'High', pf = (d.field || []).filter(function (x) { return num(x.putts) !== null; });
@@ -228,8 +257,8 @@
         else out.push(tile('match', 'Your match', (my === null ? '–' : my) + ' – ' + (op === null ? '–' : op) + ' vs ' + e(opp), where + (lead ? ' · ' + lead : ''), my !== null && op !== null && my > op ? 'win' : ''));
       } else if (d.roundType === 'Casual') {
         // Dec 4: no matches on a casual night, so this spot shows what's being played for instead.
-        var pT = potOf(d, 'team') * (d.cards || []).length, pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length;
-        if (pT || pL) out.push(tile('team', 'Playing for', money(pT + pL), (pT ? money(potOf(d, 'team')) + ' a man · team' : '') + (pT && pL ? ' · ' : '') + (pL ? money(potOf(d, 'low')) + ' a man · low net' : ''), ''));
+        var pT = potOf(d, 'team') * (d.cards || []).length, pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length, pS = (potOf(d, 'lputt') + potOf(d, 'hputt')) * (d.cards || []).length;
+        if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), [pT ? money(potOf(d, 'team')) + ' a man · team' : '', pL ? money(potOf(d, 'low')) + ' a man · low net' : '', pS ? money(potOf(d, 'lputt') + potOf(d, 'hputt')) + ' a man · putts' : ''].filter(Boolean).join(' · '), ''));
         else out.push(tile('match', 'Your match', 'Casual round', ''));
       } else out.push(tile('match', 'Your match', 'No match tonight', ''));
       // Nov 24: your round so far, to par the Tour way (gross and net). Posted nights use the posted totals.
@@ -280,6 +309,7 @@
     out.push(bb || scoreT);
     if (d.roundType !== 'Casual') out.push(potLive(d, y, done));   // Nov 25 (Ty): casual rounds aren't part of the putting pot
     if (!teamOnly(d)) out.push(netTile(d, y, done));   // Dec 4: Scramble / Shamble / Alt Shot nights are team only
+    if (d.roundType === 'Casual') { out.push(sideTile(d, y, done, 'lputt')); out.push(sideTile(d, y, done, 'hputt')); }
     out.push(bb ? scoreT : (done ? '' : teeT) || '');
     if (!done && !y) out.push(teeT);
     if (y && done) out.push(nightTile(d, y));   // Dec 4: one total for the night's money

@@ -4,7 +4,7 @@
 // It applies only while Tonight still shows that night; a league night or any other date ignores it.
 //
 // cfg = { night, fmt: 'own'|'sha'|'scr'|'alt', hcp: 'net'|'gross', allow: 0..1 (handicap allowance),
-//         sides: 'none'|'fixed', game, count: 'net'|'stable', pots: { team, low }, tie: { team, low },
+//         sides: 'none'|'fixed', game, count: 'net'|'stable', pots: { team, low, lputt, hputt }, tie: { team, low },
 //         tb: ['putts'|'net'|'split', ...], teams: [[names], ...], thc: [team handicaps, Scramble only], by, at }
 //
 // What a save writes: Tonight B7 = Casual, B3 nine, A10:A25 players, B8 handicap % (blank = 100%; Tonight
@@ -114,7 +114,8 @@ function apiNight_(b) {
       var cfg = {
         night: agentNight_(t), fmt: fmt, hcp: hcp, allow: allow, sides: sides, game: game,
         count: stable ? 'stable' : 'net',
-        pots: { team: sides === 'none' ? 0 : nightNum_(pots.team, 0, 50, 5), low: fmt === 'own' ? nightNum_(pots.low, 0, 50, 0) : 0 },
+        pots: { team: sides === 'none' ? 0 : nightNum_(pots.team, 0, 50, 5), low: fmt === 'own' ? nightNum_(pots.low, 0, 50, 0) : 0,
+          lputt: nightNum_(pots.lputt, 0, 50, 0), hputt: nightNum_(pots.hputt, 0, 50, 0) },   // Dec 4: putting side bets, $ a man (0 = off)
         tie: { team: tie.team === 'split' ? 'split' : 'tb', low: 'split' },
         tb: tb.length ? tb : ['putts', 'split'],
         teams: teams, by: user.name, at: new Date().toISOString()

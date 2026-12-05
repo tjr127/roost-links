@@ -83,7 +83,8 @@
       sides: cfg ? cfg.sides : 'fixed', split: 0, game: cfg && cfg.game ? cfg.game : 'Min', more: false,
       count: cfg ? cfg.count : 'net',
       low: cfg ? cfg.pots.low > 0 : true,
-      amt: { team: cfg && cfg.pots.team ? cfg.pots.team : 5, low: cfg && cfg.pots.low ? cfg.pots.low : 5 },
+      amt: { team: cfg && cfg.pots.team ? cfg.pots.team : 5, low: cfg && cfg.pots.low ? cfg.pots.low : 5, lputt: cfg && cfg.pots.lputt ? cfg.pots.lputt : 1, hputt: cfg && cfg.pots.hputt ? cfg.pots.hputt : 1 },
+      lputt: !!(cfg && cfg.pots.lputt > 0), hputt: !!(cfg && cfg.pots.hputt > 0),
       tie: cfg ? cfg.tie.team : 'tb', tb: cfg ? cfg.tb.filter(function (x) { return x !== 'split'; }) : ['putts'],
       asg: null
     };
@@ -226,16 +227,31 @@
       return '<div class="su-ind' + (r[3] ? ' off' : '') + '"><span><b>' + e(r[1]) + '</b><small>' + e(r[2]) + '</small></span>' + sw('ind:' + r[0], on, r[1], r[3]) + '</div>';
     }).join('') + '</div><div class="su-fine">Garbage and CTP are switched on from their own Admin pages on the night.</div>';
   }
-  function moneyRows(c) {
+  // Dec 4 (Ty): putting side bets on a casual night. Low putts and/or high putts, each its own pot. Finished rounds
+  // only, a tie splits the pot, no carryover. Scramble / Alt Shot share putts, so the winning TEAM splits it.
+  function puttHow(c, hi) { return (oneBallFmt(c.fmt) ? (hi ? 'Most' : 'Fewest') + ' team putts, the team splits it' : (hi ? 'Most' : 'Fewest') + ' putts over the round takes it'); }
+  function moneyRows(c, noPutts) {
     var rows = [];
     if (c.sides !== 'none') rows.push({ id: 'team', name: 'Team · ' + (c.needsScore ? gn(c.game) : FMT[c.fmt]), how: splitName(c.split) + ' · ' + c.won.toLowerCase() + ' · on ' + c.word, payout: 'Winning team splits the pot' });
     if (c.low) rows.push({ id: 'low', name: c.gross ? 'Low gross' : 'Low net', how: 'Lowest ' + (c.gross ? 'gross' : 'net') + ' takes it', payout: 'Winner takes the pot' });
+    if (!noPutts) {
+      if (S.lputt) rows.push({ id: 'lputt', name: 'Low putts', how: puttHow(c, false) + ' · finished rounds only', payout: '' });
+      if (S.hputt) rows.push({ id: 'hputt', name: 'High putts', how: puttHow(c, true) + ' · finished rounds only', payout: '' });
+    }
     return rows;
   }
   function tbList() { var one = oneBallFmt(S.fmt); return (S.tie === 'tb' ? S.tb.filter(function (k) { return !(one && k === 'net'); }) : []).concat(['split']); }
+  function puttBets(c) {
+    var one = oneBallFmt(c.fmt);
+    return h('Putting side bets') + '<div class="card su-money">' + [['lputt', 'Low putts', false], ['hputt', 'High putts', true]].map(function (r) {
+      var on = !!S[r[0]];
+      return '<div class="su-mrow"><div class="su-mtop"><span><b>' + e(r[1]) + '</b><small>' + e(puttHow(c, r[2])) + '</small></span>' + sw('putt:' + r[0], on, r[1]) + '</div>' +
+        (on ? '<div class="su-mtop">' + stepper(r[0], S.amt[r[0]], 'a man') + '<span class="su-tie"><span>Tie:</span>' + pill('x', 'Split', true) + '</span></div>' : '') + '</div>';
+    }).join('') + '</div><div class="su-fine">Only finished rounds count. A tie splits the pot; nothing carries over' + (one ? '. Putts are the team\u2019s putts on its one ball.' : '.') + '</div>';
+  }
   function scrMoney(c) {
-    var rows = moneyRows(c);
-    if (!rows.length) return '<div class="card empty">No money games picked. Go back and add a team game or low net.</div>';
+    var rows = moneyRows(c, true);
+    if (!rows.length) return '<div class="card empty">No team or low net pot picked. Go back to add one, or use a putting side bet below.</div>' + puttBets(c);
     var out = '<div class="card su-money">' + rows.map(function (r) {
       return '<div class="su-mrow"><div class="su-mtop"><span><b>' + e(r.name) + '</b><small>' + e(r.payout) + '</small></span>' + stepper(r.id, S.amt[r.id], 'a man') + '</div>' +
         (r.id === 'team' ? '<div class="su-tie"><span>Teams tie:</span>' + pill('tie:tb', 'Tiebreak', S.tie === 'tb') + pill('tie:split', 'Split', S.tie === 'split') + '</div>'
@@ -253,6 +269,7 @@
         '<button type="button" class="su-link" data-su="tbmore" aria-expanded="' + !!S.tbMore + '">' + (S.tbMore ? 'Hide the ones that are coming' : 'What are the greyed-out ones?') + '</button>' +
         (S.tbMore ? '<div class="su-info soon" role="note"><b>Coming later</b><ul class="su-ol">' + ['card', 'playoff', 'ctp', 'coin', 'wheel'].map(function (k) { var T = TBINFO[k]; return '<li><b>' + e(T[0]) + '</b><span>' + T[1] + '</span></li>'; }).join('') + '</ul></div>' : '');
     }
+    out += puttBets(c);
     return out;
   }
   function scrReview(c) {
@@ -295,6 +312,8 @@
         '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : oneBallFmt(cfg.fmt) ? 'Net · team handicaps' + (cfg.thc ? ' ' + cfg.thc.join(' / ') : '') : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
         (cfg.game ? (oneBallFmt(cfg.fmt) ? '<div><span>Team pot</span><b>$' + cfg.pots.team + ' a man</b></div>' : '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man</b></div>') : '') +
         (cfg.pots.low ? '<div><span>Low net</span><b>$' + cfg.pots.low + ' a man</b></div>' : '') +
+        (cfg.pots.lputt ? '<div><span>Low putts</span><b>$' + cfg.pots.lputt + ' a man</b></div>' : '') +
+        (cfg.pots.hputt ? '<div><span>High putts</span><b>$' + cfg.pots.hputt + ' a man</b></div>' : '') +
         (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') + '</div>' +
         '<button type="button" class="en-save" data-su="start">Change the setup</button>' +
         '<button type="button" class="su-btn2" data-su="finish"' + (busy ? ' disabled' : '') + '>Finish the night: save results and post rounds</button>' +
@@ -332,7 +351,7 @@
   window.setupStatus = function () {
     var cfg = D().night;
     if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Set up a casual night';
-    return (FMT[cfg.fmt] || '') + (cfg.game && !oneBallFmt(cfg.fmt) ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '');
+    return (FMT[cfg.fmt] || '') + (cfg.game && !oneBallFmt(cfg.fmt) ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '') + (cfg.pots.lputt ? ' · $' + cfg.pots.lputt + ' low putts' : '') + (cfg.pots.hputt ? ' · $' + cfg.pots.hputt + ' high putts' : '');
   };
 
   function post(body, done) {
@@ -347,7 +366,7 @@
     if (c.sides !== 'none') { var a = asgOf(c); teams = c.split.map(function (sz, t) { return c.names.filter(function (x) { return a[x] === t; }); }); }
     var order = teams.length ? [].concat.apply([], teams) : c.names;
     var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: c.needsScore ? S.count : 'net',
-      pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0 }, tie: { team: S.tie }, tb: tbList() };
+      pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0, lputt: S.lputt ? S.amt.lputt : 0, hputt: S.hputt ? S.amt.hputt : 0 }, tie: { team: S.tie }, tb: tbList() };
     post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
       if (err) { note = err.message; noteErr = true; renderSetup(); return; }
       if (window.data) window.data.night = j.night;
@@ -379,6 +398,7 @@
     else if (k === 'more') S.more = !(S.more || TOP.indexOf(c.game) < 0);
     else if (k === 'count') S.count = v;
     else if (k === 'ind') { if (v === 'low') S.low = !S.low; }
+    else if (k === 'putt') S[v] = !S[v];
     else if (k === 'amt') { var q = v.split(':'); S.amt[q[0]] = Math.max(1, Math.min(50, S.amt[q[0]] + Number(q[1]))); }
     else if (k === 'tie') S.tie = v;
     else if (k === 'tb') { var i = S.tb.indexOf(v); if (i >= 0) S.tb.splice(i, 1); else S.tb.push(v); }

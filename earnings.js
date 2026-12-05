@@ -14,7 +14,7 @@
   // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
   function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
   var BUY = { net: 5, team: 5, putt: 1, season: 70 }, PUTT_START = '2026-11-12', SEASON_PAY = [180, 130, 80], PLAYOFF_POOL = 450;
-  var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
+  var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['sputt', 'Putting side bets'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
   var SEASON_SETTLED = false;   // the $70 entry is counted in Net only once the season and playoff prizes are paid (and added below)
   var TEAM_FIX = {};   // night -> { lowWins, teams: [{ players: 'A/B', score }] } for nights with no Team Log snapshot
   // Hand-entered rows { n, l, g, p, won, paid, gid }. Nov 20 CTP games were Ty testing (not counted).
@@ -88,6 +88,21 @@
         var share = {}; top.forEach(function (t) { var ps = String(t.players).split('/').map(function (p) { return p.trim(); }); ps.forEach(function (p) { share[p] = (share[p] || 0) + buyTeam * n / top.length / ps.length; }); });
         names.forEach(function (p) { add(x.night, x.label, 'team', p, share[p] || 0, buyTeam); });
       } else noTeam.push(x);
+      // Dec 4 (Ty): putting side bets on a casual night (low putts / high putts, $ a man each from the setup).
+      // Finished rounds only, a tie splits, no carryover; Scramble / Alt Shot: team putts, the winning team splits it.
+      if (cas) ['lputt', 'hputt'].forEach(function (k) {
+        var buy = Number((cfg.pots || {})[k]) || 0; if (!buy) return;
+        var maxT = Math.max.apply(null, f.map(function (r) { return num(r.thru) || 0; }));
+        var fin = function (r) { return r && num(r.putts) !== null && (num(r.thru) === null || num(r.thru) >= maxT); };
+        var units = oneBallFmt(cfg.fmt) ? (cfg.teams || []).filter(function (t) { return t.length; }).map(function (t) { return { who: t, r: by[t[0]] }; })
+          : names.map(function (p) { return { who: [p], r: by[p] }; });
+        units = units.filter(function (u) { return fin(u.r); });
+        if (!units.length) return;
+        var vs = units.map(function (u) { return num(u.r.putts); }), bv = (k === 'hputt' ? Math.max : Math.min).apply(null, vs);
+        var win = units.filter(function (u) { return num(u.r.putts) === bv; }), sh = {};
+        win.forEach(function (u) { u.who.forEach(function (p) { sh[p] = (sh[p] || 0) + buy * n / win.length / u.who.length; }); });
+        names.forEach(function (p) { add(x.night, x.label, 'sputt', p, sh[p] || 0, buy); });
+      });
       // nightly putting pot
       var pf = f.filter(function (r) { return num(r.putts) !== null; });
       if (!cas && x.night >= PUTT_START && pf.length) {
