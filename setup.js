@@ -420,7 +420,11 @@
     if (k === 'forget') { if (!window.confirm || window.confirm('Forget tonight’s setup? Handicaps go back to 100%. Players, teams and scores stay.')) post({ op: 'clear' }, function (err) { if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = null; note = 'Setup forgotten.'; noteErr = false; } renderSetup(); if (window.renderAdminHome) renderAdminHome(); reload(); }); return; }
     if (k === 'gready' || k === 'gspin' || k === 'gundo') {
       if (k === 'gundo' && window.confirm && !window.confirm('Undo the spin? The ghost slot goes back to empty and you can spin again.')) return;
-      var o = k === 'gready' && window.ghostOdds ? window.ghostOdds(D()) : null;
+      // Dec 5: right after an Undo the board feed can still hold the old draw (ghostOdds then returns nothing), so work
+      // the odds out on a copy with the ghost not drawn yet
+      var od = null;
+      if (k === 'gready') { var d0 = D(); od = {}; for (var dk in d0) od[dk] = d0[dk]; od.night = JSON.parse(JSON.stringify(d0.night || {})); if (od.night.ghost) { od.night.ghost.name = ''; od.night.ghost.spin = null; } }
+      var o = k === 'gready' && window.ghostOdds ? window.ghostOdds(od) : null;
       post({ op: k === 'gready' ? 'ghostReady' : k === 'gspin' ? 'ghostSpin' : 'ghostUndo', odds: o ? o.list : [] }, function (err, j) {
         if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = j.night; gLocal = j.night && j.night.ghost; gLocalAt = Date.now(); note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload(); }
         renderSetup();
