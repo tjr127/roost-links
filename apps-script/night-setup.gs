@@ -78,6 +78,10 @@ function apiNight_(b) {
       var cur = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
       var hasScores = t.getRange('E10:V25').getDisplayValues().some(function (r) { return r.some(function (x) { return x !== ''; }); });
       var same = cur.join('|') === players.join('|');
+      // Dec 4: changing only the teams reorders the players (the app lists them team by team). Same people, scores in:
+      // keep the rows where they are, so their scores stay with them.
+      var sameSet = cur.length === players.length && cur.slice().sort().join('|') === players.slice().sort().join('|');
+      if (!same && sameSet && hasScores) { players = cur; same = true; }
       var nineNow = String(t.getRange('B3').getDisplayValue());
       var nine = ['Front', 'Back', '18'].indexOf(String(b.nine)) >= 0 ? String(b.nine) : nineNow;
       if (hasScores && (!same || nine !== nineNow)) return { ok: false, error: 'Scores are already in for tonight, so the players and holes can\'t change. Clear tonight\'s scores first.' };
