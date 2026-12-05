@@ -35,7 +35,7 @@ body.mock { max-width: 390px; margin: 0 auto; padding: 0 12px 40px; }
 .ass-pl { width: 22px; flex: none; color: var(--muted); font-weight: 700; font-size: 14px; }
 .ass-tm { flex: 1; min-width: 0; }
 .ass-tm b { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
-.ass-tm small { display: flex; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ass-tm small { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ass-tm small .cur { color: var(--amber); font-weight: 700; }
 .ass-pt { text-align: right; flex: none; }
 .ass-pt b { display: block; font: 800 24px var(--num), sans-serif; color: var(--ink); line-height: 1; font-variant-numeric: tabular-nums; }
@@ -90,6 +90,7 @@ table.ass-hg td.w u.pop { color: var(--amber); }
 table.ass-hg tr.sb th small, table.ass-hg tr.sc th small { font-size: 10px; }
 table.ass-hg tr.sc th { vertical-align: top; padding-top: 0; }
 table.ass-hg tr.open td { padding-top: 4px; }
+.ass-tm small span { white-space: nowrap; }
 </style></head><body class="mock"><div class="mhead"><span class="logo"></span><span><b>Roost Golf</b><small>Nightly leaderboard</small></span></div><div id="app"></div>
 <script>/* ASS (Alt shot, Scramble, Shamble) scoring engine — prototype for the mock (Dec 5, 2026).
  * Rules (Ty): 4/6/8 players, two-man fixed teams, no ghost, 18 holes, net.
@@ -288,7 +289,7 @@ table.ass-hg tr.open td { padding-top: 4px; }
   function teamDetail(g, r, t) {
     var hc = r.hc[t], st = function (m) { var hs = Object.keys(m).filter(function (k) { return m[k]; }); return hs.length ? hs.map(function (k) { return k + (m[k] > 1 ? '×' + m[k] : m[k] < 0 ? ' (gives 1)' : ''); }).join(', ') : 'none'; };
     var line = function (lab, h18, h6, m) { return '<tr><th>' + lab + '</th><td>' + h18 + '</td><td>' + h6 + '</td><td class="hs">' + st(m) + '</td></tr>'; };
-    return '<div class="ass-det"><table class="ass-ht"><tr><th></th><th>Hcp</th><th>This six</th><th>Strokes on</th></tr>' +
+    return '<div class="ass-det"><table class="ass-ht"><tr><th></th><th>Hcp</th><th>Per six</th><th>Strokes on</th></tr>' +
       line('Alt shot', hc.alt.h18, hc.alt.h6, hc.alt.st) + line('Scramble', hc.scr.h18, hc.scr.h6, hc.scr.st) +
       hc.sha.map(function (x) { return line('Shamble · ' + esc(x.p), x.h18, x.h6, x.st); }).join('') + '</table>' +
       '<div class="ass-dn">Combined net so far: <b>' + r.tot[t] + '</b> (decides points still riding after 18)</div></div>';
