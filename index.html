@@ -895,7 +895,9 @@
       }, 'g') +
       row('Net', '', function (h) {
         var ct = cnt && h.n !== '' && cnt[h.hole] !== undefined && Number(h.n) === cnt[h.hole];
-        return '<td' + (ct ? ' class="cnt" title="Counted for the team"' : '') + '>' + (h.n !== '' ? '<span class="nb ' + netClass(h) + '">' + esc(h.n) + '</span>' : '') + '</td>';
+        // Dec 4 (Ty): same golf marks as the all-teams scorecard (circle birdie, double circle eagle, square bogey, double square double+)
+        var gk = { eagle: 'e2', birdie: 'b1', bogey: 'g1', double: 'g2' }[netClass(h)];
+        return '<td' + (ct ? ' class="cnt" title="Counted for the team"' : '') + '>' + (h.n !== '' ? (gk ? '<span class="gs ' + gk + '">' + esc(h.n) + '</span>' : esc(h.n)) : '') + '</td>';
       }, 'n') +
       (noStbf ? '' : row('STBF', '', function (h) { return '<td>' + esc(h.p) + '</td>'; }, 'p')) +
       row('Putts', 'putts', function (h) { return '<td' + (n(h.cz) ? ' class="cz" title="Cursed ' + esc(h.cz) + '-putt"' : '') + '>' + esc(h.pt) + (n(h.cz) ? '<span class="cz-sk" aria-label="cursed">\uD83D\uDC80</span>' : '') + '</td>'; }, 'pt') +
@@ -1019,8 +1021,8 @@
     } else {
       html += cardTable('', p.holes, [{ label: front.length ? 'Out' : 'In', holes: p.holes }], yv, noStbf, cnt);
     }
-    html += '<div class="legend"><span><span class="nb eagle"></span>Eagle or better</span><span><span class="nb birdie"></span>Birdie</span>' +
-      '<span><span class="nb bogey"></span>Bogey</span><span><span class="nb double"></span>Double or worse</span><span>• ' + (scrC ? 'team handicap stroke' : 'stroke received') + '</span>' + (cnt ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div>';
+    html += '<div class="legend tall-k"><span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span>' +
+      '<span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span><span>• ' + (scrC ? 'team handicap stroke' : 'stroke received') + '</span>' + (cnt ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div>';
     body.innerHTML = html;
   }
 

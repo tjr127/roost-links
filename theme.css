@@ -1850,3 +1850,6 @@ ul.su-ol { list-style: none; padding-left: 0; }
 .tdt + .tleg { margin: 8px 12px 10px; }
 table.sc td.cnt { position: relative; } table.sc td.cnt::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 3px; height: 3px; border-radius: 2px; background: var(--amber); }
 .legend .cnt-k { display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--amber); vertical-align: 3px; margin-right: 6px; }
+/* Dec 4 (Ty): Scorecards tab uses the same golf marks as the all-teams scorecard */
+table.sc .gs { min-width: 22px; height: 22px; line-height: 19px; font-weight: 700; }
+.legend.tall-k { flex-wrap: wrap; } .legend.tall-k span { white-space: nowrap; }
