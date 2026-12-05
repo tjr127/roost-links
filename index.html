@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=207">
-<link rel="stylesheet" href="theme.css?v=207">
+<link rel="stylesheet" href="app.css?v=208">
+<link rel="stylesheet" href="theme.css?v=208">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=207"></script>
-<script src="app.js?v=207"></script>
-<script src="rules.js?v=207"></script>
+<script src="live.js?v=208"></script>
+<script src="app.js?v=208"></script>
+<script src="rules.js?v=208"></script>
 </head>
 <body>
 <header>
@@ -1892,7 +1892,9 @@ var teamAll = { open: false, exp: {} };   // exp: team name -> its players' rows
 function teamAllHtml(td, o) {
   var low = tdLow(td.game, td.scoring), stab = td.scoring === 'Stableford';
   var short = function (n) { var sn = ((data && data.shortNames) || {})[n]; return sn || (n.length > 6 ? n.slice(0, 5) + '…' : n); };
-  var lab = function (t) { return (t.players || []).length ? t.players.map(function (p) { return (p.ghost ? '\ud83d\udc7b' : '') + short(p.name); }).join(' · ') : t.name; };
+  // Dec 5 (Ty): a ghost still to be spun for shows as "👻 ?" here too
+  var gq = function (t) { var g = data && data.roundType === 'Casual' && data.night && data.night.ghost; return !!(g && g.when === 'end' && !g.name && (td.teams || [])[g.team] === t); };
+  var lab = function (t) { return ((t.players || []).length ? t.players.map(function (p) { return (p.ghost ? '\ud83d\udc7b' : '') + short(p.name); }).join(' · ') : t.name) + (gq(t) ? ' · \ud83d\udc7b?' : ''); };
   var oneBall = !!(data && data.night && data.roundType === 'Casual' && td === data.teamDetail && oneBallFmt(data.night.fmt));
   var hasPl = function (t) { return !oneBall && (t.players || []).some(function (p) { return (p.scores || []).some(function (v) { return tdNum(v) !== null; }); }); };
   // Golf scorecard marks: circle = birdie, double circle = eagle or better, square = bogey, double square = double bogey or worse.
@@ -1934,7 +1936,7 @@ function teamAllHtml(td, o) {
     });
     out += (nine ? '<div class="tall-9' + (st ? ' back' : '') + '"><span>' + (st === 0 ? 'Front 9' : 'Back 9') + '</span>' + (st === 0 ? '@@ALLBTN@@' : '') + '</div>' + (st === 0 ? '@@HINT@@' : '') : '') + '<table class="tall">' + h + '</table>';
   }
-  var tots = o.list.map(function (t) { var r = o.rank[t.name]; return '<div class="tall-t"><span>' + (r ? esc(tdPlaceText(r)) : '–') + '</span><b>' + esc((t.players || []).length ? t.players.map(function (p) { return gName(p); }).join(' & ') : t.name) + ' <small>' + esc(lab(t)) + thcOf(t) + '</small></b><i>' + (t.eligible ? teamTotHtml(td, t) : '') + '</i></div>'; }).join('');
+  var tots = o.list.map(function (t) { var r = o.rank[t.name]; return '<div class="tall-t"><span>' + (r ? esc(tdPlaceText(r)) : '–') + '</span><b>' + esc(((t.players || []).length ? t.players.map(function (p) { return gName(p); }).join(' & ') : t.name) + (gq(t) ? ' & \ud83d\udc7b ?' : '')) + ' <small>' + esc(lab(t)) + thcOf(t) + '</small></b><i>' + (t.eligible ? teamTotHtml(td, t) : '') + '</i></div>'; }).join('');
   var anyPl = td.teams.some(hasPl), allOpen = anyPl && td.teams.filter(hasPl).every(function (t) { return teamAll.exp[t.name]; });
   var allBtn = anyPl ? '<button type="button" class="tall-p" id="tallpl" data-all="' + (allOpen ? '0' : '1') + '">' + (allOpen ? 'Close all' : 'Open all') + '</button>' : '';
   var hint = anyPl ? '<div class="tall-hint">Tap a team to see each player.</div>' : '';
@@ -2642,25 +2644,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=207"></script>
-<script src="settings.js?v=207"></script>
-<script src="admin.js?v=207"></script>
-<script src="flip.js?v=207"></script>
-<script src="match.js?v=207"></script>
-<script src="msg.js?v=207"></script>
-<script src="puttstand.js?v=207"></script>
-<script src="stats.js?v=207"></script>
-<script src="bios.js?v=207"></script>
-<script src="ctp.js?v=207"></script>
-<script src="fine.js?v=207"></script>
-<script src="tonight.js?v=207"></script>
-<script src="scorebar.js?v=207"></script>
-<script src="anim.js?v=207"></script>
-<script src="bbb.js?v=207"></script>
-<script src="hio.js?v=207"></script>
-<script src="setup.js?v=207"></script>
-<script src="earnings.js?v=207"></script>
-<script src="notif.js?v=207"></script>
+<script src="tee.js?v=208"></script>
+<script src="settings.js?v=208"></script>
+<script src="admin.js?v=208"></script>
+<script src="flip.js?v=208"></script>
+<script src="match.js?v=208"></script>
+<script src="msg.js?v=208"></script>
+<script src="puttstand.js?v=208"></script>
+<script src="stats.js?v=208"></script>
+<script src="bios.js?v=208"></script>
+<script src="ctp.js?v=208"></script>
+<script src="fine.js?v=208"></script>
+<script src="tonight.js?v=208"></script>
+<script src="scorebar.js?v=208"></script>
+<script src="anim.js?v=208"></script>
+<script src="bbb.js?v=208"></script>
+<script src="hio.js?v=208"></script>
+<script src="setup.js?v=208"></script>
+<script src="earnings.js?v=208"></script>
+<script src="notif.js?v=208"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
