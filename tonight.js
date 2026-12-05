@@ -7,6 +7,8 @@
  * Everything comes from the board feed; nothing is saved to the sheet.
  */
 (function () {
+  // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
+  function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function st(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (x) { return null; } }
   function num(s) { var n = parseFloat(s); return isNaN(n) ? null : n; }
@@ -142,7 +144,7 @@
   function fieldOf(d, n) { return (d.field || []).filter(function (x) { return x.player === n; })[0] || {}; }
   function teamSum(d, t, k) {
     // Scramble: every partner's row holds the team's number, so take it once (teams can be different sizes).
-    var c0 = nightCfg(d); if (c0 && c0.fmt === 'scr') { var f0 = (t.players || [])[0]; return f0 ? num(fieldOf(d, f0.name)[k]) : null; }
+    var c0 = nightCfg(d); if (c0 && oneBallFmt(c0.fmt)) { var f0 = (t.players || [])[0]; return f0 ? num(fieldOf(d, f0.name)[k]) : null; }
     var s = 0, ok = true; (t.players || []).forEach(function (p) { var v = num(fieldOf(d, p.name)[k]); if (v === null) ok = false; else s += v; }); return ok ? s : null; }
   function teamResult(d) {
     var td = d.teamDetail, teams = (td && td.teams) || []; if (!teams.length || !window.tdOrder) return null;
@@ -151,7 +153,7 @@
     // Ty, Nov 24: everyone on Tonight pays $5 once, even if the numbers put someone on two teams.
     var pot = potOf(d, 'team') * (d.cards || []).length, how = '', vals = {};
     var cfg = nightCfg(d), tbs = [['net', 'combined net'], ['putts', 'combined putts']];
-    if (cfg) tbs = (cfg.tie && cfg.tie.team === 'split' ? [] : (cfg.tb || [])).filter(function (x) { return x === 'putts' || (x === 'net' && cfg.fmt !== 'scr'); }).map(function (x) { return x === 'putts' ? ['putts', 'team putts'] : ['net', 'team net']; });
+    if (cfg) tbs = (cfg.tie && cfg.tie.team === 'split' ? [] : (cfg.tb || [])).filter(function (x) { return x === 'putts' || (x === 'net' && !oneBallFmt(cfg.fmt)); }).map(function (x) { return x === 'putts' ? ['putts', 'team putts'] : ['net', 'team net']; });
     tbs.forEach(function (k) {
       if (top.length < 2) return;
       var v = top.map(function (t) { return teamSum(d, t, k[0]); });
@@ -238,20 +240,20 @@
           var gt = fr && num(fr.gross) !== null ? num(fr.gross) : q.sg, nt = fr && num(fr.net) !== null ? num(fr.net) : null;
           var nd = (d.posted || fin) && nt !== null ? nt - q.pg : (q.nn ? q.sn - q.pn : null);
           var big = tpHtml(gt - q.pg, gt, fin) + ' <span class="tn-u">gross</span>' + (nd !== null ? ' · ' + tpHtml(nd, nt !== null ? nt : q.sn, fin) + ' <span class="tn-u">net</span>' : '');
-          scoreT = tile('score', (nightCfg(d) || {}).fmt === 'scr' ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Yet to Start');
+          scoreT = tile('score', oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Yet to Start');
         }
       }
       var c = T && T.confirmed, grp = c ? ((c.early || []).indexOf(y) >= 0 ? 'Early' : (c.late || []).indexOf(y) >= 0 ? 'Late' : '') : '';
       var card = (d.cards || []).filter(function (x) { return x.name === y; })[0], tees = card && card.tees ? e(card.tees) + ' tees' : '';
       if (grp) teeT = tile('tee', 'Tee time', grp + ' · ' + e((T.times || {})[grp] || ''), tees);
-      else if (tees) teeT = tile('tee', 'Tees', tees, card.hcp !== undefined && card.hcp !== '' ? ((nightCfg(d) || {}).fmt === 'scr' ? 'Team handicap ' : 'Course handicap ') + e(card.hcp) : '');
+      else if (tees) teeT = tile('tee', 'Tees', tees, card.hcp !== undefined && card.hcp !== '' ? (oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team handicap ' : 'Course handicap ') + e(card.hcp) : '');
     }
     var td = d.teamDetail, teams = (td && td.teams) || [];
     if (!teams.length || !(d.teams || []).length) out.push(teamTbd(d));
     else {
       var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y; }); })[0] : null;
       var game = e(((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());
-      if ((nightCfg(d) || {}).fmt === 'scr') game = (nightCfg(d).hcp === 'gross' ? 'Gross' : 'Net') + ' scramble';   // Dec 4 (Ty): Min reads as best ball
+      if (oneBallFmt((nightCfg(d) || {}).fmt)) game = (nightCfg(d).hcp === 'gross' ? 'Gross' : 'Net') + ((nightCfg(d) || {}).fmt === 'alt' ? ' alt shot' : ' scramble');   // Dec 4 (Ty): Min reads as best ball
       if (mine && window.tdOrder) {
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
         var mates = mine.players.map(function (p) { return p.name; }).filter(function (n) { return n !== y; });

@@ -11,6 +11,8 @@
  * Members only (data.standings); guests' buy-ins and wins still count in the pots.
  */
 (function () {
+  // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
+  function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
   var BUY = { net: 5, team: 5, putt: 1, season: 70 }, PUTT_START = '2026-11-12', SEASON_PAY = [180, 130, 80], PLAYOFF_POOL = 450;
   var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
   var SEASON_SETTLED = false;   // the $70 entry is counted in Net only once the season and playoff prizes are paid (and added below)
@@ -66,7 +68,7 @@
       var cas = x.type === 'Casual', cfg = cas ? (b.team && b.team.cfg) : null;
       if (cas && !cfg) return;
       var buyNet = cas ? Number((cfg.pots || {}).low) || 0 : BUY.net, buyTeam = cas ? Number((cfg.pots || {}).team) || 0 : BUY.team;
-      var tbKeys = cas ? ((cfg.tie || {}).team === 'split' ? [] : (cfg.tb || []).filter(function (k) { return (k === 'net' && cfg.fmt !== 'scr') || k === 'putts'; })) : ['net', 'putts'];
+      var tbKeys = cas ? ((cfg.tie || {}).team === 'split' ? [] : (cfg.tb || []).filter(function (k) { return (k === 'net' && !oneBallFmt(cfg.fmt)) || k === 'putts'; })) : ['net', 'putts'];
       // low net
       var nets = f.filter(function (r) { return num(r.net) !== null; }), low = Math.min.apply(null, nets.map(function (r) { return num(r.net); }));
       var nw = nets.filter(function (r) { return num(r.net) === low; }).map(function (r) { return r.player; });
@@ -78,7 +80,7 @@
         var top = tm.teams.filter(function (t) { return num(t.score) === best; });
         tbKeys.forEach(function (k) {
           if (top.length < 2) return;
-          var one = cas && cfg.fmt === 'scr';   // scramble: each partner's row holds the team's number, count it once
+          var one = cas && oneBallFmt(cfg.fmt);   // scramble: each partner's row holds the team's number, count it once
           var v = top.map(function (t) { var s = 0, ok = true; String(t.players).split('/').slice(0, one ? 1 : 99).forEach(function (p) { var q = by[p.trim()], z = q ? num(q[k]) : null; if (z === null) ok = false; else s += z; }); return ok ? s : null; });
           if (v.some(function (z) { return z === null; })) return;
           var m = Math.min.apply(null, v); top = top.filter(function (t, i) { return v[i] === m; });
