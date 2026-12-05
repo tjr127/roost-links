@@ -426,7 +426,9 @@
       if (k === 'gready') { var d0 = D(); od = {}; for (var dk in d0) od[dk] = d0[dk]; od.night = JSON.parse(JSON.stringify(d0.night || {})); if (od.night.ghost) { od.night.ghost.name = ''; od.night.ghost.spin = null; } }
       var o = k === 'gready' && window.ghostOdds ? window.ghostOdds(od) : null;
       post({ op: k === 'gready' ? 'ghostReady' : k === 'gspin' ? 'ghostSpin' : 'ghostUndo', odds: o ? o.list : [] }, function (err, j) {
-        if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = j.night; gLocal = j.night && j.night.ghost; gLocalAt = Date.now(); note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload(); }
+        if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = j.night; gLocal = j.night && j.night.ghost; gLocalAt = Date.now(); note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload();
+          // Dec 5: the first reload after a spin can get the board built just before it; look again so the drawn name shows
+          if (k !== 'gready') { setTimeout(reload, 15000); setTimeout(reload, 35000); } }
         renderSetup();
       });
       return;
