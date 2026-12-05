@@ -81,6 +81,11 @@
         var sx = tm && tm.six;
         if (sx && sx.won) (cfg.six || []).forEach(function (p) { add(x.night, x.label, 'team', p, Number(sx.won[p]) || 0, Number(sx.paid) || buyTeam * 3); });
         else noTeam.push(x);
+      } else if (cas && cfg.fmt === 'ass') {
+        // Dec 5 (Ty): ASS: most points takes the pot; the result was saved at Finish the night (won / paid a man).
+        var as = tm && tm.ass;
+        if (as && as.won) [].concat.apply([], cfg.teams || []).forEach(function (p) { add(x.night, x.label, 'team', p, Number(as.won[p]) || 0, Number(as.paid) || buyTeam); });
+        else noTeam.push(x);
       } else if (tm && tm.teams && tm.teams.length) {
         var sc = tm.teams.map(function (t) { return num(t.score); }).filter(function (v) { return v !== null; }), low = tm.game && window.teamLowWins ? window.teamLowWins(tm.game, tm.scoring) : tm.lowWins !== false, best = low ? Math.min.apply(null, sc) : Math.max.apply(null, sc);
         var top = tm.teams.filter(function (t) { return num(t.score) === best; });

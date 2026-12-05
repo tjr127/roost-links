@@ -136,12 +136,17 @@ function altHoles_(holesIn, teams, canon, curseOn) {
 function scrAgentHoles_(ss, holesIn, swings, names, lower, alias, curseOn) {
   try {
     var cfg = nightCfgNow_(ss);
-    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt') || !cfg.teams || !cfg.teams.length) return holesIn;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass') || !cfg.teams || !cfg.teams.length) return holesIn;
     var canon = function (n) {
       var k = String(n || '').trim().toLowerCase(), r = lower.indexOf(k);
       if (r < 0 && alias[k]) r = lower.indexOf(alias[k]);
       return r < 0 ? '' : names[r];
     };
+    if (cfg.fmt === 'ass') {
+      // Dec 5 (Ty): ASS = Alt Shot on holes 1-6, Scramble on 7-12, own ball (Shamble) on 13-18.
+      var inR = function (a, b) { return (holesIn || []).filter(function (h) { var n = Number(h.hole); return n >= a && n <= b; }); };
+      return altHoles_(inR(1, 6), cfg.teams, canon, curseOn).concat(scrHoles_(inR(7, 12), swings, cfg.teams, canon, curseOn), inR(13, 18));
+    }
     return cfg.fmt === 'alt' ? altHoles_(holesIn, cfg.teams, canon, curseOn) : scrHoles_(holesIn, swings, cfg.teams, canon, curseOn);
   } catch (e) { console.error(e); return holesIn; }
 }
@@ -186,11 +191,13 @@ function scrWriteHcps_(t, teams, alt) {
 }
 function scrClearHcps_(t) { if (t.getMaxColumns() >= 32) t.getRange('AF8:AF25').clearContent(); }
 
-/** Teammates of a player on a Scramble or Alt Shot night (including himself); null on any other night. */
-function scrMates_(name) {
+/** Teammates of a player on a Scramble or Alt Shot night (including himself); null on any other night.
+ *  ASS (Dec 5): only on holes 1-12 (alt shot and scramble); the shamble holes are each man's own. */
+function scrMates_(name, hole) {
   try {
     var cfg = nightCfgNow_();
-    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt')) return null;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass')) return null;
+    if (cfg.fmt === 'ass' && !(Number(hole) >= 1 && Number(hole) <= 12)) return null;
     for (var k = 0; k < (cfg.teams || []).length; k++) if (cfg.teams[k].indexOf(String(name)) >= 0) return cfg.teams[k];
   } catch (e) { console.error(e); }
   return null;

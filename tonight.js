@@ -145,8 +145,9 @@
       add('low net', lw.indexOf(y) >= 0 ? bl * n / lw.length : 0, bl);
     }
     var bt = potOf(d, 'team'), td = d.teamDetail, teams = (td && td.teams) || [];
-    var sxm = window.sixCalc ? sixCalc(d) : null;
+    var sxm = window.sixCalc ? sixCalc(d) : null, asm = window.assCalc ? assCalc(d) : null;
     if (sxm && bt > 0 && sxm.order.indexOf(y) >= 0) add('six-six-six', sxm.won[y] || 0, sxm.paid);
+    else if (asm && bt > 0 && y in asm.won) add('ASS', asm.won[y] || 0, asm.paid);
     else if (bt > 0 && teams.length && (d.teams || []).length) {
       var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0];
       if (tr) add('team', (mine && tr.winners.indexOf(mine) >= 0 ? tr.share : 0) + ghostShare(d, tr, y), bt);
@@ -198,6 +199,29 @@
     else if (cur.lead < 0) st = 'With ' + e(mate) + ' · all square thru ' + cur.thru;
     else st = 'With ' + e(mate) + ' · ' + (cur.lead === m ? 'up ' : 'down ') + Math.abs(cur.tot[0] - cur.tot[1]) + ' thru ' + cur.thru;
     return tile('team', 'Six-six-six', big, st + (sx.amt ? ' · ' + money(cur.stake) + ' pot' : '') + (rec ? ' · ' + rec : ''), m >= 0 && cur.thru && cur.lead === m ? 'win' : '');
+  }
+  // Dec 5 (Ty): ASS (ass.js). Team tile: your pair's place and points (final: place and who won); strokes this six.
+  function assFr(v) { var w = Math.floor(v + 1e-9), f = Math.round((v - w) * 4); var s = ['', '\u00bc', '\u00bd', '\u00be'][f]; return (w || !s ? String(w) : '') + s; }
+  function assTile(r, y, done) {
+    var t = -1; r.teams.forEach(function (tm, i) { if (tm.indexOf(y) >= 0) t = i; });
+    var sn = function (tm) { return tm.map(e).join(' / '); };
+    if (t < 0) { var ld = r.order[0]; return tile('team', 'ASS', r.thru ? sn(r.teams[ld]) + ' \u00b7 ' + assFr(r.pts[ld]) + ' pts' : 'Not started', r.teams.length + ' teams'); }
+    var mate = r.teams[t].filter(function (p) { return p !== y; })[0];
+    var place = r.order.filter(function (u) { return r.pts[u] > r.pts[t] + 1e-9; }).length + 1, tie = r.order.filter(function (u) { return Math.abs(r.pts[u] - r.pts[t]) < 1e-9; }).length > 1;
+    var big = (r.thru ? (tie ? 'T' : '') + ord(String(place)) + ' \u00b7 ' : '') + assFr(r.pts[t]) + ' pts';
+    if (done && r.winners) {
+      var won = r.winners.indexOf(t) >= 0;
+      return tile('team', 'ASS', big, won ? 'You and ' + e(mate) + ' won' + (r.winners.length > 1 ? ' (split)' : '') : 'Won by ' + r.winners.map(function (u) { return sn(r.teams[u]); }).join(' & '), won ? 'win' : '');
+    }
+    var others = r.pts.filter(function (v, u) { return u !== t; }), best = Math.max.apply(null, others), diff = r.pts[t] - best;
+    var sub = !r.thru ? 'With ' + e(mate) : diff > 1e-9 ? 'Up ' + assFr(diff) + ' on 2nd' : diff < -1e-9 ? 'Down ' + assFr(-diff) + ' on the lead' : 'Tied for the lead';
+    return tile('team', 'ASS \u00b7 with ' + e(mate), big, sub, diff > 1e-9 ? 'win' : '');
+  }
+  function assStrokes(r, y) {
+    var t = -1; r.teams.forEach(function (tm, i) { if (tm.indexOf(y) >= 0) t = i; }); if (t < 0 || r.gross || r.done) return '';
+    var si = r.seg, hc = r.hc[t];
+    if (si < 2) { var h = si === 0 ? hc.alt : hc.scr; return tile('tee', 'Strokes this six', String(h.h6), (si === 0 ? 'Alt shot' : 'Scramble') + ' team hcp ' + h.h18 + ' \u00b7 a third each six'); }
+    return tile('tee', 'Strokes this six', hc.sha.map(function (x) { return e(x.p) + ' ' + x.h6; }).join(' \u00b7 '), 'Shamble ' + Math.round(r.sha * 100) + '% \u00b7 a third each six');
   }
   function nightCfg(d) { return d && d.roundType === 'Casual' && d.night ? d.night : null; }
   function potOf(d, k) { var c = nightCfg(d); if (c) return Number((c.pots || {})[k]) || 0; return d.roundType === 'Casual' ? 0 : BUYIN; }
@@ -296,7 +320,7 @@
       } else if (d.roundType === 'Casual') {
         // Dec 4: no matches on a casual night, so this spot shows what's being played for instead.
         var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : 1), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length, pS = (potOf(d, 'lputt') + potOf(d, 'hputt')) * (d.cards || []).length;
-        if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), [pT ? (sixOn(d) ? money(potOf(d, 'team') * 3) + ' a man on the sixes' : money(potOf(d, 'team')) + ' a man · team') : '', pL ? money(potOf(d, 'low')) + (sixOn(d) ? ' low net' : ' a man · low net') : '', pS ? money(potOf(d, 'lputt') + potOf(d, 'hputt')) + ' a man · putts' : ''].filter(Boolean).join(' · '), ''));
+        if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), [pT ? (sixOn(d) ? money(potOf(d, 'team') * 3) + ' a man on the sixes' : money(potOf(d, 'team')) + ' a man · ' + ((nightCfg(d) || {}).fmt === 'ass' ? 'most points wins' : 'team')) : '', pL ? money(potOf(d, 'low')) + (sixOn(d) ? ' low net' : ' a man · low net') : '', pS ? money(potOf(d, 'lputt') + potOf(d, 'hputt')) + ' a man · putts' : ''].filter(Boolean).join(' · '), ''));
         else out.push(tile('match', 'Your match', 'Casual round', ''));
       } else out.push(tile('match', 'Your match', 'No match tonight', ''));
       // Nov 24: your round so far, to par the Tour way (gross and net). Posted nights use the posted totals.
@@ -316,8 +340,9 @@
       else if (tees) teeT = tile('tee', 'Tees', tees, card.hcp !== undefined && card.hcp !== '' ? (oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team handicap ' : 'Course handicap ') + e(card.hcp) : '');
     }
     var td = d.teamDetail, teams = (td && td.teams) || [];
-    var sx = window.sixCalc ? sixCalc(d) : null;
+    var sx = window.sixCalc ? sixCalc(d) : null, ar = window.assCalc ? assCalc(d) : null;
     if (sx) out.push(sixTile(sx, y, done));
+    else if (ar) { out.push(assTile(ar, y, done)); var ast = assStrokes(ar, y); if (ast) teeT = ast; }
     else if (!teams.length || !(d.teams || []).length) out.push(teamTbd(d));
     else {
       var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0] : null;

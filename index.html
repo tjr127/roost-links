@@ -229,13 +229,14 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=214">
-<link rel="stylesheet" href="theme.css?v=214">
+<link rel="stylesheet" href="app.css?v=215">
+<link rel="stylesheet" href="theme.css?v=215">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=214"></script>
-<script src="six.js?v=214"></script>
-<script src="app.js?v=214"></script>
-<script src="rules.js?v=214"></script>
+<script src="live.js?v=215"></script>
+<script src="six.js?v=215"></script>
+<script src="ass.js?v=215"></script>
+<script src="app.js?v=215"></script>
+<script src="rules.js?v=215"></script>
 </head>
 <body>
 <header>
@@ -2049,12 +2050,101 @@ function sixHtml(d, sx) {
         (lowOn ? '<td' + cls(r.low) + '>' + sg$(r.low) + '</td><td' + cls(r.tot) + '><b>' + sg$(r.tot) + '</b></td>' : '') + '</tr>';
     }).join('') + '</table><div class="six-st">' + note + '</div></div>';
 }
+// Dec 5 (Ty): ASS board (ass.js): Alt shot › Scramble › Shamble progress, the Points card (opens with what's up on the
+// next tee, then each team's points per six, combined net and, at the end, money per man; tap a team for its strokes)
+// and a hole-by-hole grid per six. Design: project doc ass-format.md (mockup refined with Gemini).
+window.assUi = window.assUi || { team: -1, seg: null };
+function assFr(v) { var w = Math.floor(v + 1e-9), f = Math.round((v - w) * 4); var s = ['', '¼', '½', '¾'][f]; return (w || !s ? String(w) : '') + s; }
+function assHtml(d, r) {
+  var meN = you(), U = window.assUi, SEGN = ['Alt shot', 'Scramble', 'Shamble'];
+  var $ = function (v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); };
+  var tname = function (tm) { return tm.map(function (p) { return p === meN ? '<span class="me">' + esc(p) + '</span>' : esc(p); }).join(' &amp; '); };
+  var short = function (tm) { return tm.map(function (p) { return esc(p.length > 6 ? p.slice(0, 5) + '.' : p); }).join(' / '); };
+  var teams = r.teams, T = teams.length, si0 = U.seg === null || U.seg === undefined ? r.seg : U.seg;
+  var steps = '<div class="card ass-game"><div class="ass-steps">' + r.segs.map(function (sg, i) {
+    var st = r.done || i < r.seg ? 'done' : i === r.seg ? 'now' : 'next';
+    return '<span class="ass-step ' + st + '">' + (st === 'done' ? '✓ ' : '') + sg.name + '<small>' + sg.from + '–' + sg.to + '</small></span>';
+  }).join('<span class="ass-arr" aria-hidden="true">›</span>') + '</div></div>';
+  var lastLine = function () {
+    var last = r.rows[r.thru - 1]; if (!last) return '';
+    var who = function (w) { return w.map(function (t) { return short(teams[t]); }).join(' & '); };
+    var one = function (res, lab) { return res.push ? lab + 'pushed (' + (res.win.length === T ? 'all tied' : res.win.length + ' tied') + ')' : lab + who(res.win) + ' +' + assFr(res.each) + (res.win.length > 1 ? ' each' : ''); };
+    return 'Hole ' + last.n + ': ' + (last.seg < 2 ? one(last.res, '') : one(last.ind, 'best ball ') + ' · ' + one(last.tm, 'team '));
+  };
+  var tee = '';
+  if (!r.done) {
+    var n = r.thru + 1, si = n <= 6 ? 0 : n <= 12 ? 1 : 2, rb = r.riding.best, rt = r.riding.team, bv = 1 + rb, tv = 1 + rt, tot = si < 2 ? tv : bv + tv;
+    var par = (r.rows[n - 1] || {}).par;
+    var ride = si < 2 ? (rt ? ' (<b>' + assFr(rt) + ' riding</b>)' : '') : (rb || rt ? ' (<b>' + [rb ? assFr(rb) + ' riding on best ball' : '', rt ? assFr(rt) + ' on team total' : ''].filter(Boolean).join(', ') + '</b>)' : '');
+    tee = '<div class="ass-tee"><span class="ass-tk">On the tee · Hole ' + n + (par ? ' · Par ' + par : '') + ' · ' + SEGN[si] + '</span>' +
+      '<span class="ass-tb">' + assFr(tot) + ' pt' + (tot === 1 ? '' : 's') + ' up</span><span class="ass-ts">' + (si < 2 ? 'to the best team net' : assFr(bv) + ' for best ball · ' + assFr(tv) + ' for team total') + ride + '</span>' +
+      (r.thru ? '<div class="ass-last">' + lastLine() + '</div>' : '') + '</div>';
+  }
+  var stk = function (m) { var hs = Object.keys(m).filter(function (k) { return m[k]; }); return hs.length ? hs.map(function (k) { return k + (m[k] > 1 ? '×' + m[k] : m[k] < 0 ? ' (gives ' + (-m[k]) + ')' : ''); }).join(', ') : 'none'; };
+  var detail = function (t) {
+    var hc = r.hc[t], line = function (lab, h18, h6, m) { return '<tr><th>' + lab + '</th><td>' + h18 + '</td><td>' + h6 + '</td><td class="hs">' + stk(m) + '</td></tr>'; };
+    return '<div class="ass-det"><table class="ass-ht"><tr><th></th><th>Hcp</th><th>Per six</th><th>Strokes on</th></tr>' +
+      line('Alt shot', hc.alt.h18, hc.alt.h6, hc.alt.st) + line('Scramble', hc.scr.h18, hc.scr.h6, hc.scr.st) +
+      hc.sha.map(function (x) { return line('Shamble · ' + esc(x.p), x.h18, x.h6, x.st); }).join('') + '</table>' +
+      '<div class="ass-dn">Combined net' + (r.done ? '' : ' so far') + ': <b>' + r.tot[t] + '</b> · team putts ' + r.putts[t] + '</div></div>';
+  };
+  var top = Math.max.apply(null, r.pts);
+  var rows = r.order.map(function (t) {
+    var tie = r.order.filter(function (u) { return Math.abs(r.pts[u] - r.pts[t]) < 1e-9; }).length > 1, place = r.order.filter(function (u) { return r.pts[u] > r.pts[t] + 1e-9; }).length + 1;
+    var segs = r.segPts[t].map(function (v, k) { return '<span class="' + (k === r.seg && !r.done ? 'cur' : '') + '">' + ['Alt', 'Scr', 'Sha'][k] + ' ' + (r.thru >= r.segs[k].from ? assFr(v) : '–') + '</span>'; }).join('') +
+      (r.left && r.left.to.indexOf(t) >= 0 ? '<span class="cur">Low net +' + assFr(r.left.pts / r.left.to.length) + '</span>' : '');
+    var win = r.done && r.winners && r.winners.indexOf(t) >= 0, lead = !r.done && r.thru && Math.abs(r.pts[t] - top) < 1e-9;
+    var pay = r.done && r.pot ? (win ? '+' + $(r.pot / r.winners.length / 2 - r.amt) : '−' + $(r.amt)) + ' a man' : '';
+    return '<button type="button" class="ass-row' + (win || lead ? ' w' : '') + (U.team === t ? ' open' : '') + '" data-ass-team="' + t + '" aria-expanded="' + (U.team === t) + '"><span class="ass-pl">' + (r.thru ? (tie ? 'T' : '') + place : '') + '</span>' +
+      '<span class="ass-tm"><b>' + tname(teams[t]) + '</b><small>' + segs + (r.thru ? '<span class="net">Net ' + r.tot[t] + '</span>' : '') + '</small></span>' +
+      '<span class="ass-pt"><b>' + assFr(r.pts[t]) + '</b><small>' + (pay || 'pts') + '</small></span></button>' + (U.team === t ? detail(t) : '');
+  }).join('');
+  var foot;
+  if (r.done) {
+    var s = [];
+    if (r.left) s.push('<b>' + assFr(r.left.pts) + ' pt' + (r.left.pts === 1 ? '' : 's') + '</b> still riding after 18 went to ' + r.left.to.map(function (t) { return short(teams[t]); }).join(' & ') + ' (lowest combined net, ' + r.left.total + ').');
+    if (r.pot && r.winners) s.push(r.winners.map(function (t) { return short(teams[t]); }).join(' & ') + (r.winners.length > 1 ? ' split' : ' take') + ' the ' + $(r.pot) + ' pot (' + $(r.pot / r.winners.length / 2) + ' a man)' + (r.tbUsed && r.tbUsed !== 'split' ? ' on ' + (r.tbUsed === 'putts' ? 'low team putts' : 'low combined net') : '') + '. Money shown is per man, net of his $' + r.amt + '.');
+    foot = s.join(' ');
+  } else foot = 'Net = team net on 1–12 plus both partners’ nets on 13–18. Lowest Net takes any points still riding after 18. Tap a team for its strokes.';
+  var stand = '<div class="card ass-st">' + tee + '<div class="six-h"><span>' + (r.done ? 'Final' : 'Points') + '</span><small>' + (r.done ? 'All 18' : r.thru ? 'Thru ' + r.thru : 'Not started') + '</small></div>' + rows + '<div class="six-st">' + foot + '</div></div>';
+  // hole-by-hole grid for one six
+  var si2 = si0, sg = r.segs[si2];
+  var dots = function (k) { return k > 0 ? '<u class="pop">' + new Array(k + 1).join('•') + '</u>' : k < 0 ? '<u class="pop give">+' + (-k) + '</u>' : ''; };
+  var tStk = function (t, hn) { var hc = r.hc[t]; return si2 === 0 ? hc.alt.st[hn] : si2 === 1 ? hc.scr.st[hn] : hc.sha[0].st[hn] + hc.sha[1].st[hn]; };
+  var bbStk = function (t, row) { var pn = row.pnet[t], j = pn[0] <= pn[1] ? 0 : 1; return r.hc[t].sha[j].st[row.n]; };
+  var cell = function (v, res, t, k) { var won = res && !res.push && res.win.indexOf(t) >= 0; return '<td class="' + (won ? 'w' : '') + '">' + dots(k) + (v === null || v === undefined ? '' : v) + (won ? '<i>+' + assFr(res.each) + '</i>' : '') + '</td>'; };
+  var push = function (res, n2, what) { return res.push ? what + ' pushed ↳ ' + assFr(res.value) + ' pt' + (res.value > 1 ? 's' : '') + ' to ' + (n2 > 18 ? 'low net after 18' : 'hole ' + n2 + (n2 === 13 || what !== 'Push' ? ' ' + (what === 'Best ball' ? 'best ball' : 'team total') : '')) : ''; };
+  var body = r.rows.slice(sg.from - 1, sg.to).map(function (row) {
+    var hh = '<th><b>' + row.n + '</b><small>Par ' + row.par + '</small></th>';
+    if (row.open) return '<tr class="open">' + hh + teams.map(function (tm, t) { return '<td>' + dots(tStk(t, row.n)) + '</td>'; }).join('') + '</tr>';
+    if (si2 < 2) return '<tr>' + hh + teams.map(function (tm, t) { return cell(row.net[t], row.res, t, tStk(t, row.n)); }).join('') + '</tr>' +
+      (row.res.push ? '<tr class="push"><td colspan="' + (T + 1) + '">' + push(row.res, row.n + 1, 'Push') + '</td></tr>' : '');
+    var notes = [push(row.ind, row.n + 1, 'Best ball'), push(row.tm, row.n + 1, 'Team total')].filter(Boolean).join('. ');
+    return '<tr class="sb"><th><b>' + row.n + '</b><small>Best ball</small></th>' + teams.map(function (tm, t) { return cell(row.best[t], row.ind, t, bbStk(t, row)); }).join('') + '</tr>' +
+      '<tr class="sc"><th><small>Team total</small></th>' + teams.map(function (tm, t) { return cell(row.comb[t], row.tm, t, tStk(t, row.n)); }).join('') + '</tr>' +
+      (notes ? '<tr class="push"><td colspan="' + (T + 1) + '">' + notes + '</td></tr>' : '');
+  }).join('');
+  var grid = '<div class="card ass-holes"><div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + ' · ' + sg.name + '</span><small>' + (si2 === r.seg && !r.done ? 'Now' : '') + '</small></div>' +
+    '<div class="ass-tabs" role="tablist">' + r.segs.map(function (x, k) { return '<button type="button" role="tab" aria-selected="' + (k === si2) + '" data-ass-seg="' + k + '" class="' + (k === si2 ? 'on' : '') + '">' + x.name + '</button>'; }).join('') + '</div>' +
+    '<table class="ass-hg"><tr><th>Hole</th>' + teams.map(function (tm) { return '<th>' + short(tm) + '</th>'; }).join('') + '</tr>' + body + '</table>' +
+    '<div class="ass-key">Net scores; the shaded cell took the point. • = a stroke on that hole' + (si2 === 2 ? ' (best ball row: the player who made it; team total row: both partners)' : '') + '.</div></div>';
+  return steps + stand + grid;
+}
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('[data-ass-team],[data-ass-seg]'); if (!b) return;
+  var U = window.assUi;
+  if (b.hasAttribute('data-ass-seg')) U.seg = Number(b.getAttribute('data-ass-seg'));
+  else { var t = Number(b.getAttribute('data-ass-team')); U.team = U.team === t ? -1 : t; }
+  if (window.assLastD) try { renderTeams(window.assLastD); } catch (x) { console.error(x); }
+});
 function renderTeams(d) {
   try { teamPostedCheck(d); } catch (x) { console.error(x); }
   var td = d.teamDetail, listEl = document.getElementById('teamlist'), det = document.getElementById('teamdetail');
   var info = document.getElementById('gameinfo');
   var sx = window.sixCalc ? sixCalc(d) : null;
   if (sx) { det.className = 'hide'; listEl.className = ''; info.className = ''; listEl.innerHTML = sixHtml(d, sx); return; }
+  var ar = window.assCalc ? assCalc(d) : null;
+  if (ar) { window.assLastD = d; det.className = 'hide'; listEl.className = ''; info.className = ''; listEl.innerHTML = assHtml(d, ar); return; }
   if (!td || !td.teams.length || !(d.teams || []).length) {
     det.className = 'hide'; listEl.className = ''; info.className = '';
     // Nov 25 (Ty): game picked but no teams yet → the game card above shows its rules; teams come on league night.
@@ -2564,14 +2654,27 @@ function renderField() {
     var g = d.teamGame || {};
     var tdx = d.teamDetail || {};
     // Dec 4: a night set up in Admin > Night setup names its format here (Shamble) and explains it.
-    var ncf = d.night && (d.night.fmt === 'sha' || oneBallFmt(d.night.fmt)) ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + (g.game === 'Min' ? 'best ball' : g.game), gDesc = g.desc || '', gPre = '', gSub = '';
+    var ncf = d.night && (d.night.fmt === 'sha' || d.night.fmt === 'ass' || oneBallFmt(d.night.fmt)) ? d.night : null, gTitle = (g.scoring ? g.scoring + ' ' : '') + (g.game === 'Min' ? 'best ball' : g.game), gDesc = g.desc || '', gPre = '', gSub = '';
     if (ncf && g.game) {
       var ncNet = ncf.hcp !== 'gross', ncPct = Math.round((ncf.allow || 1) * 100), ncPot = ncf.pots && ncf.pots.team, ncTb = ncf.tb || [];
       var ncTie = (ncf.tie && ncf.tie.team) === 'split' ? 'A tie splits the pot.' :
         'A tie goes to ' + ncTb.map(function (k) { return k === 'putts' ? 'the team with fewer putts' : k === 'net' ? 'the lower team net total' : k === 'split' ? 'a split pot' : ''; }).filter(Boolean).join(', then ') + '.';
       var ncTeams = (tdx.teams || []).filter(function (t) { return (t.players || []).length; }), ncSz = ncTeams.map(function (t) { return t.players.length; });
       var ncHoles = (tdx.holes || []).length || 18;
-      if (ncf.fmt === 'alt') {
+      if (ncf.fmt === 'ass') {
+        // Dec 5 (Ty): ASS = Alt shot 1-6, Scramble 7-12, Shamble 13-18, points a hole (ass.js).
+        var asP = Math.round((Number(ncf.sha) || 0.85) * 100), asT = (ncf.teams || []).length;
+        gTitle = 'ASS';
+        gSub = (ncNet ? 'Net' : 'Gross') + ' \u00b7 alt shot, scramble, shamble' + (asT ? ' \u00b7 ' + asT + ' teams' : '') + (ncPot ? ' \u00b7 $' + ncPot + ' a man' : '');
+        gDesc = 'Fixed pairs. Holes 1\u20136 alt shot, 7\u201312 scramble, 13\u201318 shamble. Points every hole; most points takes the pot.';
+        gPre = '<div class="rl-sec"><p><b>How ASS works</b></p>' +
+          '<p>1. <b>Holes 1\u20136, alt shot:</b> partners take turns hitting one ball. <b>Holes 7\u201312, scramble:</b> both hit, the pair plays the better ball. One score per pair. <b>1 point a hole</b> to the best team net.</p>' +
+          '<p>2. <b>Holes 13\u201318, shamble:</b> best drive, then everyone plays his own ball in. <b>2 points a hole:</b> 1 for the best single net score (best ball), 1 for the best two-man net total (team total).</p>' +
+          '<p>3. Ties: two teams tied for best split the point' + (asT === 2 ? ' (with only two teams tonight, every tie pushes)' : ' (with only two teams in the game it pushes)') + '; three or more tied push. A pushed point rides to the next hole, like skins: on 1\u201312 onto the next point (and out of hole 12 onto hole 13\u2019s team total); in the shamble best ball rides to the next best ball and team total to the next team total. A split splits everything riding on it.</p>' +
+          '<p>4. Points still riding after 18 go to the team with the lowest combined net (team net on 1\u201312 plus both partners\u2019 nets on 13\u201318). Most points wins.</p>' +
+          (ncNet ? '<p>Strokes: alt shot = half the pair\u2019s course handicaps added together; scramble = 35% of the low man plus 15% of the high man; shamble = ' + asP + '% of each man\u2019s. Each six gets a third of it, on that six\u2019s hardest holes. Tap a team on the board to see its strokes.</p>' : '<p>Gross scores tonight, no strokes.</p>') +
+          (ncPot ? '<p>Money: $' + ncPot + ' a man. Most points takes the pot. ' + ncTie.replace('the lower team net total', 'the lower combined net') + '</p>' : '') + '</div>';
+      } else if (ncf.fmt === 'alt') {
         gTitle = 'Alt Shot';
         gSub = (ncNet ? 'Net' : 'Gross') + (ncTeams.length ? ' · ' + ncTeams.length + ' pairs' : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
         gDesc = 'Partners share one ball and take turns hitting it. One score per pair on each hole' + (ncNet ? ', less the pair\u2019s handicap strokes' : '') + '.' + (ncPot ? ' Winning pair takes the pot.' : '');
@@ -2746,25 +2849,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=214"></script>
-<script src="settings.js?v=214"></script>
-<script src="admin.js?v=214"></script>
-<script src="flip.js?v=214"></script>
-<script src="match.js?v=214"></script>
-<script src="msg.js?v=214"></script>
-<script src="puttstand.js?v=214"></script>
-<script src="stats.js?v=214"></script>
-<script src="bios.js?v=214"></script>
-<script src="ctp.js?v=214"></script>
-<script src="fine.js?v=214"></script>
-<script src="tonight.js?v=214"></script>
-<script src="scorebar.js?v=214"></script>
-<script src="anim.js?v=214"></script>
-<script src="bbb.js?v=214"></script>
-<script src="hio.js?v=214"></script>
-<script src="setup.js?v=214"></script>
-<script src="earnings.js?v=214"></script>
-<script src="notif.js?v=214"></script>
+<script src="tee.js?v=215"></script>
+<script src="settings.js?v=215"></script>
+<script src="admin.js?v=215"></script>
+<script src="flip.js?v=215"></script>
+<script src="match.js?v=215"></script>
+<script src="msg.js?v=215"></script>
+<script src="puttstand.js?v=215"></script>
+<script src="stats.js?v=215"></script>
+<script src="bios.js?v=215"></script>
+<script src="ctp.js?v=215"></script>
+<script src="fine.js?v=215"></script>
+<script src="tonight.js?v=215"></script>
+<script src="scorebar.js?v=215"></script>
+<script src="anim.js?v=215"></script>
+<script src="bbb.js?v=215"></script>
+<script src="hio.js?v=215"></script>
+<script src="setup.js?v=215"></script>
+<script src="earnings.js?v=215"></script>
+<script src="notif.js?v=215"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
