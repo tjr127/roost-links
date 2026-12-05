@@ -185,7 +185,8 @@
     var cur = sx.segs.filter(function (sg) { return !sg.done; })[0], wonN = 0, lostN = 0, tieN = 0;
     sx.segs.forEach(function (sg) { var m = mine(sg); if (!sg.done || m < 0) return; if (sg.res === 'win') { if (sg.win === m) wonN++; else lostN++; } else tieN++; });
     // Dec 5 review: ties (carried / pushed sixes) count in the record too.
-    var rec = (wonN || lostN || tieN) ? 'Won ' + wonN + ', lost ' + lostN + (tieN ? ', tied ' + tieN : '') : '';
+    var rec = [wonN ? 'won ' + wonN : '', lostN ? 'lost ' + lostN : '', tieN ? 'tied ' + tieN : ''].filter(Boolean).join(', ');
+    rec = rec ? rec.charAt(0).toUpperCase() + rec.slice(1) : '';
     if (!cur || done) {
       var net = (sx.won[y] || 0) - sx.paid;
       var bigR = tieN ? wonN + '\u2013' + lostN + '\u2013' + tieN : rec || 'All pushed';
