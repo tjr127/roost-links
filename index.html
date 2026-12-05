@@ -1982,7 +1982,8 @@ function sixHtml(d, sx) {
   var holes = function (sg) {
     if (!sg.holes.length) return '';
     var cells = function (k) { return sg.holes.map(function (h) { var a = h.v[k], b = h.v[1 - k]; return '<td' + (a < b ? ' class="w"' : '') + '>' + esc(String(a)) + '</td>'; }).join(''); };
-    return '<table class="six-ht"><tr><th></th>' + sg.holes.map(function (h) { return '<th>' + h.h + '</th>'; }).join('') + '</tr>' +
+    return '<table class="six-ht"><tr><th>Hole</th>' + sg.holes.map(function (h) { return '<th>' + h.h + '</th>'; }).join('') + '</tr>' +
+      '<tr class="par"><th>Par</th>' + sg.holes.map(function (h) { return '<th>' + h.par + '</th>'; }).join('') + '</tr>' +
       [0, 1].map(function (k) { return '<tr><th>' + nm(sg.pairs[k]) + '</th>' + cells(k) + '</tr>'; }).join('') + '</table>';
   };
   var segHtml = function (sg) {
@@ -1992,7 +1993,7 @@ function sixHtml(d, sx) {
       var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake / 2) + ' each' : '')
         : sg.res === 'carry' ? 'Tied' + (sx.amt ? ' · ' + $(sg.stake) + ' carried to holes ' + (sg.to + 1) + '–' + (sg.to + 6) : '')
         : 'Tied · push' + (sx.amt ? ', ' + $(sg.stake / 4) + ' back each' : '');
-      return '<div class="six-seg done fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>Final <i class="six-chev">›</i></small>') +
+      return '<div class="six-seg done fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>Final <i class="six-chev">⌄</i></small>') +
         '<div class="six-st">' + line + '</div><div class="six-more">' +
         [0, 1].map(function (k) { return '<div class="six-r' + (sg.res === 'win' && sg.win === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b>' + esc(String(sg.tot[k])) + '</b></div>'; }).join('') +
         holes(sg) + '</div></div>';
@@ -2003,16 +2004,18 @@ function sixHtml(d, sx) {
     }
     // the six being played (or up next): big block
     var pill = sg.thru ? '<em class="six-live">LIVE</em>' : '<em class="six-live nx">NEXT</em>';
-    var hero = !sg.thru ? '' : sg.lead < 0 ? '<div class="six-hero"><b>AS</b><small>thru ' + sg.thru + '</small></div>'
-      : '<div class="six-hero"><b>UP ' + by(sg) + '</b><small>thru ' + sg.thru + '</small></div>';
+    // hero says who's up (Gemini, 2nd pass: a bare "UP 1" read as the top pair's)
+    var short = function (pr) { return pr.map(function (p) { return esc(p); }).join(' & '); };
+    var hero = !sg.thru ? '' : sg.lead < 0 ? '<div class="six-hero"><b>AS</b><small>all square<br>thru ' + sg.thru + '</small></div>'
+      : '<div class="six-hero"><b>UP ' + by(sg) + '</b><small>' + short(sg.pairs[sg.lead]) + '<br>thru ' + sg.thru + '</small></div>';
     var rows = [0, 1].map(function (k) {
       return '<div class="six-r' + (sg.thru && sg.lead === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b class="sm">' + (sg.thru ? esc(String(sg.tot[k])) : '–') + '</b></div>';
     }).join('');
-    var st = !sg.thru ? 'Not started' : sg.lead < 0 ? 'All square' : '<b>' + nm(sg.pairs[sg.lead]) + '</b> up ' + by(sg);
-    st += sx.amt ? ' · ' + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '') : '';
+    var st = sg.thru ? '' : 'Not started';
+    if (sx.amt) st += (st ? ' · ' : '') + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '');
     return '<div class="six-seg cur' + (sg.thru ? ' live' : '') + (open ? ' open' : '') + '" id="' + id + '">' + hdr(pill) +
       '<div class="six-body"><div class="six-rows">' + rows + '</div>' + hero + '</div><div class="six-st">' + st + '</div>' +
-      (sg.thru ? '<div class="six-hb"' + tap + '>Hole by hole <i class="six-chev">›</i></div><div class="six-more">' + holes(sg) + '</div>' : '') + '</div>';
+      (sg.thru ? '<div class="six-hb"' + tap + '>Hole by hole <i class="six-chev">⌄</i></div><div class="six-more">' + holes(sg) + '</div>' : '') + '</div>';
   };
   var board = '<div class="card six">' + sx.segs.map(segHtml).join('') + '</div>';
   if (!sx.amt || !sx.segs.some(function (sg) { return sg.done; })) return board;
