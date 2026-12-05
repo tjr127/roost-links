@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=197">
-<link rel="stylesheet" href="theme.css?v=197">
+<link rel="stylesheet" href="app.css?v=198">
+<link rel="stylesheet" href="theme.css?v=198">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=197"></script>
-<script src="app.js?v=197"></script>
-<script src="rules.js?v=197"></script>
+<script src="live.js?v=198"></script>
+<script src="app.js?v=198"></script>
+<script src="rules.js?v=198"></script>
 </head>
 <body>
 <header>
@@ -1886,6 +1886,15 @@ function renderTeams(d) {
     for (var k = 0; k < nc.teams.length; k++) if (nc.teams[k].indexOf(f) >= 0 && nc.thc[k] !== undefined) return nc.thc[k];
     return null;
   };
+  // Dec 4 (Ty): each team's handicap on its row: the team handicap on a Scramble, each player's strokes otherwise (net nights).
+  var hcTxt = function (t) {
+    var h = tHcp(t); if (h !== null) return 'hcp ' + h;
+    if (!nc || nc.hcp === 'gross') return '';
+    var cs = {}; (d.cards || []).forEach(function (c) { cs[c.name] = c.hcp; });
+    var v = (t.players || []).map(function (p) { return cs[p.name]; }).filter(function (x) { return x !== undefined && x !== ''; });
+    if (!v.length) return '';
+    return 'hcp ' + (v.length > 1 ? v.slice(0, -1).join(', ') + ' & ' + v[v.length - 1] : v[0]);
+  };
   var started = o.list.some(function (t) { return tThru(t) > 0; });
   var body = function (t, open) { return open ? '<div class="tacc-body' + (teamJust === t.name ? ' fx-in' : '') + '">' + teamDetailHtml(td, t, o, thru, 'table') + '</div>' : ''; };
   var scoreOf = function (t) { return t.eligible ? teamTotHtml(td, t) : '<span class="inel">Needs ' + td.minPlayers + '</span>'; };
@@ -1897,7 +1906,7 @@ function renderTeams(d) {
     var side = function (t, right) {
       var h = tHcp(t), open = !!teamOpen[t.name]; if (open) anyOpen = true;
       return '<div class="tvs-side' + (right ? ' r' : '') + (open ? ' open' : '') + ' tap" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '" aria-label="' + esc(t.name) + ': show hole by hole">' +
-        '<span class="tvs-lab">' + esc(t.name) + (!started && h !== null ? ' · hcp ' + esc(h) : '') + '</span>' +
+        '<span class="tvs-lab">' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + '</span>' +
         (t.players || []).map(function (p) { return '<span class="tvs-nm' + (p.name === meN ? ' me' : '') + '">' + chip(p.name) + '<span>' + esc(p.name) + '</span></span>'; }).join('') + '</div>';
     };
     var rA = o.rank[L[0].name], rB = o.rank[L[1].name], lead = null, gap = '';
@@ -1914,10 +1923,10 @@ function renderTeams(d) {
       var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
       var th = tThru(t), h = tHcp(t), g = r && th ? tdGapText(r) : '';
       var right = th ? '<span class="score" data-fx="t|' + esc(t.name) + '">' + scoreOf(t) + '</span><small>thru ' + th + '</small>'
-        : (h !== null ? '<b class="tlb-h">hcp ' + esc(h) + '</b>' : '') + '<small>Not started</small>';
+        : '<small>Not started</small>';
       return '<div class="tlb-row tap' + (r && r.place === 1 && th ? ' first' : '') + (open ? ' open' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         '<span class="tlb-pl">' + (r && th ? esc(tdPlaceText(r).replace(/(st|nd|rd|th)$/, '')) : '<i></i>') + '</span>' +
-        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (g ? ' · ' + esc(g === 'tied' ? 'tied for the lead' : /^by /.test(g) ? 'leads ' + g : g) : '') + '</small></span>' +
+        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? 'tied for the lead' : /^by /.test(g) ? 'leads ' + g : g) : '') + '</small></span>' +
         '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
     }).join('') + '</div>';
   }
@@ -2377,8 +2386,19 @@ function renderField() {
         gTitle = 'Shamble';
         var ncGame = { Min: 'best ball', Max: 'worst ball', Sum: 'combined score', Avg: 'team average' }[g.game] || g.game;
         gSub = (ncNet ? 'Net ' : 'Gross ') + ncGame + (ncTeams.length ? ' · ' + ncTeams.length + ' teams' + (ncSz.every(function (n) { return n === ncSz[0]; }) ? ' of ' + ncSz[0] : '') : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
-        // Dec 4 (Ty): say how the picked team game scores (it was always worded as best ball).
-        var ncBest = g.game === 'Min', ncHow = ncBest ? 'The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts' : (g.game + ': ' + String(g.desc || '').replace(/\.\s*$/, '').replace(/^./, function (c) { return c.toLowerCase(); }));
+        // Dec 4 (Ty): say how the picked team game scores (it was always worded as best ball). The feed's desc can be
+        // blank, so the app has its own wording for every game (same as the Team Game tab).
+        var GDESC = { 'Min': 'Only the lowest score on the team counts', 'Max': 'Only the highest score on the team counts', 'Sum': 'All scores added together', 'Avg': 'Average of the team\u2019s scores',
+          'Vegas': 'Low score and high score side by side (4 and 6 make 46)', 'Reverse Vegas': 'High score first, then low (4 and 6 make 64)', '3 Man Vegas': 'Lowest, middle and highest side by side (4, 5, 6 make 456)',
+          'Alt-Min-Max': 'Low score on even holes, high score on odd holes', 'Min-Max': 'High score on even holes, low score on odd holes',
+          'Vegas Bird Flip': 'Vegas, but when every player on a team makes a net birdie, every other team\u2019s number flips (high first) on that hole',
+          'Team Skins - Best Ball': 'Each team\u2019s best ball against every other team on each hole. Win the hole outright to take the skin; a tied hole carries over',
+          'Money Ball': 'One player has the money ball on each hole, taking turns in team order. His score counts double, plus the best of the rest',
+          'Low Ball/Low Total': 'Two points a hole: one for the best single score, one for the best team total. Teams that tie split the point',
+          'Daytona': 'Vegas, but the low score only goes first when someone on the team makes net par or better. Otherwise the high score goes first',
+          'Team Skins - Combined Score': 'Everyone\u2019s scores combined against every other team on each hole. Win the hole outright to take the skin; a tied hole carries over' };
+        var ncDesc = String(g.desc || GDESC[g.game] || '');
+        var ncBest = g.game === 'Min', ncHow = ncBest ? 'The team\u2019s lowest ' + (ncNet ? 'net ' : '') + 'score on the hole counts' : (g.game + ': ' + ncDesc.replace(/\.\s*$/, '').replace(/^./, function (c) { return c.toLowerCase(); }));
         var ncWin = /^Team Skins/.test(g.game) ? 'Most skins' : g.game === 'Low Ball/Low Total' ? 'Most points' : (tdLow(g.game, g.scoring) ? 'Lowest total' : 'Highest total');
         gDesc = 'Everyone tees off, the team picks its best drive, then each player plays his own ball in. ' + ncHow + '.' + (ncNet && ncPct < 100 ? ' Everyone gets ' + ncPct + '% of his handicap.' : '') + (ncPot ? ' Winning team takes the pot.' : '');
         gPre = '<div class="rl-sec"><p><b>How a shamble works</b></p>' +
@@ -2386,7 +2406,7 @@ function renderField() {
           '<p>2. The team picks the best drive. Everyone plays their next shot from that spot.</p>' +
           '<p>3. From there each player plays <b>his own ball</b> until it\u2019s in the hole.</p>' +
           (ncBest ? '<p>4. The team\u2019s <b>lowest ' + (ncNet ? 'net ' : '') + 'score</b> on the hole is the team score (best ball). Lowest total after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>'
-            : '<p>4. The team score on each hole is <b>' + esc(g.game) + '</b>' + (ncNet ? ', on net scores' : '') + ': ' + esc(String(g.desc || '').replace(/\.\s*$/, '')) + '. ' + ncWin + ' after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>') +
+            : '<p>4. The team score on each hole is <b>' + esc(g.game) + '</b>' + (ncNet ? ', on net scores' : '') + ': ' + esc(ncDesc.replace(/\.\s*$/, '')) + '. ' + ncWin + ' after ' + ((tdx.holes || []).length || 18) + ' holes wins.</p>') +
           '<p>On par 3s there\u2019s no drive to pick: everyone plays his own tee shot.</p>' +
           (ncNet ? '<p>Strokes: each player gets <b>' + ncPct + '%</b> of his course handicap tonight' + (ncPct < 100 ? ', because starting from the best drive helps the higher handicaps most' : '') + '.</p>' : '<p>Gross scores tonight, no strokes.</p>') +
           (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
@@ -2488,25 +2508,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=197"></script>
-<script src="settings.js?v=197"></script>
-<script src="admin.js?v=197"></script>
-<script src="flip.js?v=197"></script>
-<script src="match.js?v=197"></script>
-<script src="msg.js?v=197"></script>
-<script src="puttstand.js?v=197"></script>
-<script src="stats.js?v=197"></script>
-<script src="bios.js?v=197"></script>
-<script src="ctp.js?v=197"></script>
-<script src="fine.js?v=197"></script>
-<script src="tonight.js?v=197"></script>
-<script src="scorebar.js?v=197"></script>
-<script src="anim.js?v=197"></script>
-<script src="bbb.js?v=197"></script>
-<script src="hio.js?v=197"></script>
-<script src="setup.js?v=197"></script>
-<script src="earnings.js?v=197"></script>
-<script src="notif.js?v=197"></script>
+<script src="tee.js?v=198"></script>
+<script src="settings.js?v=198"></script>
+<script src="admin.js?v=198"></script>
+<script src="flip.js?v=198"></script>
+<script src="match.js?v=198"></script>
+<script src="msg.js?v=198"></script>
+<script src="puttstand.js?v=198"></script>
+<script src="stats.js?v=198"></script>
+<script src="bios.js?v=198"></script>
+<script src="ctp.js?v=198"></script>
+<script src="fine.js?v=198"></script>
+<script src="tonight.js?v=198"></script>
+<script src="scorebar.js?v=198"></script>
+<script src="anim.js?v=198"></script>
+<script src="bbb.js?v=198"></script>
+<script src="hio.js?v=198"></script>
+<script src="setup.js?v=198"></script>
+<script src="earnings.js?v=198"></script>
+<script src="notif.js?v=198"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
