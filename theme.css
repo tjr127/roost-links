@@ -1867,3 +1867,4 @@ table.tall tr.pl td.cnt { background: rgba(245,177,60,.16); color: var(--amber);
 table.sc tr.hole td.tot { text-transform: uppercase; }
 table.tall tr.par td.l { text-transform: uppercase; font-size: 10px; letter-spacing: .3px; }
 .tall-k:has(.cnt-k) { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }   /* the extra "counted" item wraps to a second line */
+.tvs-open { margin: 14px 4px 8px; font: 700 13px Inter, sans-serif; color: var(--amber); letter-spacing: .3px; } .tvs-open .me { color: var(--amber); }

@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=194">
-<link rel="stylesheet" href="theme.css?v=194">
+<link rel="stylesheet" href="app.css?v=195">
+<link rel="stylesheet" href="theme.css?v=195">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=194"></script>
-<script src="app.js?v=194"></script>
-<script src="rules.js?v=194"></script>
+<script src="live.js?v=195"></script>
+<script src="app.js?v=195"></script>
+<script src="rules.js?v=195"></script>
 </head>
 <body>
 <header>
@@ -1904,7 +1904,7 @@ function renderTeams(d) {
       '<div class="tvs-sc"><span class="score" data-fx="t|' + esc(L[0].name) + '">' + scoreOf(L[0]) + '</span><span class="tvs-mid">' + gap + '<br>thru ' + thN + '</span><span class="score r" data-fx="t|' + esc(L[1].name) + '">' + scoreOf(L[1]) + '</span></div>' +
       (lead !== null ? '<div class="tvs-bar' + (lead ? ' r' : '') + '"><i style="width:' + Math.min(92, 54 + 8 * Number(lead === 0 ? rA.lead : rB.lead || 0)) + '%"></i></div>' : '')
       : '<div class="tvs-sc pre"><span>' + (pot ? '$' + pot + ' to the winners' : 'Not started') + '</span><span></span><span class="r">' + (pot ? 'Not started' : '') + '</span></div>';
-    html = '<div class="card tvs"><div class="tvs-cols">' + side(L[0]) + '<div class="tvs-vs">VS</div>' + side(L[1], true) + '</div>' + foot + '</div>' + L.map(function (t) { return body(t, !!teamOpen[t.name]); }).join('');
+    html = '<div class="card tvs"><div class="tvs-cols">' + side(L[0]) + '<div class="tvs-vs">VS</div>' + side(L[1], true) + '</div>' + foot + '</div>' + L.map(function (t) { return teamOpen[t.name] ? '<div class="tvs-open">' + esc(t.name) + ' · ' + nmList(t) + '</div>' + body(t, true) : ''; }).join('');
   } else {
     html = '<div class="card tlb">' + o.list.map(function (t) {
       var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
@@ -1923,7 +1923,12 @@ function renderTeams(d) {
   var tp = document.getElementById('tallpl'); if (tp) tp.addEventListener('click', function () { var on = tp.getAttribute('data-all') === '1'; td.teams.forEach(function (t) { teamAll.exp[t.name] = on; }); renderTeams(data); });
   Array.prototype.forEach.call(listEl.querySelectorAll('[data-tallrow]'), function (b) { b.addEventListener('click', function () { var n = b.getAttribute('data-tallrow'); teamAll.exp[n] = !teamAll.exp[n]; renderTeams(data); }); });
   Array.prototype.forEach.call(listEl.querySelectorAll('[data-team]'), function (el) {
-    function tog() { var n = el.getAttribute('data-team'); teamOpen[n] = !teamOpen[n]; teamJust = teamOpen[n] ? n : ''; renderTeams(data); }
+    function tog() {
+      var n = el.getAttribute('data-team'), was = !!teamOpen[n];
+      // Dec 4 (Ty): side by side (two teams), only one team's card is open at a time; tapping the other switches.
+      if (el.classList.contains('tvs-side')) teamOpen = {};
+      teamOpen[n] = !was; teamJust = teamOpen[n] ? n : ''; renderTeams(data);
+    }
     el.addEventListener('click', tog);
     el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tog(); } });
   });
@@ -2475,25 +2480,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=194"></script>
-<script src="settings.js?v=194"></script>
-<script src="admin.js?v=194"></script>
-<script src="flip.js?v=194"></script>
-<script src="match.js?v=194"></script>
-<script src="msg.js?v=194"></script>
-<script src="puttstand.js?v=194"></script>
-<script src="stats.js?v=194"></script>
-<script src="bios.js?v=194"></script>
-<script src="ctp.js?v=194"></script>
-<script src="fine.js?v=194"></script>
-<script src="tonight.js?v=194"></script>
-<script src="scorebar.js?v=194"></script>
-<script src="anim.js?v=194"></script>
-<script src="bbb.js?v=194"></script>
-<script src="hio.js?v=194"></script>
-<script src="setup.js?v=194"></script>
-<script src="earnings.js?v=194"></script>
-<script src="notif.js?v=194"></script>
+<script src="tee.js?v=195"></script>
+<script src="settings.js?v=195"></script>
+<script src="admin.js?v=195"></script>
+<script src="flip.js?v=195"></script>
+<script src="match.js?v=195"></script>
+<script src="msg.js?v=195"></script>
+<script src="puttstand.js?v=195"></script>
+<script src="stats.js?v=195"></script>
+<script src="bios.js?v=195"></script>
+<script src="ctp.js?v=195"></script>
+<script src="fine.js?v=195"></script>
+<script src="tonight.js?v=195"></script>
+<script src="scorebar.js?v=195"></script>
+<script src="anim.js?v=195"></script>
+<script src="bbb.js?v=195"></script>
+<script src="hio.js?v=195"></script>
+<script src="setup.js?v=195"></script>
+<script src="earnings.js?v=195"></script>
+<script src="notif.js?v=195"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
