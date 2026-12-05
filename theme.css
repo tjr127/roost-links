@@ -1868,3 +1868,12 @@ table.sc tr.hole td.tot { text-transform: uppercase; }
 table.tall tr.par td.l { text-transform: uppercase; font-size: 10px; letter-spacing: .3px; }
 .tall-k:has(.cnt-k) { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }   /* the extra "counted" item wraps to a second line */
 .tvs-open { margin: 14px 4px 8px; font: 700 13px Inter, sans-serif; color: var(--amber); letter-spacing: .3px; } .tvs-open .me { color: var(--amber); }
+/* Dec 4 (Ty): Team Skins: hole being played and what it's worth */
+.skc { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 14px 16px; margin-bottom: 10px; }
+.skc-l { display: flex; flex-direction: column; } .skc-k { font: 800 11px Inter, sans-serif; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); }
+.skc-l b { font: 800 22px Inter, sans-serif; color: var(--ink); line-height: 1.2; } .skc-l small { font-size: 13px; color: var(--muted); }
+.skc-r { min-width: 74px; text-align: center; padding: 8px 10px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line2); }
+.skc-r b { display: block; font: 800 28px Inter, sans-serif; line-height: 1; color: var(--ink); } .skc-r span { font-size: 12px; color: var(--muted); }
+.skc-r.hot { background: rgba(245,177,60,.14); border-color: rgba(245,177,60,.5); } .skc-r.hot b { color: var(--amber); }
+.skc-f { grid-column: 1 / -1; font-size: 13.5px; color: #D1D5D2; line-height: 1.4; }
+.skc.done { display: block; }
