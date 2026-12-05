@@ -88,7 +88,7 @@
     var r = sideResult(d, k); if (!r) return '';
     var lab = r.hi ? 'High putts' : 'Low putts', mineU = r.units.filter(function (u) { return u.who.indexOf(y) >= 0; })[0];
     var mine = mineU ? mineU.v : null, iWin = r.share[y] > 0, wl = r.win.map(function (u) { return u.label; });
-    if (done) {
+    if (done && r.win.length) {   // Dec 4 (Ty): nobody finished yet -> keep showing who's leading
       var big = mine !== null ? mine + ' putts' : money(r.pot);
       var sub = !r.win.length ? 'Nobody finished' : iWin ? (r.win.length > 1 ? 'Tie · you get ' + money(r.share[y]) : 'You won ' + money(r.share[y])) : names(wl) + (r.win.length > 1 ? ' split ' : ' won ') + money(r.pot) + ' with ' + r.best;
       return tile('pot', lab, big, sub, iWin ? 'win' : '');
