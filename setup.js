@@ -322,8 +322,12 @@
 
   // Ghost spin (Dec 5): 1) Get the booth ready: sends what each possible draw means to the server (the booth sets up the
   // spin, the TV wheel shows the names); 2) Spin: the server draws, the TV wheel lands on him, the booth calls it.
+  // Dec 5: the board feed can lag a minute behind a ghost tap (cached copy), which put the Spin button back to disabled
+  // right after "Get the booth ready". Trust our own last ghost answer from the server for a few minutes.
+  var gLocal = null, gLocalAt = 0;
   function ghostPanel(cfg) {
     var g = cfg && cfg.ghost; if (!g || g.when !== 'end') return '';
+    if (gLocal && Date.now() - gLocalAt < 300000 && gLocal.team === g.team) g = gLocal;
     var tv = '<div class="su-fine">TV wheel: add <b>tjr127.github.io/roost-links/wheel.html</b> as a browser source in OBS (1920 \u00d7 1080).</div>';
     if (g.name) return '<div class="card su-ghost"><b>\ud83d\udc7b The wheel picked ' + e(g.name) + '</b><button type="button" class="su-link" data-su="gundo"' + (busy ? ' disabled' : '') + '>Undo the spin</button></div>' + tv;
     var ready = g.spin && g.spin.state === 'ready';
@@ -400,7 +404,7 @@
     var cfg = { fmt: c.fmt, hcp: S.hcp, allow: c.allow / 100, game: c.sides === 'none' ? '' : (c.needsScore ? c.game : 'Min'), count: c.needsScore ? S.count : 'net',
       ghostWhen: S.ghost ? S.ghostWhen : undefined,
       pots: { team: c.sides === 'none' ? 0 : S.amt.team, low: c.low ? S.amt.low : 0, lputt: S.lputt ? S.amt.lputt : 0, hputt: S.hputt ? S.amt.hputt : 0 }, tie: { team: S.tie }, tb: tbList() };
-    post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
+    gLocal = null; post({ op: 'save', cfg: cfg, players: order, nine: S.nine, teams: teams }, function (err, j) {
       if (err) { note = err.message; noteErr = true; renderSetup(); return; }
       if (window.data) window.data.night = j.night;
       view = 'home'; note = 'Saved. Tonight is set up.'; noteErr = false; renderSetup(); if (window.renderAdminHome) renderAdminHome(); reload();
@@ -418,7 +422,7 @@
       if (k === 'gundo' && window.confirm && !window.confirm('Undo the spin? The ghost slot goes back to empty and you can spin again.')) return;
       var o = k === 'gready' && window.ghostOdds ? window.ghostOdds(D()) : null;
       post({ op: k === 'gready' ? 'ghostReady' : k === 'gspin' ? 'ghostSpin' : 'ghostUndo', odds: o ? o.list : [] }, function (err, j) {
-        if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = j.night; note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload(); }
+        if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = j.night; gLocal = j.night && j.night.ghost; gLocalAt = Date.now(); note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload(); }
         renderSetup();
       });
       return;
