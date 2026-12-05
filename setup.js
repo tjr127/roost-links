@@ -424,6 +424,11 @@
     RL.post(body, { ms: 45000, tries: 1 }).then(function (j) { busy = false; done(j && j.ok ? null : new Error((j && j.error) || 'That didn’t save.'), j); },
       function (x) { busy = false; done(x && x.message ? x : new Error('Couldn’t reach the league. Check your signal and try again.')); });
   }
+  // Dec 5: Six-six-six result for Finish the night (the server keeps it for Earnings).
+  function sixFinish() {
+    var sx = window.sixCalc ? sixCalc(D()) : null; if (!sx) return undefined;
+    return { won: sx.won, paid: sx.paid, segs: sx.segs.map(function (g) { return { pairs: g.pairs, tot: g.tot, res: g.res, win: g.win, stake: g.stake, thru: g.thru }; }) };
+  }
   function reload() { try { if (window.RL && RL.refresh) RL.refresh(); else if (typeof window.load === 'function') window.load(); } catch (x) {} }
   function save() {
     var c = calc(), teams = [];
@@ -462,7 +467,7 @@
       });
       return;
     }
-    if (k === 'finish') { if (!window.confirm || window.confirm('Finish the night? This saves the team result and posts tonight’s rounds to the Round Log.')) post({ op: 'finish' }, function (err, j) { if (err) { note = err.message; noteErr = true; } else { note = 'Done. ' + j.posted + ' round' + (j.posted === 1 ? '' : 's') + ' posted' + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' already posted)' : '') + (j.teamSaved ? ', team result saved.' : '. No team result to save.'); noteErr = false; } renderSetup(); }); return; }
+    if (k === 'finish') { if (!window.confirm || window.confirm('Finish the night? This saves the team result and posts tonight’s rounds to the Round Log.')) post({ op: 'finish', six: sixFinish() }, function (err, j) { if (err) { note = err.message; noteErr = true; } else { note = 'Done. ' + j.posted + ' round' + (j.posted === 1 ? '' : 's') + ' posted' + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' already posted)' : '') + (j.teamSaved ? ', team result saved.' : '. No team result to save.'); noteErr = false; } renderSetup(); }); return; }
     if (!S) return;
     var c = calc();
     if (k === 'back') { if (c.step === 0) { view = 'home'; } else S.step = c.step - 1; }

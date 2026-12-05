@@ -229,13 +229,13 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=212">
-<link rel="stylesheet" href="theme.css?v=212">
+<link rel="stylesheet" href="app.css?v=213">
+<link rel="stylesheet" href="theme.css?v=213">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=212"></script>
-<script src="six.js?v=212"></script>
-<script src="app.js?v=212"></script>
-<script src="rules.js?v=212"></script>
+<script src="live.js?v=213"></script>
+<script src="six.js?v=213"></script>
+<script src="app.js?v=213"></script>
+<script src="rules.js?v=213"></script>
 </head>
 <body>
 <header>
@@ -1985,7 +1985,14 @@ function sixHtml(d, sx) {
     return '<div class="six-seg' + (sg.done ? ' done' : sg.thru ? ' live' : '') + '"><div class="six-h"><span>Holes ' + sg.from + '\u2013' + sg.to + '</span><small>' + (sg.done ? 'Final' : sg.thru ? 'Thru ' + sg.thru : '') + '</small></div>' +
       row(0) + row(1) + '<div class="six-st">' + st + '</div></div>';
   }).join('') + '</div>' +
-  (meN && sx.order.indexOf(meN) >= 0 && sx.amt ? (function () { var net = (sx.won[meN] || 0) - sx.paid, any = sx.segs.some(function (sg) { return sg.done; }); return any ? '<div class="tcount">You: ' + (net > 0.004 ? 'up ' + $(net) : net < -0.004 ? 'down ' + $(-net) : 'even') + ' after ' + sx.segs.filter(function (sg) { return sg.done; }).length + ' of 3 sixes</div>' : ''; })() : '');
+  (sx.amt && sx.segs.some(function (sg) { return sg.done; }) ? (function () {
+    // Payouts: each man's winnings less his $X x 3, so far (a six not yet decided counts as paid in, its pot still to come)
+    var nd = sx.segs.filter(function (sg) { return sg.done; }).length, rows = sx.order.map(function (p) { return { p: p, net: (sx.won[p] || 0) - sx.amt * nd }; });
+    rows.sort(function (a, b) { return b.net - a.net; });
+    return '<div class="card six six-pay"><div class="six-h"><span>' + (sx.done ? 'Payouts' : 'Money so far') + '</span><small>' + (sx.done ? 'All 3 sixes' : nd + ' of 3 sixes') + '</small></div>' +
+      rows.map(function (r) { return '<div class="six-r' + (r.net > 0.004 ? ' w' : '') + '"><span>' + (r.p === meN ? '<span class="me">' + esc(r.p) + '</span>' : esc(r.p)) + '</span><b>' + (r.net > 0.004 ? '+' : r.net < -0.004 ? '\u2212' : '') + $(Math.abs(r.net)) + '</b></div>'; }).join('') +
+      '<div class="six-st">' + (sx.done ? 'Each man put in ' + $(sx.paid) + ' ($' + sx.amt + ' a six).' : 'Counts the sixes that are decided; a carried pot is paid out when a later six is won.') + '</div></div>';
+  })() : '');
 }
 function renderTeams(d) {
   try { teamPostedCheck(d); } catch (x) { console.error(x); }
@@ -2684,25 +2691,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=212"></script>
-<script src="settings.js?v=212"></script>
-<script src="admin.js?v=212"></script>
-<script src="flip.js?v=212"></script>
-<script src="match.js?v=212"></script>
-<script src="msg.js?v=212"></script>
-<script src="puttstand.js?v=212"></script>
-<script src="stats.js?v=212"></script>
-<script src="bios.js?v=212"></script>
-<script src="ctp.js?v=212"></script>
-<script src="fine.js?v=212"></script>
-<script src="tonight.js?v=212"></script>
-<script src="scorebar.js?v=212"></script>
-<script src="anim.js?v=212"></script>
-<script src="bbb.js?v=212"></script>
-<script src="hio.js?v=212"></script>
-<script src="setup.js?v=212"></script>
-<script src="earnings.js?v=212"></script>
-<script src="notif.js?v=212"></script>
+<script src="tee.js?v=213"></script>
+<script src="settings.js?v=213"></script>
+<script src="admin.js?v=213"></script>
+<script src="flip.js?v=213"></script>
+<script src="match.js?v=213"></script>
+<script src="msg.js?v=213"></script>
+<script src="puttstand.js?v=213"></script>
+<script src="stats.js?v=213"></script>
+<script src="bios.js?v=213"></script>
+<script src="ctp.js?v=213"></script>
+<script src="fine.js?v=213"></script>
+<script src="tonight.js?v=213"></script>
+<script src="scorebar.js?v=213"></script>
+<script src="anim.js?v=213"></script>
+<script src="bbb.js?v=213"></script>
+<script src="hio.js?v=213"></script>
+<script src="setup.js?v=213"></script>
+<script src="earnings.js?v=213"></script>
+<script src="notif.js?v=213"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

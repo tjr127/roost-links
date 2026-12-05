@@ -50,7 +50,7 @@ function apiNight_(b) {
     var ss = SpreadsheetApp.getActive() || SpreadsheetApp.openById(LEAGUE_SHEET_ID);
     var t = ss.getSheetByName('Tonight'), tg = ss.getSheetByName('Team Game');
     if (b.op === 'get' || !b.op) return { ok: true, night: nightCfgNow_(ss) };
-    if (b.op === 'finish') return nightFinish_(ss);
+    if (b.op === 'finish') return nightFinish_(ss, b);
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
@@ -164,14 +164,23 @@ function apiNight_(b) {
 }
 
 /** End of a set-up casual night: keep the team result (with the setup, for Earnings) and post the rounds. */
-function nightFinish_(ss) {
+function nightFinish_(ss, b) {
   var cfg = nightCfgNow_(ss);
   if (!cfg) return { ok: false, error: 'No night setup is saved for tonight.' };
   var t = ss.getSheetByName('Tonight'), d = t.getRange('B1').getValue();
   var key = Utilities.formatDate(d, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
   var saved = false;
-  var tm = faTeams_();
-  if (tm && tm.snap) { tm.snap.cfg = cfg; teamSnapSave_(ss, key, tm.snap); saved = true; }
+  var tm = cfg.sides === 'six' ? null : faTeams_();
+  // Dec 5 (Ty): Six-six-six has no Team Game teams; the app works out each six (six.js) and sends the result:
+  // b.six = { won: { name: $ }, paid: $ a man, segs: [{ pairs, tot, res, win, stake }] }. Kept with the setup for Earnings.
+  if (cfg.sides === 'six') {
+    var sx = b && b.six, won = {}, okSix = sx && sx.won && typeof sx.won === 'object';
+    if (okSix) (cfg.six || []).forEach(function (p) { won[p] = Math.max(0, Number(sx.won[p]) || 0); });
+    if (okSix) {
+      teamSnapSave_(ss, key, { game: 'Six-six-six (' + cfg.game + ')', scoring: cfg.hcp === 'gross' ? 'Gross' : 'Net', six: { won: won, paid: Number(sx.paid) || 0, segs: (sx.segs || []).slice(0, 3) }, teams: [], cfg: cfg });
+      saved = true;
+    }
+  } else if (tm && tm.snap) { tm.snap.cfg = cfg; teamSnapSave_(ss, key, tm.snap); saved = true; }
   var posted = nightPost_(ss, cfg.fmt === 'own');
   return { ok: true, night: cfg, teamSaved: saved, posted: posted.posted, skipped: posted.skipped };
 }

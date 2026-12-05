@@ -75,7 +75,13 @@
       if (buyNet) names.forEach(function (p) { add(x.night, x.label, 'net', p, nw.indexOf(p) >= 0 ? buyNet * n / nw.length : 0, buyNet); });
       // team game
       var tm = (b && b.team) || TEAM_FIX[x.night];
-      if (cas && !buyTeam) { /* no team pot that night */ } else if (tm && tm.teams && tm.teams.length) {
+      if (cas && !buyTeam) { /* no team pot that night */ }
+      else if (cas && cfg.sides === 'six') {
+        // Dec 5 (Ty): Six-six-six: three six-hole bets; the result was saved at Finish the night (won / paid a man).
+        var sx = tm && tm.six;
+        if (sx && sx.won) (cfg.six || []).forEach(function (p) { add(x.night, x.label, 'team', p, Number(sx.won[p]) || 0, Number(sx.paid) || buyTeam * 3); });
+        else noTeam.push(x);
+      } else if (tm && tm.teams && tm.teams.length) {
         var sc = tm.teams.map(function (t) { return num(t.score); }).filter(function (v) { return v !== null; }), low = tm.game && window.teamLowWins ? window.teamLowWins(tm.game, tm.scoring) : tm.lowWins !== false, best = low ? Math.min.apply(null, sc) : Math.max.apply(null, sc);
         var top = tm.teams.filter(function (t) { return num(t.score) === best; });
         tbKeys.forEach(function (k) {
