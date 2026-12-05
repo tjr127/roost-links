@@ -1990,7 +1990,7 @@ function sixHtml(d, sx) {
     var id = 'six-seg-' + sg.n, open = !!window.sixOpen[sg.n], tap = ' onclick="sixToggle(' + sg.n + ')"';
     var hdr = function (right) { return '<div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + '</span>' + right + '</div>'; };
     if (sg.done) {
-      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake / 2) + ' each' : '')
+      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake) + ' pot, ' + $(sg.stake / 2) + ' each' : '')
         : sg.res === 'carry' ? 'Tied' + (sx.amt ? ' · ' + $(sg.stake) + ' carried to holes ' + (sg.to + 1) + '–' + (sg.to + 6) : '')
         : 'Tied · push' + (sx.amt ? ', ' + $(sg.stake / 4) + ' back each' : '');
       return '<div class="six-seg done fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>Final <i class="six-chev">⌄</i></small>') +
@@ -2039,7 +2039,7 @@ function sixHtml(d, sx) {
   var sg$ = function (v) { return (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + $(Math.abs(v)); };
   var cls = function (v) { return v > 0.004 ? ' class="w"' : v < -0.004 ? ' class="l"' : ''; };
   var title = sx.done ? (lowOn ? 'Tonight’s money' : 'Payouts') : 'Money so far';
-  var note = sx.done ? 'Each man put in ' + $(sx.paid) + ' on the sixes ($' + sx.amt + ' a six)' + (lowOn ? ' and ' + $(lowAmt) + ' on low net.' : '.')
+  var note = sx.done ? 'Net of buy-ins: each man put in ' + $(sx.paid) + ' on the sixes ($' + sx.amt + ' a six)' + (lowOn ? ' and ' + $(lowAmt) + ' on low net.' : '.')
     : (sx.riding ? '<b>' + $(sx.riding) + ' riding</b> on holes ' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { from: '' }).from + '–' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { to: '' }).to + '. ' : '') +
       (sx.settled ? 'Counts the ' + (sx.settled === 1 ? 'six' : sx.settled + ' sixes') + ' paid out so far.' : 'Nothing paid out yet.');
   return board + '<div class="card six six-pay"><div class="six-h"><span>' + title + '</span><small>' + (sx.done ? 'All 3 sixes' : sx.settled + ' of 3 sixes paid') + '</small></div>' +
