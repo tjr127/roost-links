@@ -229,12 +229,12 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=196">
-<link rel="stylesheet" href="theme.css?v=196">
+<link rel="stylesheet" href="app.css?v=197">
+<link rel="stylesheet" href="theme.css?v=197">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=196"></script>
-<script src="app.js?v=196"></script>
-<script src="rules.js?v=196"></script>
+<script src="live.js?v=197"></script>
+<script src="app.js?v=197"></script>
+<script src="rules.js?v=197"></script>
 </head>
 <body>
 <header>
@@ -1803,6 +1803,10 @@ function teamAllHtml(td, o) {
   var oneBall = !!(data && data.night && data.roundType === 'Casual' && td === data.teamDetail && data.night.fmt === 'scr');
   var hasPl = function (t) { return !oneBall && (t.players || []).some(function (p) { return (p.scores || []).some(function (v) { return tdNum(v) !== null; }); }); };
   // Golf scorecard marks: circle = birdie, double circle = eagle or better, square = bogey, double square = double bogey or worse.
+  // Dec 4 (Ty): golf marks on a TEAM row only when the team number is one golf score on the hole (best ball, worst ball,
+  // their alternating versions, or a Scramble). Vegas numbers, Money Ball totals, sums, skins and points aren't
+  // scores against par, so team rows stay plain for those. Player rows always get marks.
+  var teamMarks = /^(Min|Max|Alt-Min-Max|Min-Max)$/.test(td.game) || !!(data && data.night && data.roundType === 'Casual' && data.night.fmt === 'scr' && td === data.teamDetail);
   var mark = function (v, par) {
     if (stab || !par) return esc(v);
     var d = v - par, c = d <= -2 ? 'e2' : d === -1 ? 'b1' : d === 1 ? 'g1' : d >= 2 ? 'g2' : '';
@@ -1826,7 +1830,7 @@ function teamAllHtml(td, o) {
         sum += v; any = true;
         var all = td.teams.filter(function (q) { return q.eligible; }).map(function (q) { return tdNum(q.team[i]); }).filter(function (q) { return q !== null; });
         var best = all.length > 1 && v === (low ? Math.min.apply(null, all) : Math.max.apply(null, all)) && all.filter(function (q) { return q === v; }).length < all.length;
-        return '<td' + (best ? ' class="best"' : '') + '>' + mark(v, Number(x.par) || 0) + '</td>';
+        return '<td' + (best ? ' class="best"' : '') + '>' + (teamMarks ? mark(v, Number(x.par) || 0) : esc(tdVal(td.game, v))) + '</td>';
       }).join('') + '<td class="s">' + (any ? esc(tdVal(td.game, sum)) : '') + '</td></tr>';
       // Dec 4 (Ty): on a Shamble best ball, shade the player score that counted for the team (same as the player card)
       var shaC = data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min';
@@ -1845,7 +1849,7 @@ function teamAllHtml(td, o) {
   var thruN = 0; td.teams.forEach(function (t) { var n = (t.team || []).filter(function (v) { return tdNum(v) !== null; }).length; if (n > thruN) thruN = n; });
   var stand = '<div class="tall-ts"><div class="tall-sh">Standings' + (thruN ? (thruN >= td.holes.length ? ' · final' : ' · thru ' + thruN) : '') + '</div>' + tots + '</div>';
   return '<div class="card tall-c">' + stand + out +
-    '<div class="tall-k"><span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span><span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span><span><i class="k best"></i>best on hole</span>' + (anyPl && data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min' ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div></div>';
+    '<div class="tall-k">' + (teamMarks || td.teams.some(function (t) { return teamAll.exp[t.name]; }) ? '<span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span><span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span>' : '') + '<span><i class="k best"></i>best on hole</span>' + (anyPl && data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min' ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div></div>';
 }
 function teamTotHtml(td, t) { var tp = teamTp(td, t); return tp ? tpHtml(tp.d, t.total, tp.fin) : esc(t.total === '' || t.total == null ? '–' : tdVal(td.game, t.total)); }
 function renderTeams(d) {
@@ -2484,25 +2488,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=196"></script>
-<script src="settings.js?v=196"></script>
-<script src="admin.js?v=196"></script>
-<script src="flip.js?v=196"></script>
-<script src="match.js?v=196"></script>
-<script src="msg.js?v=196"></script>
-<script src="puttstand.js?v=196"></script>
-<script src="stats.js?v=196"></script>
-<script src="bios.js?v=196"></script>
-<script src="ctp.js?v=196"></script>
-<script src="fine.js?v=196"></script>
-<script src="tonight.js?v=196"></script>
-<script src="scorebar.js?v=196"></script>
-<script src="anim.js?v=196"></script>
-<script src="bbb.js?v=196"></script>
-<script src="hio.js?v=196"></script>
-<script src="setup.js?v=196"></script>
-<script src="earnings.js?v=196"></script>
-<script src="notif.js?v=196"></script>
+<script src="tee.js?v=197"></script>
+<script src="settings.js?v=197"></script>
+<script src="admin.js?v=197"></script>
+<script src="flip.js?v=197"></script>
+<script src="match.js?v=197"></script>
+<script src="msg.js?v=197"></script>
+<script src="puttstand.js?v=197"></script>
+<script src="stats.js?v=197"></script>
+<script src="bios.js?v=197"></script>
+<script src="ctp.js?v=197"></script>
+<script src="fine.js?v=197"></script>
+<script src="tonight.js?v=197"></script>
+<script src="scorebar.js?v=197"></script>
+<script src="anim.js?v=197"></script>
+<script src="bbb.js?v=197"></script>
+<script src="hio.js?v=197"></script>
+<script src="setup.js?v=197"></script>
+<script src="earnings.js?v=197"></script>
+<script src="notif.js?v=197"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {
