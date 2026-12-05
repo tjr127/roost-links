@@ -15,6 +15,37 @@
   var GNAME = { 'Min': 'Best ball' };
   function gn(g) { return GNAME[g] || g; }
   var GNOTE = { 'Min': 'Lowest score counts', 'Max': 'Worst ball', 'Sum': 'Everyone counts', 'Avg': 'Team average' };
+  // Dec 4 (Ty): what each team game and tiebreak means, shown under the one that's picked. [how it works, example, who wins]
+  var GINFO = {
+    'Min': ['On each hole only the lowest score on the team counts.', 'A 4 and a 6 make 4.', 'Lowest total wins.'],
+    'Max': ['On each hole only the highest score on the team counts. Nobody can hide.', 'A 4 and a 6 make 6.', 'Lowest total wins.'],
+    'Sum': ['Every player\u2019s score is added together on each hole.', 'A 4 and a 6 make 10.', 'Lowest total wins.'],
+    'Avg': ['The team\u2019s average score on each hole. Fair when teams are different sizes.', 'A 4 and a 6 make 5.', 'Lowest total wins.'],
+    'Vegas': ['The team\u2019s low and high scores go side by side as one number, low first.', 'A 4 and a 6 make 46.', 'Lowest total wins.'],
+    'Reverse Vegas': ['The team\u2019s low and high scores go side by side as one number, high first.', 'A 4 and a 6 make 64.', 'Lowest total wins.'],
+    '3 Man Vegas': ['Lowest, middle and highest scores side by side.', 'A 4, 5 and 6 make 456.', 'Lowest total wins.'],
+    'Alt-Min-Max': ['The low score counts on even holes, the high score on odd holes.', 'A 4 and a 6: 4 on hole 2, 6 on hole 3.', 'Lowest total wins.'],
+    'Min-Max': ['The high score counts on even holes, the low score on odd holes.', 'A 4 and a 6: 6 on hole 2, 4 on hole 3.', 'Lowest total wins.'],
+    'Vegas Bird Flip': ['Low and high scores side by side as one number, low first. When everyone on a team makes a net birdie, every other team\u2019s number flips to high first on that hole.', 'Your 4 and 6 turn from 46 into 64.', 'Lowest total wins.'],
+    'Daytona': ['Low and high scores side by side as one number. Low goes first only if someone on the team made net par or better; otherwise high goes first.', 'A 5 and a 6 make 56 with a net par, 65 without.', 'Lowest total wins.'],
+    'Money Ball': ['One player has the money ball each hole, taking turns in team order. His score counts double, plus the best of the rest.', 'Money ball 5, partner 4: 5 + 5 + 4 = 14.', 'Lowest total wins.'],
+    'Team Skins - Best Ball': ['Each team\u2019s best ball against every other team. Win the hole outright to take the skin; a tied hole carries over.', 'Two tied holes, then a win, is worth 3 skins.', 'Most skins wins.'],
+    'Team Skins - Combined Score': ['Everyone\u2019s scores added up against every other team. Win the hole outright to take the skin; a tied hole carries over.', 'One blow-up hole can lose the skin.', 'Most skins wins.'],
+    'Low Ball/Low Total': ['Two points a hole: one for the best single score, one for the best team total. Teams that tie split the point.', 'Best ball but worse total: 1 point each.', 'Most points wins.']
+  };
+  var TBINFO = {
+    putts: ['Low team putts', 'Fewest putts over the whole round wins.', { scr: 'In a scramble that\u2019s the putts on the ball that counted.', own: 'Everyone\u2019s putts on the team are added up.' }],
+    net: ['Low team net', 'Everyone\u2019s net score on the team is added up. Lowest wins.'],
+    split: ['Split the pot', 'Still tied after that: the tied teams share the pot.'],
+    card: ['Card-off', 'Compare the back nine, then the last six, the last three, then the last hole.'],
+    playoff: ['Playoff hole', 'The tied teams play one more hole. Keep going until somebody wins one.'],
+    ctp: ['CTP shootout', 'One shot each at a par 3. Closest to the pin wins it for his team.'],
+    coin: ['Coin flip', 'The app flips a coin on the TV.'],
+    wheel: ['Spin the wheel', 'The tied teams go on the wheel on the TV and it picks the winner.']
+  };
+  function info(title, d, eg, win, side) {
+    return '<div class="su-info' + (side ? ' ' + side : '') + '" role="note"><b>' + e(title) + '</b><p>' + d + '</p>' + (eg ? '<div class="su-eg"><span>Example</span>' + eg + '</div>' : '') + (win ? '<div class="su-win">' + e(win) + '</div>' : '') + '</div>';
+  }
   var SPLITS = {
     own: { 3: [[2, 1]], 4: [[2, 2]], 5: [[3, 2]] },
     alt: { 4: [[2, 2]], 6: [[2, 2, 2]], 8: [[2, 2, 2, 2]] },
@@ -172,9 +203,11 @@
     if (c.needsScore) {
       var moreOpen = S.more || TOP.indexOf(c.game) < 0;
       var shown = TOP.concat(moreOpen ? GAMES.map(function (x) { return x[0]; }).filter(function (g) { return TOP.indexOf(g) < 0; }) : []);
-      out += h(c.own ? 'Team game' : 'Team score') + '<div class="su-grid2">' + shown.map(function (g) {
-        var m = c.minOf(g);
-        return opt('game:' + g, gn(g), m > c.minTeam ? 'Needs ' + m + ' a side' : GNOTE[g] || (m > 1 ? m + '+ a side' : 'Any size'), c.game === g, m > c.minTeam);
+      var gi = shown.indexOf(c.game), after = gi < 0 ? -1 : Math.min(shown.length - 1, gi | 1);   // end of the picked game's row
+      out += h(c.own ? 'Team game' : 'Team score') + '<div class="su-grid2">' + shown.map(function (g, k) {
+        var m = c.minOf(g), I = GINFO[g];
+        return opt('game:' + g, gn(g), m > c.minTeam ? 'Needs ' + m + ' a side' : GNOTE[g] || (m > 1 ? m + '+ a side' : 'Any size'), c.game === g, m > c.minTeam) +
+          (k === after && I ? info(gn(c.game), GINFO[c.game][0], GINFO[c.game][1], (S.count === 'stable' && !c.auto ? 'Counted in Stableford points: most points wins.' : GINFO[c.game][2]) + (c.minOf(c.game) > 1 ? ' Needs ' + c.minOf(c.game) + ' or more a side.' : ''), gi % 2 ? 'pr' : 'pl') : '');   // notch points at the picked card
       }).join('') + '</div><button type="button" class="su-link" data-su="more">' + (moreOpen ? 'Fewer games' : 'More games (' + (GAMES.length - TOP.length) + ')') + '</button>';
       out += h('Count with') + '<div class="su-row2">' + opt('count:net', c.gross ? 'Gross strokes' : 'Net strokes', '', S.count !== 'stable') + opt('count:stable', 'Stableford points', '', S.count === 'stable') + '</div>';
       out += '<div class="su-lock">' + e(c.won) + (c.auto ? ' · set by ' + e(gn(c.game)) : '') + '</div>';
@@ -204,11 +237,17 @@
         (r.id === 'team' ? '<div class="su-tie"><span>Teams tie:</span>' + pill('tie:tb', 'Tiebreak', S.tie === 'tb') + pill('tie:split', 'Split', S.tie === 'split') + '</div>'
           : '<div class="su-tie"><span>Tie for low:</span>' + pill('x', 'Split', true) + '</div>') + '</div>';
     }).join('') + '</div>';
+    if (c.sides !== 'none' && S.tie !== 'tb') out += '<div class="su-info" role="note"><b>If teams tie</b><p>' + TBINFO.split[1].replace('Still tied after that: the', 'The') + '</p></div>';
     if (c.sides !== 'none' && S.tie === 'tb') {
       out += h('Tiebreak order') + '<div class="su-fine">Tap to add or remove. They’re used in the order shown; if it’s still tied, the pot is split.</div><div class="su-chips">' +
-        (c.fmt === 'scr' ? ['putts'] : ['putts', 'net']).map(function (k) { var i = S.tb.indexOf(k); return '<button type="button" class="su-pill' + (i >= 0 ? ' on' : '') + '" data-su="tb:' + k + '" aria-pressed="' + (i >= 0) + '">' + (i >= 0 ? '<i aria-hidden="true">' + (i + 1) + '</i>' : '') + e(TBN[k]) + '</button>'; }).join('') +
-        ['Card-off', 'Playoff hole', 'CTP shootout', 'Coin flip', 'Spin the wheel'].map(function (x) { return '<button type="button" class="su-pill off" disabled>' + e(x) + '</button>'; }).join('') + '</div>' +
-        '<div class="su-fine">The greyed-out ones are coming.</div>';
+        (c.fmt === 'scr' ? ['putts'] : ['putts', 'net']).map(function (k) { var i = tbList().indexOf(k); return '<button type="button" class="su-pill' + (i >= 0 ? ' on' : '') + '" data-su="tb:' + k + '" aria-pressed="' + (i >= 0) + '">' + (i >= 0 ? '<i aria-hidden="true">' + (i + 1) + '</i>' : '') + e(TBN[k]) + '</button>'; }).join('') +
+        ['Card-off', 'Playoff hole', 'CTP shootout', 'Coin flip', 'Spin the wheel'].map(function (x) { return '<button type="button" class="su-pill off" disabled>' + e(x) + '</button>'; }).join('') + '</div>';
+      var kind = c.fmt === 'scr' ? 'scr' : 'own', order = tbList();
+      out += '<div class="su-info" role="note"><b>If teams tie</b><ol class="su-ol">' + order.map(function (k) {
+        var T = TBINFO[k]; return '<li><b>' + e(T[0]) + '</b><span>' + T[1] + (T[2] ? ' ' + T[2][kind] : '') + '</span></li>';
+      }).join('') + '</ol></div>' +
+        '<button type="button" class="su-link" data-su="tbmore" aria-expanded="' + !!S.tbMore + '">' + (S.tbMore ? 'Hide the ones that are coming' : 'What are the greyed-out ones?') + '</button>' +
+        (S.tbMore ? '<div class="su-info soon" role="note"><b>Coming later</b><ul class="su-ol">' + ['card', 'playoff', 'ctp', 'coin', 'wheel'].map(function (k) { var T = TBINFO[k]; return '<li><b>' + e(T[0]) + '</b><span>' + T[1] + '</span></li>'; }).join('') + '</ul></div>' : '');
     }
     return out;
   }
@@ -332,6 +371,7 @@
     else if (k === 'sides') { S.sides = v; S.asg = null; }
     else if (k === 'split') { S.split = Number(v); S.asg = null; }
     else if (k === 'game') S.game = v;
+    else if (k === 'tbmore') S.tbMore = !S.tbMore;
     else if (k === 'more') S.more = !(S.more || TOP.indexOf(c.game) < 0);
     else if (k === 'count') S.count = v;
     else if (k === 'ind') { if (v === 'low') S.low = !S.low; }
@@ -346,7 +386,11 @@
       if (window.data) window.data.cursed = { on: want };
       RL.post({ action: 'cursed', token: u && u.token, on: want }, { ms: 20000, tries: 1 }).then(function (j) { if (j && j.ok && window.data) window.data.cursed = { on: !!j.on }; renderSetup(); }, function () { if (window.data) window.data.cursed = { on: !want }; note = 'Cursed putts didn’t save. Tap again.'; noteErr = true; renderSetup(); });
     }
+    // Keep the tapped button where it was on screen, so a box opening or closing above it doesn't move it under the thumb.
+    var key = b.getAttribute('data-su'), top0 = b.getBoundingClientRect().top;
     var st0 = c.step; renderSetup();
-    if ((k === 'next' || k === 'back') && S.step !== st0) window.scrollTo(0, 0);
+    if ((k === 'next' || k === 'back') && S.step !== st0) { window.scrollTo(0, 0); return; }
+    var b2 = box.querySelector('[data-su="' + key.replace(/"/g, '\\"') + '"]');
+    if (b2) { var dy = b2.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); }
   });
 })();

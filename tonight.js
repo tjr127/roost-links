@@ -151,7 +151,7 @@
     // Ty, Nov 24: everyone on Tonight pays $5 once, even if the numbers put someone on two teams.
     var pot = potOf(d, 'team') * (d.cards || []).length, how = '', vals = {};
     var cfg = nightCfg(d), tbs = [['net', 'combined net'], ['putts', 'combined putts']];
-    if (cfg) tbs = (cfg.tie && cfg.tie.team === 'split' ? [] : (cfg.tb || [])).filter(function (x) { return x === 'putts' || x === 'net'; }).map(function (x) { return x === 'putts' ? ['putts', 'team putts'] : ['net', 'team net']; });
+    if (cfg) tbs = (cfg.tie && cfg.tie.team === 'split' ? [] : (cfg.tb || [])).filter(function (x) { return x === 'putts' || (x === 'net' && cfg.fmt !== 'scr'); }).map(function (x) { return x === 'putts' ? ['putts', 'team putts'] : ['net', 'team net']; });
     tbs.forEach(function (k) {
       if (top.length < 2) return;
       var v = top.map(function (t) { return teamSum(d, t, k[0]); });

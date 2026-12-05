@@ -1715,7 +1715,7 @@ table.sc td.cz { color: #F28B7C; font-weight: 700; white-space: nowrap; }
 .su-pl b { flex: 1; font-size: 15px; font-weight: 600; } .su-pl span { font-size: 14px; color: var(--muted); } .su-pl i { font-style: normal; color: var(--amber); }
 .su-btn2 { all: unset; box-sizing: border-box; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--line2); background: var(--card2); color: var(--ink); font-size: 15px; font-weight: 600; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .su-btn2[disabled] { opacity: .5; cursor: not-allowed; }
-.su-nav { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; position: sticky; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to bottom, rgba(16,20,18,0), var(--bg) 30%); padding-top: 14px; }
+.su-nav { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; position: sticky; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to bottom, rgba(16,20,18,0), var(--bg) 30%); padding: 14px 0; }   /* padding-bottom fills the gap above the tab bar so nothing shows through */
 .su-nav .en-save { margin: 0; }
 #setupbody .en-save { width: 100%; border: 0; font-size: 16px; font-weight: 700; cursor: pointer; padding: 0 14px; }
 #setupbody .en-save:disabled { background: none; color: #6B776F; border: 1.5px dashed #3A443D; cursor: not-allowed; }
@@ -1831,3 +1831,14 @@ table.tall td.e { color: #7A827B; }
 .tvs-bar { height: 6px; border-radius: 3px; background: var(--card2); margin-top: 12px; position: relative; overflow: hidden; }
 .tvs-bar i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--amber); border-radius: 3px; }
 .tvs-bar.r i { left: auto; right: 0; }
+/* Dec 4 (Ty): what the picked team game / tiebreak means, shown right under it in Night setup */
+.su-info { position: relative; grid-column: 1 / -1; padding: 12px 14px; border-radius: 14px; background: rgba(245,177,60,.08); border: 1px solid rgba(245,177,60,.35); border-left: 3px solid var(--amber); display: flex; flex-direction: column; gap: 6px; }
+.su-info > b { font-size: 15px; color: var(--amber); } .su-info p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.su-eg { font-size: 14px; color: var(--ink); display: flex; gap: 8px; align-items: baseline; } .su-eg span { font: 700 10.5px Inter, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: #A8B0AB; font-size: 11.5px; }
+.su-win { font-size: 13px; color: #D1D5D2; }
+.su-ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; } .su-ol li { font-size: 14px; line-height: 1.4; color: var(--ink); } .su-ol li b { display: block; font-weight: 600; } .su-ol li span { color: #D1D5D2; font-size: 13.5px; }
+ul.su-ol { list-style: none; padding-left: 0; }
+/* notch pointing up at the picked card (left or right column); solid colour = the box's amber tint over --bg */
+.su-info.pl::before, .su-info.pr::before { content: ''; position: absolute; top: -7px; width: 12px; height: 12px; background: #222015; border-left: 1px solid rgba(245,177,60,.35); border-top: 1px solid rgba(245,177,60,.35); transform: rotate(45deg); }
+.su-info.pl::before { left: calc(25% - 6px); } .su-info.pr::before { left: calc(75% - 6px); }
+.su-info.soon { background: none; border-color: var(--line); border-left-color: #6B776F; } .su-info.soon > b { color: var(--muted); }

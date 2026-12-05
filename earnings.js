@@ -66,7 +66,7 @@
       var cas = x.type === 'Casual', cfg = cas ? (b.team && b.team.cfg) : null;
       if (cas && !cfg) return;
       var buyNet = cas ? Number((cfg.pots || {}).low) || 0 : BUY.net, buyTeam = cas ? Number((cfg.pots || {}).team) || 0 : BUY.team;
-      var tbKeys = cas ? ((cfg.tie || {}).team === 'split' ? [] : (cfg.tb || []).filter(function (k) { return k === 'net' || k === 'putts'; })) : ['net', 'putts'];
+      var tbKeys = cas ? ((cfg.tie || {}).team === 'split' ? [] : (cfg.tb || []).filter(function (k) { return (k === 'net' && cfg.fmt !== 'scr') || k === 'putts'; })) : ['net', 'putts'];
       // low net
       var nets = f.filter(function (r) { return num(r.net) !== null; }), low = Math.min.apply(null, nets.map(function (r) { return num(r.net); }));
       var nw = nets.filter(function (r) { return num(r.net) === low; }).map(function (r) { return r.player; });
