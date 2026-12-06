@@ -14,6 +14,7 @@ var TEE_REMIND_HOUR_ = 8;   // Thursday 8:00 AM reminder
 function teeTimes_(ss) {
   var t = teeTimes0_(ss);
   if (t) { t.casual = !!teeCasual_(ss); t.guests = teeGuests_(ss); try { t.tees = tpLeague_(ss); } catch (e) { console.error(e); } }
+  if (t && !t.casual) { try { t.os = osView_(ss, t.night); } catch (e) { console.error(e); } }   // Dec 6: open spots
   return t;
 }
 
@@ -24,6 +25,7 @@ function apiTee_(req) {
   if (req.choice !== undefined) {
     var r = apiTee0_(req);
     if (!r.ok) return r;
+    if (String(req.choice) === 'Out' && au) { try { osDropIfFiller_(SpreadsheetApp.getActive() || SpreadsheetApp.openById(LEAGUE_SHEET_ID), String(req.name || au.name), au); } catch (oe) { console.error(oe); } }   // Dec 6: open spots
   }
   if (req.tees !== undefined) {
     var r2 = apiTeeTees_(req);
@@ -140,4 +142,5 @@ function notifyTick() {
   notifyTick0_();
   try { teeRemind_(ss); } catch (e) { console.error(e); }
   try { teeAutoClose_(ss); } catch (e) { console.error(e); }
+  try { osTick_(ss); } catch (e) { console.error(e); }   // Dec 6: open spots
 }

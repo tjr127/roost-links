@@ -14,6 +14,7 @@ var NTF_KINDS_ = [
   { k: 'open', label: 'Sign-up open', desc: 'Pick your tee time for the next league night', league: true, emailDefault: true },
   { k: 'remind', label: 'Tee-time reminder', desc: 'Morning of, if you haven\'t picked yet', league: true, emailDefault: true },
   { k: 'groups', label: 'Groups set', desc: 'Early and late groups, with tees', league: true, emailDefault: true },
+  { k: 'spot', label: 'Spots open', desc: 'A spot opens on a night you have a bye, and whether you got it', league: true, emailDefault: true },
   { k: 'live', label: 'Live night updates', desc: 'First group teed off, early group on the last hole', league: true, emailDefault: false },
   { k: 'results', label: 'Results', desc: 'League results, low net and putts, team game', league: true, emailDefault: true },
   { k: 'resched', label: 'Reschedules', desc: 'Your matches moving to a new night', league: true, emailDefault: true },
@@ -36,9 +37,11 @@ function ntfPrefs_(name) {
   var raw = apiProps_().getProperty('ntfPrefs:' + name), s = {};
   try { s = raw ? JSON.parse(raw) : {}; } catch (e) { s = {}; }
   var out = { push: {}, email: {}, saved: !!raw };
+  // A type added later (e.g. 'spot', Dec 6) starts with email on for players who already get the default emails.
+  var emailUser = !!s.email && NTF_KINDS_.some(function (d) { return d.emailDefault && s.email[d.k] === true; });
   NTF_KINDS_.forEach(function (d) {
     out.push[d.k] = s.push && typeof s.push[d.k] === 'boolean' ? s.push[d.k] : true;
-    out.email[d.k] = s.email && typeof s.email[d.k] === 'boolean' ? s.email[d.k] : false;
+    out.email[d.k] = s.email && typeof s.email[d.k] === 'boolean' ? s.email[d.k] : !!(d.emailDefault && emailUser);
   });
   return (NTF_CACHE_[name] = out);
 }

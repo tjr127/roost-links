@@ -125,6 +125,7 @@ function doPost(e) {
     if (isAction && b.action === 'entry') return ContentService.createTextOutput(JSON.stringify(apiEntry_(b))).setMimeType(ContentService.MimeType.JSON);
     if (isAction && b.action === 'message') return ContentService.createTextOutput(JSON.stringify(apiMessage_(b))).setMimeType(ContentService.MimeType.JSON);
     if (isAction && b.action === 'settings') return ContentService.createTextOutput(JSON.stringify(apiSettings_(b))).setMimeType(ContentService.MimeType.JSON);
+    if (isAction && b.action === 'spot') return ContentService.createTextOutput(JSON.stringify(apiSpot_(b))).setMimeType(ContentService.MimeType.JSON);   // Dec 6: open spots
     if (isAction && b.action === 'bios') return ContentService.createTextOutput(JSON.stringify(apiBios_(b))).setMimeType(ContentService.MimeType.JSON);
     if (isAction && b.action === 'bio') return ContentService.createTextOutput(JSON.stringify(apiBioAdd_(b))).setMimeType(ContentService.MimeType.JSON);
     return doPost0_(e);

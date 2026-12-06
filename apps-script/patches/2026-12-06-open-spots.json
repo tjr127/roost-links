@@ -1,0 +1,30 @@
+[
+ [
+  "    if (isAction && b.action === 'settings') return ContentService.createTextOutput(JSON.stringify(apiSettings_(b))).setMimeType(ContentService.MimeType.JSON);",
+  "    if (isAction && b.action === 'settings') return ContentService.createTextOutput(JSON.stringify(apiSettings_(b))).setMimeType(ContentService.MimeType.JSON);\n    if (isAction && b.action === 'spot') return ContentService.createTextOutput(JSON.stringify(apiSpot_(b))).setMimeType(ContentService.MimeType.JSON);   // Dec 6: open spots"
+ ],
+ [
+  "  try { return req.undo ? rsUndo_(ss, req, user, req.apply === true) : rsAll_(ss, req, user, req.apply === true); }\n  catch (e) { return { ok: false, error: String(e && e.message || e) }; }",
+  "  try {\n    var rr = req.undo ? rsUndo_(ss, req, user, req.apply === true) : rsAll_(ss, req, user, req.apply === true);\n    if (rr && rr.ok && req.apply === true) { try { osSync_(ss, String(req.night || '')); } catch (oe) { console.error(oe); } }   // Dec 6: open spots\n    return rr;\n  }\n  catch (e) { return { ok: false, error: String(e && e.message || e) }; }"
+ ],
+ [
+  "  try { teeAutoClose_(ss); } catch (e) { console.error(e); }\n}",
+  "  try { teeAutoClose_(ss); } catch (e) { console.error(e); }\n  try { osTick_(ss); } catch (e) { console.error(e); }   // Dec 6: open spots\n}"
+ ],
+ [
+  "  if (t) { t.casual = !!teeCasual_(ss); t.guests = teeGuests_(ss); try { t.tees = tpLeague_(ss); } catch (e) { console.error(e); } }",
+  "  if (t) { t.casual = !!teeCasual_(ss); t.guests = teeGuests_(ss); try { t.tees = tpLeague_(ss); } catch (e) { console.error(e); } }\n  if (t && !t.casual) { try { t.os = osView_(ss, t.night); } catch (e) { console.error(e); } }   // Dec 6: open spots"
+ ],
+ [
+  "  if (req.choice !== undefined) {\n    var r = apiTee0_(req);\n    if (!r.ok) return r;\n  }",
+  "  if (req.choice !== undefined) {\n    var r = apiTee0_(req);\n    if (!r.ok) return r;\n    if (String(req.choice) === 'Out' && au) { try { osDropIfFiller_(SpreadsheetApp.getActive() || SpreadsheetApp.openById(LEAGUE_SHEET_ID), String(req.name || au.name), au); } catch (oe) { console.error(oe); } }   // Dec 6: open spots\n  }"
+ ],
+ [
+  "  { k: 'groups', label: 'Groups set', desc: 'Early and late groups, with tees', league: true, emailDefault: true },",
+  "  { k: 'groups', label: 'Groups set', desc: 'Early and late groups, with tees', league: true, emailDefault: true },\n  { k: 'spot', label: 'Spots open', desc: 'A spot opens on a night you have a bye, and whether you got it', league: true, emailDefault: true },"
+ ],
+ [
+  "  var out = { push: {}, email: {}, saved: !!raw };\n  NTF_KINDS_.forEach(function (d) {\n    out.push[d.k] = s.push && typeof s.push[d.k] === 'boolean' ? s.push[d.k] : true;\n    out.email[d.k] = s.email && typeof s.email[d.k] === 'boolean' ? s.email[d.k] : false;\n  });",
+  "  var out = { push: {}, email: {}, saved: !!raw };\n  // A type added later (e.g. 'spot', Dec 6) starts with email on for players who already get the default emails.\n  var emailUser = !!s.email && NTF_KINDS_.some(function (d) { return d.emailDefault && s.email[d.k] === true; });\n  NTF_KINDS_.forEach(function (d) {\n    out.push[d.k] = s.push && typeof s.push[d.k] === 'boolean' ? s.push[d.k] : true;\n    out.email[d.k] = s.email && typeof s.email[d.k] === 'boolean' ? s.email[d.k] : !!(d.emailDefault && emailUser);\n  });"
+ ]
+]
