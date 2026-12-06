@@ -56,6 +56,15 @@
   .os-sum span { color: var(--muted); font-weight: 500; font-size: 12px; }
   .os-two { display: flex; gap: 6px; flex: none; }
   .os-two .os-add { padding: 0 10px; font-size: 12px; }
+  .os-mini { border-top: 1px solid var(--line); padding: 12px 14px; }
+  .os-mini h4 { margin: 0; font: 700 15px Inter, sans-serif; color: var(--ink); }
+  .os-mini p { margin: 3px 0 10px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .os-mini .bt { display: flex; gap: 8px; }
+  .os-mini .bt .os-add { flex: 1; justify-content: center; min-height: 42px; font-size: 14px; }
+  .os-mini .bt .os-add.alt { flex: none; }
+  .os-q2 { padding: 8px 14px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .os-q2 b { color: var(--ink); font-weight: 600; }
+  .os-sumc { border: 1px solid var(--line2) !important; }
   .ntf { margin: 16px; padding: 12px 14px; border-radius: 18px; background: rgba(60,64,62,.92); color: #fff; font: 14px Inter, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
   .ntf .a { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c9cfcb; }
   .ntf .a img { width: 18px; height: 18px; border-radius: 4px; }
@@ -95,10 +104,10 @@ S[3] = { cap: '3 · After picking: waiting in line', html: HDR('Schedule') +
   '<div class="os-wait"><span class="os-q">#2</span><div><div class="m">Waiting · #2 in line</div><div class="s">1 spot open · you asked for Late · 8:00 PM, Medium tees. Not confirmed yet: we\'ll tell you if Ty adds you.</div></div></div>' +
   '<div class="os-2btn"><button class="sd-btn">Change time</button><button class="sd-btn">Leave the line</button></div></div>' };
 S[4] = { cap: '4 · Outcome: added by Ty (top) or spot filled by someone else (bottom)', html: HDR('Schedule') +
-  '<div class="card sd-hero">' + topR('in', 'You\'re in', 'Closes Mon at 3:00 PM') + '<div class="sd-hh"><div class="sd-eye"><b class="off">Mon</b> Dec 7 · The Renaissance Club · Front 9</div><div class="sd-trow"><div class="sd-title">Nick vs you</div></div></div><div class="sd-pills"><span>You <b>HDCP 4</b> · Medium</span><span>Nick <b>HDCP 13</b> · Medium</span></div><div class="sd-div"></div>' +
-  row('ok', 'You\'re in: Late · 8:00 PM', 'Your round counts for Nick\'s record, not yours. Side games and pots are open to you.') + '<div class="os-2btn"><button class="sd-btn">Change time</button><button class="sd-btn">Can\'t play</button></div>' + '</div>' +
-  '<div class="card sd-hero">' + topR('filled', 'Spot filled', 'Closes Mon at 3:00 PM') + head + '<div class="sd-div"></div>' +
-  row('none', 'The open spot was filled', 'Thanks for jumping in. You\'re back on your bye.', '<span class="sd-btn sd-full plain">All slots are full</span>') + '</div>' };
+  '<div class="card sd-hero">' + topR('in', 'You\'re in', 'Groups set Mon by 3 PM') + '<div class="sd-hh"><div class="sd-eye"><b class="off">Mon</b> Dec 7 · The Renaissance Club · Front 9</div><div class="sd-trow"><div class="sd-title">Nick vs you</div></div></div><div class="sd-pills"><span>You <b>HDCP 4</b> · Medium</span><span>Nick <b>HDCP 13</b> · Medium</span></div><div class="sd-div"></div>' +
+  row('ok', 'You\'re in: Late · 8:00 PM', 'Your round counts for Nick\'s record, not yours. Side games and pots are open to you.') + '<button class="sd-btn wide" style="width:100%;margin-top:12px">Can\'t play after all</button>' + '</div>' +
+  '<div class="card sd-hero">' + topR('filled', 'Spot filled', '') + head + '<div class="sd-div"></div>' +
+  row('none', 'All slots are full', 'The open spot went to someone ahead of you in line. You\'re back on your bye this week.') + '</div>' };
 S[5] = { cap: '5 · Admin > Schedule (Answers): new Open spots card above the tiles', html: HDR('Admin') +
   '<div class="tta"><div class="tta-sub">Monday, Dec 7 · <span>Sign-up open</span></div>' +
   '<div class="card os-card"><div class="os-h"><b>Open spots · 1</b><span>3 in line</span></div>' +
@@ -110,17 +119,16 @@ S[5] = { cap: '5 · Admin > Schedule (Answers): new Open spots card above the ti
   '<div class="card tta-list">' + [['Clint','Out'],['Jeff','Early'],['KOB','Late'],['Mike','Early'],['Nick','Either']].map(function (r) { return '<button class="tta-row"><span class="tta-n">' + r[0] + ' <i class="tt-tee">Long</i></span><span class="tta-a' + (r[1] === 'Out' ? ' out' : '') + '">' + (r[1] === 'Out' ? 'Can\'t play' : r[1]) + '</span></button>'; }).join('') + '</div></div>' };
 S[6] = { cap: '6 · Admin after tapping Add on Walty', html: HDR('Admin') +
   '<div class="tta"><div class="tta-sub">Monday, Dec 7 · <span>Sign-up open</span></div>' +
-  '<div class="card os-card" style="border-color:var(--line)"><div class="os-sum"><span style="font:600 14px Inter;color:var(--ink)"><b>✓</b> Spot filled: Nick vs Walty</span><span>2 still in line ›</span></div></div>' + '<div class="tta-tiles"><div class="tta-tile"><b>3</b><span>Early</span></div><div class="tta-tile"><b>3</b><span>Late</span></div><div class="tta-tile"><b>1</b><span>Either</span></div><div class="tta-tile"><b>1</b><span>Out</span></div></div>' +
+  '<div class="card os-card os-sumc"><div class="os-sum"><span style="font:600 14px Inter;color:var(--ink)"><b>✓</b> Spot filled: Nick vs Walty</span><span>2 still in line <b style="color:var(--amber)">Show ›</b></span></div></div>' + '<div class="tta-tiles"><div class="tta-tile"><b>3</b><span>Early</span></div><div class="tta-tile"><b>3</b><span>Late</span></div><div class="tta-tile"><b>1</b><span>Either</span></div><div class="tta-tile"><b>1</b><span>Out</span></div></div>' +
   '<div class="card tta-list">' + [['Clint','Out'],['Jeff','Early'],['KOB','Late'],['Mike','Early'],['Nick','Either'],['Walty','Late']].map(function (r) { return '<button class="tta-row"><span class="tta-n">' + r[0] + ' <i class="tt-tee">' + (r[0] === 'Walty' ? 'Medium' : 'Long') + '</i>' + (r[0] === 'Walty' ? ' <i class="tt-why">added</i>' : '') + '</span><span class="tta-a' + (r[1] === 'Out' ? ' out' : '') + '">' + (r[1] === 'Out' ? 'Can\'t play' : r[1]) + '</span></button>'; }).join('') + '</div>' +
   '<div class="pin-bar tta-bar"><div class="tta-toast" role="status"><span>Added Walty · Nick vs Walty</span><button>Undo</button></div></div></div>' };
 
-S[7] = { cap: '7 · Admin with TWO open spots', html: HDR('Admin') +
+S[7] = { cap: '7 · Admin with TWO open spots: one mini-card per spot', html: HDR('Admin') +
   '<div class="tta"><div class="tta-sub">Monday, Dec 7 · <span>Sign-up open</span></div>' +
   '<div class="card os-card"><div class="os-h"><b>Open spots · 2</b><span>3 in line</span></div>' +
-  '<div class="os-spot"><div>Nick needs an opponent <span>Clint moved to Dec 17 · Nick is Either · fill-in vs Tom for now</span></div><div>Sunderman needs an opponent <span>Stonesniffer moved to Jan 14 · Sunderman is Late · fill-in vs KOB for now</span></div></div>' +
-  [['1','Walty','Late','8:12 AM'],['2','Donnie','Either','8:31 AM'],['3','Schertzer','Early','9:05 AM']].map(function (p, i) {
-    return '<div class="os-row"><span class="os-rank">' + p[0] + '</span><span class="os-n">' + p[1] + ' <i class="tt-tee">Medium</i><small>In line ' + p[3] + '</small></span><span class="os-pick">' + p[2] + '</span><span class="os-two"><button class="os-add' + (i > 1 ? ' alt' : '') + '">vs Nick</button><button class="os-add' + (i > 1 ? ' alt' : '') + '">vs Sund.</button></span></div>';
-  }).join('') + '<div class="os-rule">Top 2 in line are highlighted (2 spots). Tap who they play.</div></div></div>' };
+  '<div class="os-mini"><h4>Nick needs an opponent · Either</h4><p>Clint moved to Dec 17 · fill-in vs Tom for now</p><div class="bt"><button class="os-add">Add #1 Walty (Late)</button><button class="os-add alt">Other ▾</button></div></div>' +
+  '<div class="os-mini"><h4>Sunderman needs an opponent · Late</h4><p>Stonesniffer moved to Jan 14 · fill-in vs KOB for now</p><div class="bt"><button class="os-add">Add #2 Donnie (Either)</button><button class="os-add alt">Other ▾</button></div></div>' +
+  '<div class="os-q2">In line: <b>1 Walty</b> Late 8:12 · <b>2 Donnie</b> Either 8:31 · <b>3 Schertzer</b> Early 9:05</div></div></div>' };
 
 var q = new URLSearchParams(location.search).get('s');
 Object.keys(S).filter(function (k) { return !q || q === k; }).forEach(function (k) {
