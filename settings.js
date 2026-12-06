@@ -3,6 +3,7 @@
  * - Tee time default: Early / Late / Either / Let me decide every week (default). Picked for the player
  *   automatically when sign-up opens each week (skipped on bye weeks); they can still change it that week.
  * - Default tees: Tips / Long / Medium / Short. Starts at their Players-tab tees and changes it there.
+ * - Contact (Dec 6): email and phone, from the Players tab's Email / Phone columns. Only the player sees their own.
  * Server: action 'settings' (apps-script/settings.gs).
  */
 (function () {
@@ -25,6 +26,7 @@
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Settings');
     document.body.appendChild(ov);
     ov.addEventListener('click', onClick);
+    ov.addEventListener('input', onInput);
   }
 
   function chipDraw() {
@@ -91,6 +93,15 @@
         '<div class="st-btns">' + (st.teesList || TEES).map(function (t) {
           return '<button type="button" data-stee="' + e(t) + '" class="' + (st.tees === t ? 'on' : '') + '">' + e(t) + '</button>';
         }).join('') + '</div></div>';
+      var ce = st.cEmail !== undefined ? st.cEmail : (st.email || ''), cp = st.cPhone !== undefined ? st.cPhone : (st.phone || '');
+      var dirty = ce !== (st.email || '') || cp !== (st.phone || '');
+      html += '<div class="st-card st-contact"><div class="st-k">Contact</div>' +
+        '<p class="st-note">So Ty can reach you about league stuff. Only you and Ty can see these.</p>' +
+        '<label class="st-lbl" for="stEmail">Email</label>' +
+        '<input id="stEmail" class="st-field" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="you@example.com" value="' + e(ce) + '">' +
+        '<label class="st-lbl" for="stPhone">Mobile phone</label>' +
+        '<input id="stPhone" class="st-field" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="717-555-1234" value="' + e(cp) + '">' +
+        '<button type="button" class="st-save" data-st="contact"' + (dirty ? '' : ' disabled') + '>Save contact info</button></div>';
     }
     if (a) html += '<div class="st-card st-acct"><p class="st-note">Signed in as <b>' + e(a.name) + '</b>' + (a.admin ? ' (can edit all scores)' : '') + '</p><button type="button" class="st-out-btn" data-st="signout">Sign out</button></div>';
     if (msg.text) html += '<div class="st-msg' + (msg.err ? ' err' : '') + '">' + e(msg.text) + '</div>';
@@ -114,6 +125,26 @@
     });
   }
 
+  // Typing in the contact boxes: remember it (so a redraw keeps it) and switch the Save button on.
+  function onInput(ev) {
+    if (!st || st.loading || st.error) return;
+    if (ev.target.id === 'stEmail') st.cEmail = ev.target.value;
+    else if (ev.target.id === 'stPhone') st.cPhone = ev.target.value;
+    else return;
+    var b = ov.querySelector('[data-st="contact"]');
+    if (b) b.disabled = (st.cEmail !== undefined ? st.cEmail : (st.email || '')).trim() === (st.email || '') &&
+      (st.cPhone !== undefined ? st.cPhone : (st.phone || '')).trim() === (st.phone || '');
+  }
+  function saveContact() {
+    var em = (st.cEmail !== undefined ? st.cEmail : (st.email || '')).trim();
+    var ph = (st.cPhone !== undefined ? st.cPhone : (st.phone || '')).trim();
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { msg = { text: 'That email doesn\'t look right.', err: true }; draw(); return; }
+    var d = ph.replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1);
+    if (ph && d.length !== 10) { msg = { text: 'Phone needs 10 digits, like 717-555-1234.', err: true }; draw(); return; }
+    var keep = { e: st.cEmail, p: st.cPhone };
+    save({ email: em, phone: ph }, function () { st.cEmail = keep.e; st.cPhone = keep.p; }, function () { return 'Saved your contact info ✓'; });
+  }
+
   function onClick(ev) {
     if (ev.target === ov) { close(); return; }
     var b = ev.target.closest('button');
@@ -122,6 +153,7 @@
     if (act === 'close') { close(); return; }
     if (act === 'signin') { close(); RL.signIn(); return; }
     if (act === 'signout') { close(); RL.signOut(); return; }
+    if (act === 'contact' && st && !st.loading) { saveContact(); return; }
     if (b.hasAttribute('data-time') && st && !st.loading) {
       var v = b.getAttribute('data-time'), was = st.teeTime;
       if (v === was) return;

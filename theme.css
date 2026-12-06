@@ -400,6 +400,12 @@ header .brand { padding-right: 52px; }
 .st-btns button.on small { color: var(--amber); }
 .st-msg { text-align: center; font-size: 14px; color: var(--win); margin-top: 4px; }
 .st-msg.err { color: var(--loss); }
+/* Dec 6: Contact card (email + phone) in Settings */
+.st-lbl { display: block; font: 600 13px Inter, sans-serif; color: var(--ink); margin: 10px 2px 6px; }
+.st-field { box-sizing: border-box; width: 100%; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line2, var(--line)); background: #101412; color: var(--ink); font: 500 16px Inter, sans-serif; outline: none; }
+.st-field:focus { border-color: rgba(245,177,60,.7); }
+.st-save { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 14px; padding: 13px 8px; text-align: center; border-radius: 12px; background: var(--amber); color: #101412; font: 700 15px Inter, sans-serif; cursor: pointer; }
+.st-save:disabled { background: #1F2621; color: var(--muted); cursor: default; }
 /* Admin: players not in a group (Nov 13) */
 .tt-add { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .tt-addrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }

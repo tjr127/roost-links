@@ -6,6 +6,8 @@
 //   (Tee Times tab, Set by "Default"). Byes are skipped. Players can still change it that week.
 //   Setting a default while sign-up is already open applies it straight away if the player hasn't picked.
 // - Default tees: writes the player's Tees on the Players tab (column D), the same default Ty sets there.
+// - Email and phone (Dec 6): the Players tab's Email / Phone columns. Read and saved only for the signed-in player;
+//   never in the data feed or the Supabase sync (which takes columns A-H).
 // Wiring: doPost (perf.gs) sends action 'settings' here; notifyTick (league-tees.gs) calls teeDefaults_.
 // ===================================================================
 var SET_TEETIMES_ = ['Early', 'Late', 'Either'];
@@ -48,7 +50,38 @@ function apiSettings_(req) {
     p.tees = tees;
   }
   if (req.teeTime !== undefined || req.tees !== undefined) boardBust_();
-  return { ok: true, name: name, league: p.league, teeTime: setTeeDefault_(name), tees: p.tees, teesList: TP_TEES_, applied: applied };
+  // Dec 6: email and phone (Players tab "Email" / "Phone" columns). Only ever sent back to the player themselves.
+  var c = setContact_(ss, p.row);
+  if (req.email !== undefined || req.phone !== undefined) {
+    var em = req.email !== undefined ? String(req.email || '').trim() : c.email;
+    var ph = req.phone !== undefined ? setPhone_(req.phone) : c.phone;
+    if (em && (em.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))) return { ok: false, error: 'That email doesn\'t look right.' };
+    if (ph === null) return { ok: false, error: 'Phone needs 10 digits, like 717-555-1234.' };
+    c = setContact_(ss, p.row, { email: em, phone: ph });
+  }
+  return { ok: true, name: name, league: p.league, teeTime: setTeeDefault_(name), tees: p.tees, teesList: TP_TEES_, applied: applied, email: c.email, phone: c.phone };
+}
+
+/** Players-tab Email / Phone for one row, found by header so the columns can move. Pass vals to write them. */
+function setContact_(ss, row, vals) {
+  var sh = ss.getSheetByName('Players');
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+  var ce = head.indexOf('Email') + 1, cp = head.indexOf('Phone') + 1;
+  if (!ce || !cp) throw new Error('The Players tab needs Email and Phone columns.');
+  if (vals) {
+    sh.getRange(row, ce).setValue(vals.email);
+    sh.getRange(row, cp).setNumberFormat('@').setValue(vals.phone);
+  }
+  return { email: sh.getRange(row, ce).getDisplayValue(), phone: sh.getRange(row, cp).getDisplayValue() };
+}
+
+/** '' stays ''; otherwise 10 US digits (a leading 1 is dropped) as 717-555-1234; null if it isn't a phone number. */
+function setPhone_(v) {
+  var d = String(v || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length === 11 && d[0] === '1') d = d.slice(1);
+  if (d.length !== 10) return null;
+  return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
 }
 
 /**
