@@ -29,6 +29,9 @@
     { n: '2026-11-28', l: L28, g: 'ctp', p: 'Schertzer', won: 0, paid: 3, gid: '1795905242263' },
     { n: '2026-11-28', l: L28, g: 'ctp', p: 'Tom', won: 0, paid: 3, gid: '1795905242263' }
   ];
+  // Dec 5 (Ty): nights whose money is NOT counted toward season earnings (every game that night: team, low net, side bets, Garbage, CTP).
+  var SKIP_NIGHTS = ['2026-12-05'];
+  function skipNight(n) { return SKIP_NIGHTS.indexOf(String(n || '').slice(0, 10)) >= 0; }
   var st = { nights: null, by: {}, busy: false, sort: 'net', dir: -1, open: '', err: false };
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function num(v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); }
@@ -59,8 +62,9 @@
   function compute() {
     var d = window.data || {}, members = (d.standings || []).map(function (x) { return x.player; }).filter(Boolean);
     var L = [], carry = 0, pIdx = 0, noTeam = [];
-    function add(n, l, g, p, won, paid) { if (won || paid) L.push({ n: n, l: l, g: g, p: p, won: won || 0, paid: paid || 0 }); }
+    function add(n, l, g, p, won, paid) { if (skipNight(n)) return; if (won || paid) L.push({ n: n, l: l, g: g, p: p, won: won || 0, paid: paid || 0 }); }
     (st.nights || []).forEach(function (x) {
+      if (skipNight(x.night)) return;
       var b = st.by[x.night], f = (b && b.field) || []; if (!f.length) return;
       var names = f.map(function (r) { return r.player; }), n = names.length, by = {}; f.forEach(function (r) { by[r.player] = r; });
       // Dec 4: a casual night only has money if it was set up in Admin > Night setup (its team snapshot carries cfg):
@@ -126,7 +130,7 @@
     });
     // Garbage (Nov 25): $1 a player on each finished Garbage night; a single leader takes the pot, a tie carries it.
     var gCarry = 0;
-    (st.garb || []).filter(function (x) { return x.status === 'Final'; }).sort(function (a, b) { return a.night < b.night ? -1 : 1; }).forEach(function (x) {
+    (st.garb || []).filter(function (x) { return x.status === 'Final' && !skipNight(x.night); }).sort(function (a, b) { return a.night < b.night ? -1 : 1; }).forEach(function (x) {
       var lab = (st.labels || {})[x.night] || x.label, win = x.result === 'Win' && x.winners.length === 1 ? x.winners[0] : '';
       (x.players || []).forEach(function (p) { add(x.night, lab, 'garb', p, p === win ? x.pot : 0, 1); });
       gCarry = win ? 0 : x.pot;
