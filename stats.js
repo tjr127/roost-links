@@ -255,6 +255,8 @@
     var a = season[who], nights = perNight(who), last = nights.length ? nights[nights.length - 1] : null;
     if (!a) return box.innerHTML = html + '<div class="card empty">No stats for ' + e(who) + ' in this round.</div>';
     html += '<div class="sx-sum">' + e(who) + ' · ' + a.nights + ' round' + (a.nights === 1 ? '' : 's') + ' · ' + a.holes + ' holes' + (last ? ' · last round ' + e(nightLabel(last.n)) : '') + '</div>';
+    // Dec 6 (Ty): the same headline as the Everyone view, for the tab you're on, when it's your own page.
+    if (who === me()) html += headline(cat, list, who);
     // Strokes gained bars
     var sgKeys = ['ott', 'app', 'arg', 'putt'];
     if (a.sgH) {
