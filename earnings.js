@@ -44,11 +44,12 @@
   function me() { try { var u = window.RL && RL.user && RL.user(); return (u && u.name) || ''; } catch (x) { return ''; } }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (x) { return null; } }
 
+  function boardAgain() { if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); } }   // Dec 6: Nightly summaries use this money too
   function load() {
     if (st.busy || !window.RL || !RL.get) return;
     st.busy = true;
-    RL.get('garbage', '&season=1').then(function (j) { st.garb = j.nights || []; }, function () { st.garb = st.garb || []; }).then(function () { if (st.nights && !st.busy) render(); });   // Nov 25: Garbage nights
-    RL.get('ctp', '&games=1').then(function (j) { st.ctpg = j.games || []; }, function () { st.ctpg = st.ctpg || null; }).then(function () { if (st.nights && !st.busy) render(); });   // Dec 3: CTP games
+    RL.get('garbage', '&season=1').then(function (j) { st.garb = j.nights || []; }, function () { st.garb = st.garb || []; }).then(function () { if (st.nights && !st.busy) { render(); boardAgain(); } });   // Nov 25: Garbage nights
+    RL.get('ctp', '&games=1').then(function (j) { st.ctpg = j.games || []; }, function () { st.ctpg = st.ctpg || null; }).then(function () { if (st.nights && !st.busy) { render(); boardAgain(); } });   // Dec 3: CTP games
     RL.get('rounds').then(function (j) {
       st.labels = {}; (j.nights || []).forEach(function (x) { st.labels[x.night] = x.label; });
       st.nights = (j.nights || []).filter(function (x) { return x.type === 'League' || x.type === 'Casual'; }).sort(function (a, b) { return a.night < b.night ? -1 : 1; });
