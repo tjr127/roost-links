@@ -80,7 +80,11 @@ function notifyTonight_(ss) {
   var rows = t.getRange('A10:X25').getValues();   // name, ..., hole scores E:V (4-21), thru X (23)
   var holes = Number(top[3][0]) || 0;
   var league = teeLeague_(ss);
-  var anyScore = rows.some(function (r) { return r[0] && r.slice(4, 22).some(function (v) { return v !== '' && v !== null; }); });
+  // Dec 6: once groups are confirmed, only a score from the first group (Early, or Late if Early is empty) counts as teeing off,
+  // so someone playing solo before the groups start doesn't set it off. No confirmed groups: any score, as before.
+  var teeConf0 = props.getProperty('teeConf:' + key), teeCj = teeConf0 ? JSON.parse(teeConf0) : null;
+  var firstGrp = teeCj ? ((teeCj.early && teeCj.early.length) ? teeCj.early : (teeCj.late && teeCj.late.length ? teeCj.late : null)) : null;
+  var anyScore = rows.some(function (r) { return r[0] && (!firstGrp || firstGrp.indexOf(String(r[0])) >= 0) && r.slice(4, 22).some(function (v) { return v !== '' && v !== null; }); });
   if (anyScore && !sentTee) notifyOnce_('teeoff:' + key, 'Roost Golf', 'The first Thursday night group has teed off!', league);
   if (!sentLast && holes > 1) {
     var conf = props.getProperty('teeConf:' + key);
