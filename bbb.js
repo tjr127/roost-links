@@ -346,14 +346,47 @@
     var nights = fin.map(function (x) {
       var win = x.result === 'Win' && x.winners.length === 1 ? x.winners[0] : '', top = win && x.pts[win] ? x.pts[win].t : 0, nm = nightName(x);
       var sub = (x.players || []).length + ' played' + (win ? ' · ' + fp(top) + ' pts' : x.winners.length ? ' · ' + x.winners.map(function (p) { return e((p)); }).join(' & ') + ' tied' : '') + (x.carry ? ' · $' + x.carry + ' carried in' : '');
-      return '<div class="card gs-night' + (win ? '' : ' tie') + '"><span class="gs-ic">' + (win ? TROPHY : '=') + '</span>' +
+      var isOpen = snOpen === x.night;
+      return '<button type="button" class="card gs-night' + (win ? '' : ' tie') + (isOpen ? ' open' : '') + '" data-gsn="' + e(x.night) + '" aria-expanded="' + isOpen + '"><span class="gs-ic">' + (win ? TROPHY : '=') + '</span>' +
         '<span class="gs-w"><b>' + e(nm.day) + '</b>' + (nm.course ? '<em>' + e(nm.course) + '</em>' : '') + '<small>' + sub + '</small></span>' +
-        '<span class="gs-pay">' + (win ? '<b>' + e((win)) + '</b><span>+$' + x.pot + '</span>' : '<b>Tie</b><span>$' + x.pot + ' carried</span>') + '</span></div>';
+        '<span class="gs-pay">' + (win ? '<b>' + e((win)) + '</b><span>+$' + x.pot + '</span>' : '<b>Tie</b><span>$' + x.pot + ' carried</span>') + '</span></button>' + (isOpen ? nightHoles(x) : '');
     }).join('');
     el.innerHTML = lead + '<div class="card gb-c"><div class="gb-ch"><span class="bbb-sh">Season points</span><span class="gb-leg"><i class="gd fo"></i>F-Out <i class="gd ct"></i>CTP <i class="gd lp"></i>L-Putt</span></div>' + list + '</div>' +
       (carry ? '<div class="gb-st"><span>Pot carried to the next Garbage night</span><span><b>$' + carry + '</b></span></div>' : '') +
-      '<div class="gb-h">Nights</div>' + nights + '<div class="ern-note">Money under each name is winnings minus $1 for every night played. Pick a night in the Nightly tab\'s Garbage page to see its holes.</div>' + RULES;
+      '<div class="gb-h">Nights</div>' + nights + '<div class="ern-note">Money under each name is winnings minus $1 for every night played. Tap a night to see who won each hole.</div>' + RULES;
   }
+  // Dec 6 (Ty): tap a night card for that night's holes: who won Furthest Out, Closest to the Pin and Longest Putt,
+  // with the distances (?api=garbage&night=, the same saved night the Nightly Garbage page shows).
+  var snOpen = '', snHoles = {};
+  function nightHoles(x) {
+    var c = snHoles[x.night];
+    if (!c) {
+      snHoles[x.night] = { busy: true };
+      RL.get('garbage', '&night=' + encodeURIComponent(x.night)).then(function (j) { snHoles[x.night] = { g: (j && j.garbage) || null }; }, function () { snHoles[x.night] = { err: true }; })
+        .then(function () { if (vis('garbseason')) renderSeason(); });
+      c = snHoles[x.night];
+    }
+    if (c.busy) return '<div class="card gs-holes"><div class="gs-hw">Loading the holes…</div></div>';
+    var g = c.g;
+    if (c.err || !g || !(g.holes || []).length) return '<div class="card gs-holes"><div class="gs-hw">' + (c.err ? 'Couldn\'t load that night. Tap it again to retry.' : 'No holes saved for that night.') + '</div></div>';
+    function who(h, k) {
+      var one = h[k], tie = h[k + 'T'] || [];
+      var nm = one ? e(one) : tie.map(e).join(' & ');
+      return nm ? nm + (h[k + 'D'] ? '<small>' + e(String(h[k + 'D']).replace(/ 1-putt$/, '').replace(/^on from the tee, /, 'tee, ')) + (tie.length && !one ? ' · tied' : '') + '</small>' : '') : '<span class="gs-none">–</span>';
+    }
+    var rows = (g.holes || []).filter(function (h) { return h.done !== false; }).map(function (h) {
+      return '<tr><td>' + e(h.n) + '</td><td>' + who(h, 'fo') + '</td><td>' + who(h, 'ct') + '</td><td>' + who(h, 'lp') + '</td></tr>';
+    }).join('');
+    var pts = g.pts || {}, tot = Object.keys(pts).sort(function (a, b) { return (pts[b].t || 0) - (pts[a].t || 0); }).map(function (p) { return e(p) + ' ' + fp(pts[p].t || 0); }).join(' · ');
+    return '<div class="card gs-holes"><table class="gs-ht"><thead><tr><th>Hole</th><th class="fo">F-Out</th><th class="ct">CTP</th><th class="lp">L-Putt</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (tot ? '<div class="gs-hw">Night total: ' + tot + '</div>' : '') + '</div>';
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-gsn]'); if (!b) return;
+    var n = b.getAttribute('data-gsn');
+    if (snHoles[n] && snHoles[n].err) delete snHoles[n];
+    snOpen = snOpen === n ? '' : n; renderSeason();
+  });
   window.renderGarbSeason = renderSeason;
 
   window.renderAdminBbb = renderAdmin;

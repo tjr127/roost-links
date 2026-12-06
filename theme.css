@@ -2129,3 +2129,13 @@ div.hl-row { cursor: default; }
 /* Dec 6 (Ty): one banner at a time, Nightly only, never over the cards */
 body:not([data-grp="board"]) #rl-pushbar, body:not([data-grp="board"]) #rl-tip { display: none !important; }
 main:has(#rl-pushbar) #rl-tip { display: none !important; }
+/* Dec 6 (Ty): Season > Garbage night cards open that night's holes */
+#garbseasonbody button.gs-night { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+#garbseasonbody .gs-night.open { border-color: var(--amber); margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.gs-holes { margin: 0 0 8px; padding: 4px 14px 10px; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; border-color: var(--amber); }
+.gs-ht { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.gs-ht th { font: 600 12px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; text-align: left; padding: 8px 4px; color: var(--muted); }
+.gs-ht th:first-child { width: 44px; } .gs-ht th.fo { color: var(--amber); } .gs-ht th.ct { color: var(--win); } .gs-ht th.lp { color: #8DB8F0; }
+.gs-ht td { padding: 7px 4px; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.gs-ht td small { display: block; font-size: 12px; color: var(--muted); }
+.gs-none { color: var(--muted); } .gs-hw { font-size: 13px; color: var(--muted); padding-top: 8px; }
