@@ -2093,3 +2093,4 @@ table.ass-hg tr.open td { padding-top: 4px; }
 .nsum-w { font-size: 13px; color: var(--muted); padding: 4px 0; }
 .mwin { color: var(--win); font-weight: 700; font-size: 13px; }
 .subnav[data-for="board"] button.nodata { opacity: .45; }
+.nsum-one span { font-size: 15px; line-height: 1.45; } .nsum-one b.up { color: var(--win); } .nsum-one b.dn { color: var(--loss, #F28B7C); }

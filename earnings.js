@@ -237,6 +237,31 @@
     var out = {}; for (var k in r) out[k] = r[k]; out.mine = any ? v : null;
     return out;
   };
+  // Dec 6 (Ty): Head2Head summary: each player's record and place through a night (W 3 pts, T 1, like the standings).
+  // One-way matches and one-way makeups count for player A only. A match where only one player posted is a win for him
+  // (the sheet counts it that way, e.g. Jeff v Broadwater, Nov 5). Returns null until the season's nights have loaded.
+  window.recordThrough = function (night) {
+    if (!st.nights) { load(); return null; }
+    var members = (((window.data || {}).standings) || []).map(function (x) { return x.player; }).filter(Boolean), R = {};
+    members.forEach(function (p) { R[p] = { w: 0, l: 0, t: 0, pts: 0 }; });
+    function rec(p, n, res) { var r = R[p]; if (!r) return; r[res]++; r.pts += res === 'w' ? 3 : res === 't' ? 1 : 0; }
+    (st.nights || []).forEach(function (x) {
+      if (x.type !== 'League' || x.night > night) return;
+      ((st.by[x.night] || {}).matches || []).forEach(function (m) {
+        var a = num(m.a.pts), b = num(m.b.pts); if (a === null && b === null) return;
+        if (a === null) a = -1; if (b === null) b = -1;   // only one posted: he wins
+        var one = m.kind === 'oneway' || m.kind === 'makeup';
+        rec(m.a.name, x.night, a > b ? 'w' : a < b ? 'l' : 't');
+        if (!one) rec(m.b.name, x.night, b > a ? 'w' : b < a ? 'l' : 't');
+      });
+    });
+    Object.keys(R).forEach(function (p) {
+      var r = R[p], above = 0, same = 0;
+      Object.keys(R).forEach(function (q) { if (R[q].pts > r.pts) above++; else if (R[q].pts === r.pts) same++; });
+      r.place = above + 1; r.tied = same > 1;
+    });
+    return R;
+  };
   window.renderEarnings = function () {
     render(); if (!st.nights || Date.now() - (st.at || 0) > 300000) load();
     if (window.hioLoad) hioLoad(false, function () { var el = document.getElementById('earnings'); if (el && !el.classList.contains('hide')) render(); });   // Dec 3

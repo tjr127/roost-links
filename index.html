@@ -2548,10 +2548,27 @@ function renderField() {
     var bH = document.getElementById('sumH2H'), bT = document.getElementById('sumTeam'), bF = document.getElementById('sumField');
     if (!bH || !bT || !bF) return;
     if (!n || !d || d.err) { bH.innerHTML = bT.innerHTML = bF.innerHTML = ''; return; }
-    var M = window.nightMoney ? nightMoney(n) : null, head = sumHead(M), wait = M ? '' : '<div class="nsum-w">Adding up the money…</div>';
-    // Head2Head: who won each match (your match first)
-    var yn = you(), ms = (d.matches || []).slice().sort(function (p, q) { return (yn && (q.a.name === yn || q.b.name === yn) ? 1 : 0) - (yn && (p.a.name === yn || p.b.name === yn) ? 1 : 0); });
-    bH.innerHTML = ms.length ? '<div class="card nsum-c">' + head + ms.map(function (m) {
+    var M = window.nightMoney ? nightMoney(n) : null, head = sumHead(M), wait = '<div class="nsum-w">Adding up the money…</div>';
+    // Head2Head (Dec 6, Ty): just the signed-in player's result, record and place after that night.
+    // Signed out: one line per match.
+    var yn = you(), ms = d.matches || [], R = window.recordThrough ? recordThrough(n) : null;
+    var latest = !bp.list || !(bp.list || []).some(function (x) { return x.night > n; });
+    function ord(k) { var s = ['th', 'st', 'nd', 'rd'], v = k % 100; return k + (s[(v - 20) % 10] || s[v] || s[0]); }
+    if (yn && R && R[yn]) {
+      var mine = ms.filter(function (m) { return m.a.name === yn || (m.b.name === yn && !(m.kind === 'oneway' || m.kind === 'makeup')); });
+      var res = mine.map(function (m) {
+        var meA = m.a.name === yn, my = num(meA ? m.a.pts : m.b.pts), th = num(meA ? m.b.pts : m.a.pts), opp = esc(meA ? m.b.name : m.a.name);
+        if (my === null && th === null) return 'Your match against ' + opp + ' has no result';
+        if (my === null) return 'You <b class="dn">lost</b> your match against ' + opp + ' (no score posted)';
+        if (th === null) return 'You <b class="up">won</b> your match against ' + opp + ' (no score from ' + opp + ')';
+        return (my > th ? 'You <b class="up">won</b> your match against ' : my < th ? 'You <b class="dn">lost</b> your match against ' : 'You <b>tied</b> your match with ') + opp + ' ' + my + '–' + th;
+      });
+      var r = R[yn], recTxt = r.w + '-' + r.l + '-' + r.t, plc = (r.tied ? 'tied for ' : 'in ') + ord(r.place) + ' place';
+      var line = (res.length ? res.join(', and ') : 'You didn’t have a match that night') + ', ' +
+        (latest ? 'your record is now ' + recTxt + ' and you’re ' + plc : 'after that night your record was ' + recTxt + ' and you were ' + plc) + '.';
+      bH.innerHTML = '<div class="card nsum-c">' + head + '<div class="nsum-r nsum-one"><span>' + line + '</span></div></div>';
+    } else if (yn && ms.length && !R) bH.innerHTML = '<div class="card nsum-c">' + head + wait.replace('the money', 'the standings') + '</div>';
+    else bH.innerHTML = ms.length && !yn ? '<div class="card nsum-c">' + head + ms.map(function (m) {
       var a = num(m.a.pts), b = num(m.b.pts), ow = m.kind === 'oneway' || m.kind === 'makeup' ? ' <small>counts for ' + esc(m.a.name) + ' only</small>' : '';
       if (a === null || b === null) return sumRow(nm(m.a.name) + ' vs ' + nm(m.b.name) + ow, '');
       if (a === b) return sumRow(nm(m.a.name) + ' and ' + nm(m.b.name) + ' tied ' + a + '–' + b + ow, '');
