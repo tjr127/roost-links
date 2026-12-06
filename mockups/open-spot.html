@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mockup: open spot for bye players</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../app.css?v=222"><link rel="stylesheet" href="../theme.css?v=222">
+<style>
+  /* Mockup-only page: one screen at a time, chosen with ?s=1..6 (all when no s). */
+  body { margin: 0; }
+  .mk { max-width: 390px; margin: 0 auto 40px; padding: 0 0 16px; }
+  .mk-cap { font: 600 12px Inter, sans-serif; color: #7d8a80; padding: 10px 16px; letter-spacing: .3px; }
+  .mk header { position: relative; }
+  .mk > .card, .mk > .tta { margin-left: 12px; margin-right: 12px; }
+  .mk .tta-tiles { margin: 10px 0; }
+  .mk .tta > .card { margin-bottom: 10px; }
+  /* --- proposed new pieces --- */
+  .sd-pill.spot { background: rgba(245,177,60,.18); color: var(--amber); border: 1px solid rgba(245,177,60,.55); }
+  .sd-pill.list { background: rgba(120,170,255,.14); color: #9CC0FF; border: 1px solid rgba(120,170,255,.4); }
+  .os-note { margin: 12px 0 2px; padding: 10px 12px; border-radius: 12px; background: rgba(245,177,60,.10); border: 1px solid rgba(245,177,60,.35); font-size: 14px; line-height: 1.4; color: var(--ink); }
+  .os-note b { color: var(--amber); }
+  .os-rank { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--amber); color: #101412; font: 700 12px Inter, sans-serif; margin-right: 8px; flex: none; }
+  .os-rank.dim { background: #2A322C; color: var(--muted); }
+  .os-card { border: 1px solid rgba(245,177,60,.55); }
+  .os-h { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px 4px; }
+  .os-h b { font: 700 15px Inter, sans-serif; color: var(--amber); }
+  .os-h span { font-size: 12px; color: var(--muted); }
+  .os-why { padding: 0 14px 8px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+  .os-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .os-n { flex: 1; min-width: 0; font: 600 15px Inter, sans-serif; color: var(--ink); }
+  .os-n small { display: block; font: 500 12px Inter, sans-serif; color: var(--muted); margin-top: 2px; }
+  .os-pick { font: 600 13px Inter, sans-serif; color: var(--ink); background: #1F2621; border: 1px solid var(--line2); border-radius: 999px; padding: 4px 10px; }
+  .os-add { all: unset; box-sizing: border-box; min-height: 36px; padding: 0 14px; border-radius: 12px; background: var(--amber); color: #101412; font: 700 13px Inter, sans-serif; display: inline-flex; align-items: center; cursor: pointer; }
+  .os-done { font: 600 13px Inter, sans-serif; color: var(--win); }
+  .os-row.filled .os-n, .os-row.filled .os-pick { opacity: .45; }
+  .ntf { margin: 16px; padding: 12px 14px; border-radius: 18px; background: rgba(60,64,62,.92); color: #fff; font: 14px Inter, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  .ntf .a { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c9cfcb; }
+  .ntf .a img { width: 18px; height: 18px; border-radius: 4px; }
+  .ntf b { display: block; margin-top: 6px; font-size: 15px; }
+  .ntf p { margin: 3px 0 0; color: #e7ebe8; line-height: 1.35; }
+  .lock { background: linear-gradient(160deg,#20303a,#0d1416); padding: 30px 0 40px; }
+  .lock .t { text-align: center; color: #fff; font: 300 64px Inter, sans-serif; }
+  .lock .d { text-align: center; color: #dfe5e1; font: 500 15px Inter, sans-serif; margin-bottom: 18px; }
+</style>
+</head><body>
+<script>
+var CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+var HDR = function (page) { return '<header><div class="brand"><img src="../icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:12px;vertical-align:middle;margin-right:10px"><span style="display:inline-block;vertical-align:middle"><span style="display:block;font:700 22px var(--num);color:var(--ink)">Roost Golf</span><span style="display:block;font:700 12px Inter;letter-spacing:.8px;color:var(--amber);text-transform:uppercase">' + page + '</span></span></div></header>'; };
+var head = '<div class="sd-hh"><div class="sd-eye"><b class="off">Mon</b> Dec 7 · The Renaissance Club · Front 9</div><div class="sd-trow"><div class="sd-title">Bye this week</div></div></div><div class="sd-pills"><span>You <b>HDCP 12</b> · Medium</span></div>';
+var times = function (on) { return '<div class="sd-lab">When can you play?</div><div class="sd-times">' + [['Early','6:00 PM'],['Late','8:00 PM'],['Either','6 or 8']].map(function (t) { return '<button class="' + (on === t[0] ? 'on' : '') + '"><b>' + t[0] + '</b><small>' + t[1] + '</small></button>'; }).join('') + '</div>'; };
+var tees = '<div class="sd-lab">Your tees <span>Big number = your handicap</span></div><div class="sd-tees">' + [['Tips','#4d7fd6','3,678',7],['Long','#e8e8e8','3,478',6],['Medium','#e6c84a','3,159',4,1],['Short','#d65a5a','2,813',4]].map(function (x) { return '<button class="' + (x[4] ? 'on' : '') + '"><span class="sd-tl"><span class="sd-tn"><i class="tp-dot" style="background:' + x[1] + '"></i>' + x[0] + (x[4] ? '<em>usual</em>' : '') + '</span><small>' + x[2] + ' yds</small></span><b>' + x[3] + '</b></button>'; }).join('') + '</div>';
+var row = function (kind, main, sub, btn) { return '<div class="sd-row"><div class="sd-rl"><span class="sd-ico ' + kind + '">' + (kind === 'ok' ? CHECK : '–') + '</span><div><div class="sd-main">' + main + '</div>' + (sub ? '<div class="sd-sub">' + sub + '</div>' : '') + '</div></div>' + (btn || '') + '</div>'; };
+var topR = function (k, t, r) { return '<div class="sd-top"><span class="sd-pill ' + k + '">' + t + '</span><span class="sd-close">' + r + '</span></div>'; };
+var tile = function (k, b, s, cls) { return '<button class="tn-t"><span class="tn-k">' + k + '</span><span class="tn-b' + (cls ? ' ' + cls : '') + '">' + b + '</span>' + (s ? '<span class="tn-s">' + s + '</span>' : '') + '</button>'; };
+
+var S = {};
+S[1] = { cap: '1 · Bye player gets the alert, then opens the app (Nightly tab)', html:
+  '<div class="lock"><div class="t">10:42</div><div class="d">Sunday, December 6</div>' +
+  '<div class="ntf"><div class="a"><img src="../icons/icon-192.png" alt="">Roost Golf · now</div><b>A spot opened up for Monday</b><p>Clint rescheduled, so there\'s room for one more on Mon Dec 7. You\'re on a bye: pick a time if you want in. First to answer is first in line.</p></div></div>' +
+  HDR('Nightly leaderboard') +
+  '<div class="card tn open"><div class="tn-h"><span class="tn-hh"><span class="tn-kick">Next league night</span><span class="tn-title">Mon Dec 7 · The Renaissance Club, Front 9</span></span></div><div class="tn-g" style="display:grid;max-height:none;opacity:1;padding-bottom:12px">' +
+  tile('Your match', 'Bye this week', 'No match scheduled') + tile('Tee time', 'Spot open', '1 spot · tap to get in line', 'amb') + tile('Team game', 'To be determined', '') + tile('Putting pot', '$1 each', 'HIGH putts wins', 'win') + '</div></div>' };
+S[2] = { cap: '2 · Schedule card for a bye player while a spot is open', html: HDR('Schedule') +
+  '<div class="card sd-hero need">' + topR('spot', '1 spot open', 'Closes Mon at 3:00 PM') + head + '<div class="sd-div"></div>' +
+  '<div class="os-note"><b>A spot opened up.</b> Clint rescheduled, so one more player can join Monday. Pick a time to get in line. Ty adds players in the order they answer.</div>' +
+  times('') + '<div class="tt-msg sd-msg" role="status"></div>' + tees + '</div>' };
+S[3] = { cap: '3 · After picking: waiting in line', html: HDR('Schedule') +
+  '<div class="card sd-hero">' + topR('list', 'In line · #2', 'Closes Mon at 3:00 PM') + head + '<div class="sd-div"></div>' +
+  row('ok', 'You\'re #2 in line · Late · 8:00 PM', 'Medium tees · HDCP 4 · Ty adds players in order. We\'ll let you know if you\'re in.', '<button class="sd-btn" id="sdchange">Change</button>') +
+  '<div class="sd-foot" style="margin-top:10px">1 spot open · 3 people in line. <u>Take me out of line</u></div></div>' };
+S[4] = { cap: '4 · Outcome: added by Ty (top) or spot filled by someone else (bottom)', html: HDR('Schedule') +
+  '<div class="card sd-hero">' + topR('in', 'You\'re in', 'Closes Mon at 3:00 PM') + '<div class="sd-hh"><div class="sd-eye"><b class="off">Mon</b> Dec 7 · The Renaissance Club · Front 9</div><div class="sd-trow"><div class="sd-title">Nick vs you</div></div></div><div class="sd-pills"><span>You <b>HDCP 4</b> · Medium</span><span>Nick <b>HDCP 13</b> · Medium</span></div><div class="sd-div"></div>' +
+  row('ok', 'You\'re in: Late · 8:00 PM', 'One-way match: counts for Nick only', '<button class="sd-btn">Change</button>') + '</div>' +
+  '<div class="card sd-hero">' + topR('idle', 'No answer needed', 'Closes Mon at 3:00 PM') + head + '<div class="sd-div"></div>' +
+  row('none', 'The open spot was filled', 'Thanks for jumping in. You\'re back on your bye.', '<span class="sd-btn sd-full">All slots are full</span>') + '</div>' };
+S[5] = { cap: '5 · Admin > Schedule (Answers): new Open spots card above the tiles', html: HDR('Admin') +
+  '<div class="tta"><div class="tta-sub">Monday, Dec 7 · <span>Sign-up open</span></div>' +
+  '<div class="card os-card"><div class="os-h"><b>Open spots · 1</b><span>3 in line</span></div>' +
+  '<div class="os-why">Clint rescheduled. Nick\'s fill-in is a one-way vs Tom; adding someone swaps it to a one-way vs them.</div>' +
+  [['1','Walty','Late','8:12 AM'],['2','Donnie','Either','8:31 AM'],['3','Schertzer','Early','9:05 AM']].map(function (p) {
+    return '<div class="os-row"><span class="os-rank">' + p[0] + '</span><span class="os-n">' + p[1] + ' <i class="tt-tee">Medium</i><small>Answered ' + p[3] + '</small></span><span class="os-pick">' + p[2] + '</span><button class="os-add">Add</button></div>';
+  }).join('') + '</div>' +
+  '<div class="tta-tiles"><div class="tta-tile"><b>3</b><span>Early</span></div><div class="tta-tile"><b>2</b><span>Late</span></div><div class="tta-tile"><b>1</b><span>Either</span></div><div class="tta-tile"><b>1</b><span>Out</span></div></div>' +
+  '<div class="card tta-list">' + [['Clint','Out'],['Jeff','Early'],['KOB','Late'],['Mike','Early'],['Nick','Either']].map(function (r) { return '<button class="tta-row"><span class="tta-n">' + r[0] + ' <i class="tt-tee">Long</i></span><span class="tta-a' + (r[1] === 'Out' ? ' out' : '') + '">' + (r[1] === 'Out' ? 'Can\'t play' : r[1]) + '</span></button>'; }).join('') + '</div></div>' };
+S[6] = { cap: '6 · Admin after tapping Add on Walty', html: HDR('Admin') +
+  '<div class="tta"><div class="tta-sub">Monday, Dec 7 · <span>Sign-up open</span></div>' +
+  '<div class="card os-card"><div class="os-h"><b>Open spots · 0 left</b><span>filled</span></div>' +
+  '<div class="os-row"><span class="os-rank">1</span><span class="os-n">Walty <i class="tt-tee">Medium</i><small>Added · one-way Nick vs Walty (was vs Tom)</small></span><span class="os-pick">Late</span><span class="os-done">✓ In</span></div>' +
+  [['2','Donnie','Either'],['3','Schertzer','Early']].map(function (p) { return '<div class="os-row filled"><span class="os-rank dim">' + p[0] + '</span><span class="os-n">' + p[1] + '<small>Waiting · spot filled</small></span><span class="os-pick">' + p[2] + '</span></div>'; }).join('') +
+  '</div><div class="pin-bar tta-bar"><div class="tta-toast" role="status"><span>Added Walty · Nick vs Walty</span><button>Undo</button></div></div></div>' };
+
+var q = new URLSearchParams(location.search).get('s');
+Object.keys(S).filter(function (k) { return !q || q === k; }).forEach(function (k) {
+  document.write('<div class="mk"><div class="mk-cap">' + S[k].cap + '</div>' + S[k].html + '</div>');
+});
+</script>
+</body></html>
