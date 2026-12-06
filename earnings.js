@@ -15,6 +15,10 @@
   function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
   var BUY = { net: 5, team: 5, putt: 1, season: 70 }, PUTT_START = '2026-11-12', SEASON_PAY = [180, 130, 80], PLAYOFF_POOL = 450;
   var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['sputt', 'Putting side bets'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
+  // Dec 5: Broadwater hurt for the season and is now a guest; Mike took his league spot (record and schedule).
+  // Mike's $70 entry is waived. Broadwater paid his $70 and keeps his row here so his season money still shows.
+  var FEE_WAIVED = ['Mike'], EX_MEMBERS = ['Broadwater'];
+  function feePayers(members) { return members.filter(function (p) { return FEE_WAIVED.indexOf(p) < 0; }); }
   var SEASON_SETTLED = false;   // the $70 entry is counted in Net only once the season and playoff prizes are paid (and added below)
   var TEAM_FIX = {};   // night -> { lowWins, teams: [{ players: 'A/B', score }] } for nights with no Team Log snapshot
   // Hand-entered rows { n, l, g, p, won, paid, gid }. Nov 20 CTP games were Ty testing (not counted).
@@ -61,6 +65,7 @@
 
   function compute() {
     var d = window.data || {}, members = (d.standings || []).map(function (x) { return x.player; }).filter(Boolean);
+    EX_MEMBERS.forEach(function (p) { if (members.indexOf(p) < 0) members.push(p); });
     var L = [], carry = 0, pIdx = 0, noTeam = [];
     function add(n, l, g, p, won, paid) { if (skipNight(n)) return; if (won || paid) L.push({ n: n, l: l, g: g, p: p, won: won || 0, paid: paid || 0 }); }
     (st.nights || []).forEach(function (x) {
@@ -143,13 +148,13 @@
       Object.keys(g.net || {}).forEach(function (p) { add(g.night, lab, 'ctp', p, Number((g.won || {})[p]) || 0, Number((g.paid || {})[p]) || 0); });
     });
     EXTRA.forEach(function (x) { if (!x.gid || !fed[x.gid]) add(x.n, x.l, x.g, x.p, x.won, x.paid); });
-    if (SEASON_SETTLED) members.forEach(function (p) { add('', 'Season entry', 'season', p, 0, BUY.season); });
+    if (SEASON_SETTLED) feePayers(members).forEach(function (p) { add('', 'Season entry', 'season', p, 0, BUY.season); });
     var T = {}; members.forEach(function (p) { T[p] = { p: p, won: 0, paid: 0, g: {}, rows: [] }; });
     L.forEach(function (r) { var t = T[r.p]; if (!t) return; t.won += r.won; t.paid += r.paid; var g = t.g[r.g] = t.g[r.g] || { won: 0, paid: 0 }; g.won += r.won; g.paid += r.paid; t.rows.push(r); });
     // Roost GDP (Dec 3, Ty): like GDP's spending approach, every dollar spent this season: all buy-ins into every pot
     // (guests too) plus the season entries. Winnings aren't added on top: they're the same dollars changing hands.
     var spent = 0; L.forEach(function (r) { if (r.g !== 'season') spent += r.paid; });
-    var gdp = { games: spent, entries: BUY.season * members.length, hio: window.hioAmount ? hioAmount() : 0 };   // + Hole in One Fund (Dec 3)
+    var gdp = { games: spent, entries: BUY.season * feePayers(members).length, hio: window.hioAmount ? hioAmount() : 0 };   // + Hole in One Fund (Dec 3)
     return { members: members, T: T, carry: carry, gCarry: gCarry, noTeam: noTeam, gdp: gdp };
   }
   function seasonProj(p) {   // regular-season money if it ended today (ties on points share the places they cover)
@@ -193,9 +198,9 @@
     var tbl = '<table class="ern-t"><tr>' + th('rk', '#', 'l p') + th('p', 'Player', 'l') + th('won', 'Won') + th('paid', 'Paid in') + th('net', 'Net') + '</tr>' + rows.map(function (r, i) {
       return '<tr' + (r.p === y ? ' class="me"' : '') + '><td class="l p">' + r.pll + '</td><td class="l"><button type="button" data-earn="' + e(r.p) + '">' + e(r.p) + ' <i>›</i></button></td><td>' + usd(r.won) + '</td><td class="m">' + usd(r.paid) + '</td><td class="b">' + net$(r.won - r.paid) + '</td></tr>';
     }).join('') + '</table>';
-    var pool = BUY.season * c.members.length;
+    var payers = feePayers(c.members), waived = c.members.filter(function (p) { return payers.indexOf(p) < 0; }), pool = BUY.season * payers.length;
     var left = (c.carry || c.gCarry ? '<div class="card ern-left"><div class="bbb-sh">Still to be won</div>' + (c.carry ? '<div><span>Putting pot carried over</span><b>' + usd(c.carry) + '</b></div>' : '') + (c.gCarry ? '<div><span>Garbage pot carried over</span><b>' + usd(c.gCarry) + '</b></div>' : '') + '</div>' : '') +
-      '<div class="card ern-left"><div class="bbb-sh">Season prize pool</div><div><span>Entry: ' + usd(BUY.season) + ' × ' + c.members.length + ' players, all paid <i class="ern-ok">✓</i></span><b>' + usd(pool) + '</b></div>' +
+      '<div class="card ern-left"><div class="bbb-sh">Season prize pool</div><div><span>Entry: ' + usd(BUY.season) + ' × ' + payers.length + ' players, all paid <i class="ern-ok">✓</i>' + (waived.length ? ' (' + waived.map(e).join(', ') + ' waived)' : '') + '</span><b>' + usd(pool) + '</b></div>' +
       '<div class="sub"><span>Regular season (1st / 2nd / 3rd)</span><span>' + usd(SEASON_PAY[0] + SEASON_PAY[1] + SEASON_PAY[2]) + '</span></div><div class="sub"><span>Playoffs</span><span>' + usd(PLAYOFF_POOL) + '</span></div>' +
       '<small>Entries and prizes are added to everyone\'s Net when the prizes are paid.</small></div>';
     var note = '<div class="ern-note">Net = money won minus money paid in. Counts low net, team game, the nightly putting pot, Garbage, the CTP game and the pots on casual nights. Roost GDP = every dollar spent this season: all buy-ins into every pot (guests too), the season entries and the Hole in One Fund.' +
@@ -205,6 +210,7 @@
   function detail(c, t) {
     var nv = t.won - t.paid;
     var g = '<table class="ern-t"><tr><th class="l">By game</th><th>Won</th><th>Paid in</th><th>Net</th></tr>' + GAMES.map(function (k) {
+      if (k[0] === 'season' && FEE_WAIVED.indexOf(t.p) >= 0) return '<tr><td class="l g">Season entry <i class="ern-ok">waived</i></td><td class="m">–</td><td class="m">–</td><td class="m">–</td></tr>';
       if (k[0] === 'season' && !SEASON_SETTLED) return '<tr><td class="l g">Season entry <i class="ern-ok">✓ paid</i></td><td class="m">–</td><td class="m">' + usd(BUY.season) + '</td><td class="m">later</td></tr>';
       var x = t.g[k[0]]; return '<tr><td class="l g">' + k[1] + '</td>' + (x ? '<td>' + (x.won ? usd(x.won) : '–') + '</td><td class="m">' + (x.paid ? usd(x.paid) : '–') + '</td><td class="b">' + net$(x.won - x.paid) + '</td>' : '<td class="m">–</td><td class="m">–</td><td class="m">–</td>') + '</tr>';
     }).join('') + '<tr class="tot"><td class="l">Total</td><td>' + usd(t.won) + '</td><td class="m">' + usd(t.paid) + '</td><td class="b">' + net$(nv) + '</td></tr></table>';
