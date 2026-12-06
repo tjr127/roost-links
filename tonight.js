@@ -3,7 +3,7 @@
  * putting pot, each a shortcut to its screen. Collapsible (remembered per phone, localStorage tnOpen).
  *   - Tonight's date is today  -> "Tonight": live match score, team place, pot.
  *   - otherwise                -> "Next league night" from the tee-times feed (d.teeTimes: night, pairs, picks, tees).
- * Team game before the night: "To be determined on the night" (Ty, Nov 23).
+ * Team game before the night: "To be determined" (Ty, Nov 23; sub line dropped Dec 6).
  * Everything comes from the board feed; nothing is saved to the sheet.
  */
 (function () {
@@ -17,7 +17,7 @@
   function teamTbd(d) {
     var g = (d && d.teamGame) || {};
     return g.game ? tile('team', 'Team game', e(g.game === 'Min' ? 'Best ball' : g.game), (g.scoring ? e(g.scoring) + ' · ' : '') + 'teams set on league night')
-      : tile('team', 'Team game', 'To be determined', 'on the night');
+      : tile('team', 'Team game', 'To be determined', '');  // Dec 6 (Ty): no 'on the night' line
   }
   function tile(key, label, big, sub, cls) {
     return '<button type="button" class="tn-t" data-tn="' + key + '"><span class="tn-k">' + label + '</span><span class="tn-b' + (cls ? ' ' + cls : '') + '">' + big + '</span>' + (sub ? '<span class="tn-s">' + sub + '</span>' : '') + '</button>';
