@@ -234,16 +234,16 @@
           cols.map(function (k) { var m = M[k], x = m.v(a); return '<td class="n' + (k === sk ? ' b' : '') + (m.sg && x !== null ? (thin(a) ? ' sx-thin' : (x >= 0 ? ' sx-pos' : ' sx-neg')) : '') + '">' + fmt(m, x) + (m.u === '%' && x !== null ? '<span class="sx-u">%</span>' : '') + '</td>'; }).join('') + '</tr>';
       }).join('') + '</table>';
     if (!mdO) { box.innerHTML = html + '</div>' + (window.mdButton ? mdButton('sx', SHORT[cat.id] ? 'longest, mulligans, what each means' : 'what each column means') : ''); return; }
-    html += '<div class="paykey">' + cat.cap + '. ' + cat.key + (hasSg ? ' <b>SG ' + ({ league: 'vs league average', tour: 'vs Tour', scratch: 'vs scratch golfer', hcp: 'vs my handicap' })[S.base] + ':</b> ' + BASE_KEY[S.base] + ' <b>Grey</b> = fewer than ' + SG_MIN + ' rounds with shot data (shot tracking started Nov 19): one 9-hole round doubled to 18 holes swings a lot.' : '') + ' Tap a column to sort, tap a player for their stats.</div>';
+    var more = '<div class="paykey">' + cat.cap + '. ' + cat.key + (hasSg ? ' <b>SG ' + ({ league: 'vs league average', tour: 'vs Tour', scratch: 'vs scratch golfer', hcp: 'vs my handicap' })[S.base] + ':</b> ' + BASE_KEY[S.base] + ' <b>Grey</b> = fewer than ' + SG_MIN + ' rounds with shot data (shot tracking started Nov 19): one 9-hole round doubled to 18 holes swings a lot.' : '') + ' Tap a column to sort, tap a player for their stats.</div>';
     // Tonight's penalty / mulligan holes (Driving only)
     var ag = D.agentStats;
     if (cat.id === 'drive' && S.scope === 'night' && tonightHas && ag && ag.players) {
       var hl = function (l) { return (l || []).map(function (h) { return h.hole + (h.n > 1 ? ' (' + h.n + ')' : ''); }).join(', '); };
-      html += ag.players.filter(function (s) { return s.pen || s.mull; }).map(function (s) {
+      more += ag.players.filter(function (s) { return s.pen || s.mull; }).map(function (s) {
         return '<div class="paykey"><b>' + e(s.player) + '</b>' + (s.pen ? ' · Penalties on ' + hl(s.penHoles) : '') + (s.mull ? ' · Mulligans on ' + hl(s.mullHoles) : '') + '</div>';
       }).join('');
     }
-    box.innerHTML = html + '</div>' + (window.mdButton ? mdButton('sx', '') : '');
+    box.innerHTML = html + '</div>' + (window.mdButton ? mdButton('sx', '') : '') + '<div class="card md-body" data-md-body>' + more + '</div>';
   }
 
   function renderMe(box) {

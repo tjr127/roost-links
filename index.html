@@ -277,7 +277,7 @@
   <section id="standings" class="hide"><div class="card" id="table"></div><div class="card" id="seasonpay"></div><div class="card" id="playoffpay"></div></section>
   <section id="earnings" class="hide"><div id="earnbody"></div></section>
   <section id="garbseason" class="hide"><div id="garbseasonbody"></div></section>
-  <section id="puttstand" class="hide"><h2>Putt standings</h2><div id="putthead"></div><div class="card" id="puttshort"></div><div id="puttmd"></div><div id="puttmore"><div id="puttleaders"></div><div class="card" id="putttable"></div><div class="card" id="putteven"></div><div class="card" id="puttrules"></div></div></section>
+  <section id="puttstand" class="hide"><h2>Putt standings</h2><div id="putthead"></div><div class="card" id="puttshort"></div><div id="puttmd"></div><div id="puttmore" data-md-body><div id="puttleaders"></div><div class="card" id="putttable"></div><div class="card" id="putteven"></div><div class="card" id="puttrules"></div></div></section>
   <section id="schedule" class="hide">
     <div id="teecard"></div>
     <div class="seg sd-seg" role="group" aria-label="Schedule view"><button type="button" data-sv="night">Matchups</button><button type="button" data-sv="player">My schedule</button></div>
@@ -1671,7 +1671,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
         '<div class="hc-bar ' + (x.counts ? 'c ' : '') + (x.d < 0 ? 'neg' : 'pos') + '" style="top:' + top + '%;height:' + Math.max(h0, 0.8) + '%"></div>' +
         '<div class="hc-val" style="top:' + (x.d < 0 ? 'calc(' + y(x.d) + '% + 2px)' : 'calc(' + top + '% - 12px)') + '">' + Number(x.d).toFixed(1) + '</div></div>';
     }).join('');
-    html += '<div class="card hc-chart"><div class="hc-head"><div class="hc-title">Last ' + ds.length + ' rounds <small>adjusted for course</small></div>' +
+    html += '<div class="card hc-chart" data-md-body><div class="hc-head"><div class="hc-title">Last ' + ds.length + ' rounds <small>adjusted for course</small></div>' +
       '<div class="hc-key"><span><i style="background:var(--green)"></i>Counts toward index</span><span><i style="background:#39433D"></i>Doesn\'t count</span>' + (showLine ? '<span><i style="height:0;width:14px;border-top:2px solid #b5651d;border-radius:0"></i>Index after each round</span>' : '') + '</div></div>' +
       '<div class="hc-plot" id="hcplot">' + grid + '<div class="hc-bars">' + bars + '</div></div>' +
       '<div class="hc-axis"><span>← Oldest</span><span>Newest →</span></div>' +

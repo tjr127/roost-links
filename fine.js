@@ -11,6 +11,7 @@
     document.querySelectorAll(SEL).forEach(function (el) {
       if (el.dataset.fine) return;
       el.dataset.fine = '1';
+      if (el.closest('[data-md-body]')) return;   // Dec 6 (Ty): already behind "More detail"; one tap is enough
       // Short notes stay as they are; so do notes that open with a bold name (they're content, e.g. penalty holes).
       if ((el.textContent || '').length < MIN) return;
       if (el.firstChild && el.firstChild.nodeType === 1 && el.firstChild.tagName === 'B') return;
