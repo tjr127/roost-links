@@ -110,7 +110,7 @@
           '<span class="tt-tl"><span class="tt-tn">' + (x.color ? '<i class="tp-dot" style="background:' + e(x.color.toLowerCase()) + '"></i>' : '') + e(x.tee) + '</span>' +
           '<small>' + (x.yards ? Number(x.yards).toLocaleString('en-US') + ' yds' : e(x.color)) + '</small></span>' +
           // Nov 13 (Ty): the course handicap is what players pick tees by, so it's the big number, labelled HDCP.
-          '<span class="tt-hc"><small>HDCP</small><b>' + (ch !== '' && ch !== undefined ? (ch < 0 ? '+' + (-ch) : ch) : '–') + '</b></span></button>';
+          '<span class="tt-hc"><small>Hcp</small><b>' + (ch !== '' && ch !== undefined ? (ch < 0 ? '+' + (-ch) : ch) : '–') + '</b></span></button>';
       }).join('') + '</div>' + (isDef && cur ? '<div class="tt-byenote">' + e(cur) + ' is ' + (who === (RL.user() || {}).name ? 'your' : e(who) + '\'s') + ' usual tees. Tap another to change for this week.</div>' : '') + '</div>';
   }
   function noPick(tt, n) { return !!(tt && !choiceOf(tt, n) && tt.suggested && (tt.suggested.nopick || []).indexOf(n) >= 0); }
@@ -206,7 +206,7 @@
     var opps = mn.opps;
     var inLeague = me && tt.players.some(function (p) { return p.name === me; });
     var title = titleOver || (opps.length ? 'You vs ' + opps.map(e).join(' &amp; ') : casual ? 'Casual round' : inLeague && !sched[me] && !isGuest(tt, me) ? 'Bye this week' : 'Tee times');
-    var pill = function (who, n) { var x = teesOf(tt, n); return T && T.players && T.players[n] ? '<span>' + who + ' <b>HDCP ' + hcTxt(chOf(tt, n)) + '</b>' + (x ? ' · ' + e(x) : '') + '</span>' : ''; };
+    var pill = function (who, n) { var x = teesOf(tt, n); return T && T.players && T.players[n] ? '<span>' + who + ' <b>Hcp ' + hcTxt(chOf(tt, n)) + '</b>' + (x ? ' · ' + e(x) + ' tees' : '') + '</span>' : ''; };
     var pills = inLeague ? pill('You', me) + opps.map(function (o) { return pill(e(o), o); }).join('') : '';
     // Nov 25 (Ty): Reschedule chip beside "You vs X". Left out once he's said Can't play: the prompt below carries it.
     var rs = !noRs && mn.rs ? rsBtn(mn.rs) : '';
@@ -257,7 +257,7 @@
   function osTeeRow(tt, me) {
     var T = tt.tees, p = T && T.players && T.players[me], cur = teesOf(tt, me);
     if (!T || !p) return '';
-    if (!osTees) return '<div class="os-tee"><span>' + e(cur) + ' tees' + (cur === p.def ? ' (your usual)' : '') + ' · HDCP ' + hcTxt(chOf(tt, me)) + '</span><button type="button" class="os-link" id="ostees">Change</button></div>';
+    if (!osTees) return '<div class="os-tee"><span>' + e(cur) + ' tees' + (cur === p.def ? ' (your usual)' : '') + ' · Hcp ' + hcTxt(chOf(tt, me)) + '</span><button type="button" class="os-link" id="ostees">Change</button></div>';
     return '<div class="sd-lab">Your tees <span>Big number = your handicap</span></div><div class="sd-tees">' +
       T.tees.filter(function (x) { return x.ok; }).map(function (x) {
         return '<button type="button" data-ttee="' + e(x.tee) + '" class="' + (x.tee === cur ? 'on' : '') + '"' + (x.tee === cur ? ' aria-pressed="true"' : '') + '>' +
@@ -288,7 +288,7 @@
     if (I.myQ && !osChange) {
       if (!I.open.length) {
         return topRow('filled', 'Spot filled', '') + title('Bye this week') + '<div class="sd-div"></div>' +
-          statusRow('none', 'All slots are full', 'The open spot went to someone ahead of you. You\'re still #' + I.pos + ' in line if another one opens.') +
+          statusRow('none', 'No open spots right now', 'The open spot went to someone ahead of you. You\'re still #' + I.pos + ' in line if another one opens.') +
           '<button type="button" class="sd-btn wide" id="osleave">Leave the line</button>' + osMsg();
       }
       return topRow('list', 'Waiting · #' + I.pos, closes) + title('You\'re in line') + '<div class="sd-div"></div>' +
@@ -343,7 +343,7 @@
     if (tt.state === 'before' && !conf) return '';   // Nov 13 (Ty): nothing for players until sign-up opens
     var inLeague = !!a && tt.players.some(function (p) { return p.name === me; });
     var my = inLeague ? choiceOf(tt, me) : '', myTees = inLeague ? teesOf(tt, me) : '', out = my === 'Out';
-    var teeLine = myTees ? e(myTees) + ' tees · HDCP ' + hcTxt(chOf(tt, me)) : '';
+    var teeLine = myTees ? e(myTees) + ' tees · Hcp ' + hcTxt(chOf(tt, me)) : '';
     var closes = casual ? 'Open until the first group tees off' : 'Closes ' + e(tt.closes);
     var mn = myNight(tt, me), head = heroHead(tt, me, sched, mn, out && tt.state === 'open' && !conf), html = '', need = false;
     var G = window.teeGroups(tt.night), grp = !G ? '' : G.early.indexOf(me) >= 0 ? 'Early' : G.late.indexOf(me) >= 0 ? 'Late' : '';
@@ -366,7 +366,7 @@
           (need ? '<div class="sd-foot">Saves when you tap. Change it any time until sign-up closes.</div>' : '<button type="button" class="sd-btn wide" id="sddone">Close</button>');
       } else {
         // Dec 6 (Ty): a bye with no pick can't "Play anyway" any more; it just says the slots are full.
-        var chg = my ? '<button type="button" class="sd-btn" id="sdchange">Change</button>' : '<span class="sd-btn sd-full">All slots are full</span>';
+        var chg = my ? '<button type="button" class="sd-btn" id="sdchange">Change</button>' : '<span class="sd-btn sd-full">No open spots right now</span>';
         var main = out ? 'You\'re out this week' : my === 'Either' ? 'You\'re in: Either time' : my ? 'You\'re in: ' + my + ' · ' + e(tt.times[my]) : 'No match for you this week';
         var sub = out ? '' : my ? teeLine + (my === 'Either' && grp ? ' · ' + grp + ' group for now, not final' : '') : 'You have a bye this week.';
         html = mine(closes) + head + '<div class="sd-div"></div>' + statusRow(out ? 'out' : my ? 'ok' : 'none', main, sub, chg) + (out ? rsPrompt(mn) : '') +

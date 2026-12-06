@@ -340,7 +340,7 @@
     <div class="card picker" id="hcppick"><label for="hcpwho">Player</label><select id="hcpwho"></select></div>
     <div id="hcpbody"></div>
   </section>
-  <footer>Updated <span id="updated">…</span> · refreshes every minute</footer>
+  <footer><span id="updated">Checking…</span></footer>
 </main>
 <script>
 // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
@@ -358,7 +358,7 @@ function ghostMark(d) {
 function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name : ''); }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function thr(t, who) { return t ? '<div class="thr' + (t === 'F' ? ' f' : '') + '"' + (who ? ' data-fxstate="fin|' + esc(who) + '" data-v="' + (t === 'F' ? 1 : 0) + '"' : '') + '>' + esc(t === 'F' ? 'Finished' : t) + '</div>' : ''; }
+  function thr(t, who) { return t ? '<div class="thr' + (t === 'F' ? ' f' : '') + '"' + (who ? ' data-fxstate="fin|' + esc(who) + '" data-v="' + (t === 'F' ? 1 : 0) + '"' : '') + '>' + esc(t === 'F' ? 'Finished' : /^(Thru )?0$/.test(String(t)) ? 'Not started' : t) + '</div>' : ''; }
   function num(s) { var n = parseFloat(s); return isNaN(n) ? null : n; }
   // Payouts (Ty, Nov 14). Regular season: by standings place; players tied on points share the combined pot of the places they cover.
   var SEASON_PAY = [180, 130, 80], PLAYOFF_PAY = [210, 150, 90];
@@ -622,7 +622,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       var name = '<div class="sd-pn">' + pn(p.name, right, true) + '</div>';
       if (res) return '<div class="' + cls + '">' + name + '<div class="sd-pts' + (res === 'W' ? ' win' : '') + '"><b>' + esc(p.pts === '' ? '–' : p.pts) + '</b><small>STBF</small></div></div>';
       var tee = G && G.tee(p.name) || p.tee, ch = G && G.ch(p.name) !== '' ? G.ch(p.name) : p.ch;
-      return '<div class="' + cls + '">' + name + '<div class="sd-ps">HDCP ' + esc(hc(ch)) + (tee ? ' · ' + esc(tee) : '') + (note ? ' · <em>' + esc(note) + '</em>' : '') + '</div></div>';
+      return '<div class="' + cls + '">' + name + '<div class="sd-ps">Hcp ' + esc(hc(ch)) + (tee ? ' · ' + esc(tee) + ' tees' : '') + (note ? ' · <em>' + esc(note) + '</em>' : '') + '</div></div>';
     }
     function row(m, notes) {
       var ow = m.kind === 'oneway' ? 'One-way match' : m.kind === 'makeup' ? 'One-way makeup' : m.kind === 'makeup2' ? 'Makeup match' : '';
@@ -681,7 +681,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var place = esc(d.course) + (d.nine === 'Front' || d.nine === 'Back' ? ' · ' + esc(d.nine) + ' 9' : d.nine === '18' ? ' · 18 holes' : '');
     body.innerHTML = '<div class="card sd-night"><div class="sd-cap"><span>' + place + '</span>' + capR + '</div>' + html +
       (tail ? '<div class="sd-tail">' + tail + '</div>' : '') +
-      (d.posted ? '<div class="paykey">Final Stableford totals. Winner highlighted.</div>' : '<div class="paykey">HDCP = course handicap for this night\'s course and nine at the tees each player is playing (his pick for the night, else his usual tees).</div>') + '</div>';
+      (d.posted ? '<div class="paykey">Final Stableford totals. Winner highlighted.</div>' : '<div class="paykey">Hcp = course handicap for this night\'s course and nine at the tees each player is playing (his pick for the night, else his usual tees).</div>') + '</div>';
   }
 
   function goNight(night) {
@@ -2288,7 +2288,7 @@ function teamDetailHtml(td, t, o, thru, inline) {
     (r ? ' · <b>' + tdPlaceText(r) + '</b> ' + esc(tdGapText(r)) : '') + '</div>' +
     (td.desc ? '<div class="gdesc">' + esc(td.desc) + '</div>' : '')) +
     '<div class="tplayers">' + t.players.map(function (p, i) {
-      return esc(gName(p)) + (minThru[i] ? ' <span class="th' + (minThru[i] === 'F' ? ' f' : '') + '">' + esc(minThru[i] === 'F' ? 'Finished' : String(minThru[i]) === '0' ? 'Yet to Start' : 'Thru ' + minThru[i]) + '</span>' : '');
+      return esc(gName(p)) + (minThru[i] ? ' <span class="th' + (minThru[i] === 'F' ? ' f' : '') + '">' + esc(minThru[i] === 'F' ? 'Finished' : String(minThru[i]) === '0' ? 'Not started' : 'Thru ' + minThru[i]) + '</span>' : '');
     }).join(' · ') + '</div>' +
     (t.eligible ? '' : '<div class="inel">Not eligible: ' + esc(game) + ' needs at least ' + td.minPlayers + ' players</div>') + '</div>';
   var short = function (n) { var sn = ((data && data.shortNames) || {})[n]; if (sn) return sn; return n.length > 7 ? n.slice(0, 6) + '…' : n; };
@@ -2446,7 +2446,7 @@ function renderField() {
     document.getElementById('fieldcard').innerHTML = list.length ?
       '<table class="fld"><colgroup><col class="c-p"><col><col class="c-m c-w"><col class="c-m c-w"><col class="c-m"><col class="c-m"></colgroup><tr><th>#</th><th>Player</th>' + th('gross', 'Gross') + th('net', 'Net') + th('pts', 'STBF') + th('putts', 'Putts') + '</tr>' +
       rows.map(function (r, i) {
-        var x = r.x, t = num(x.thru), st = t === null ? '' : (holesF && t >= holesF ? 'Finished' : t ? 'Thru ' + t : 'Yet to Start');
+        var x = r.x, t = num(x.thru), st = t === null ? '' : (holesF && t >= holesF ? 'Finished' : t ? 'Thru ' + t : 'Not started');
         function fx(k) { return ' data-fx="f|' + esc(x.player) + '|' + k + '"'; }
         return '<tr data-fxrow="' + esc(x.player) + '"><td class="fld-p">' + pos[i] + '</td><td class="fld-n">' + nm(x.player) + (st ? '<small data-fxstate="fin2|' + esc(x.player) + '" data-v="' + (st === 'Finished' ? 1 : 0) + '">' + st + '</small>' : '') + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '"' + fx('gross') + '>' + bv(x, 'gross', bestGross) +
           '</td><td class="n' + (by === 'net' ? ' b' : '') + '"' + fx('net') + '>' + bv(x, 'net', bestNet) +
@@ -2543,7 +2543,7 @@ function renderField() {
       .sort(function (p, q) { return p.mine - q.mine || p.i - q.i; }).map(function (w) {
       var m = w.m;
       var a = num(m.a.pts), b = num(m.b.pts);
-      var ow = m.kind === 'oneway' ? 'One-Way Match →' : m.kind === 'makeup' ? 'One-Way Makeup →' : m.kind === 'makeup2' ? 'Makeup Match' : '';
+      var ow = m.kind === 'oneway' || m.kind === 'makeup' ? 'Counts for ' + esc(m.a.name) + ' only' : m.kind === 'makeup2' ? 'Makeup Match' : '';
       return '<div class="card match done' + (w.mine ? '' : ' mine') + '"><div class="name' + (a !== null && b !== null && a > b ? ' won' : '') + '">' + pn(m.a.name) + '</div><div class="mid"><div class="scores">' +
         '<div class="pts' + (a !== null && b !== null && a > b ? ' lead' : '') + '">' + esc(a === null ? '–' : a) + '</div><div class="vs">' + (a !== null && a === b ? 'tie' : 'vs') + '</div>' +
         '<div class="pts' + (a !== null && b !== null && b > a ? ' lead' : '') + '">' + esc(b === null ? '–' : b) + '</div></div>' + (ow ? '<div class="ow">' + ow + '</div>' : '') + '</div>' +
@@ -2608,12 +2608,13 @@ function renderField() {
 
   function render(d) {
     d = ghostMark(postedFix(d));
+    // Dec 6: older team-game alerts say "1 skins"; show "1 skin".
+    if (d && d.news) Object.keys(d.news).forEach(function (k) { (Array.isArray(d.news[k]) ? d.news[k] : []).forEach(function (m) { if (m && typeof m.body === 'string') m.body = m.body.replace(/\b1 skins\b/g, '1 skin'); }); });
     data = d;
     if (groupOf(curTab) === 'board' && !boardPicked() && curTab !== boardDefault()) showTab(boardDefault(), true);
     updateNav();
     if (window.h2hSync) h2hSync();
     document.getElementById('title').textContent = d.title || '';
-    document.getElementById('updated').textContent = d.updated;
     renderTeeStrip();
 
     var yn = you();
@@ -2629,7 +2630,7 @@ function renderField() {
         '<div class="pts' + (la ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|a">' + esc(x.ap || '–') + '</div>' +
         '<div class="vs">vs</div>' +
         '<div class="pts' + (lb ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|b">' + esc(x.bp || '–') + '</div>' +
-        '</div>' + (x.oneWay ? '<div class="ow">One Way →</div>' : '') + '</div>' +
+        '</div>' + (x.oneWay ? '<div class="ow">Counts for ' + esc(x.a) + ' only</div>' : '') + '</div>' +
         '<div class="name r' + (fin && lb ? ' won' : '') + '">' + pn(x.b, true) + thr(x.bThru, x.b) + (x.bStrokes ? '<div class="stk">' + esc(x.bStrokes) + '</div>' : '') + '</div>' +
         (x.even ? '<div class="thru">Even: no strokes</div>' : '') +
         (window.matchStory ? window.matchStory(x) : '') +
@@ -2779,7 +2780,7 @@ function renderField() {
       return r + 1;
     });
     document.getElementById('table').innerHTML =
-      '<table class="stand stand-s"><colgroup><col class="c-r"><col><col class="c-w"><col class="c-p"><col class="c-s"></colgroup><tr><th class="n">#</th><th>Player</th><th class="n">W-L-T</th><th class="n">Pts</th><th class="n">Strk</th></tr>' +
+      '<table class="stand stand-s"><colgroup><col class="c-r"><col><col class="c-w"><col class="c-p"><col class="c-s"></colgroup><tr><th class="n">#</th><th>Player</th><th class="n">W-L-T</th><th class="n">Pts</th><th class="n">Streak</th></tr>' +
       d.standings.map(function (x, i) {
         return '<tr class="' + ([1, 2, 3].indexOf(rank[i]) >= 0 ? 'place p' + rank[i] : '') + '"><td class="n">' + esc(num(x.pts) !== null && rank.filter(function (r, j) { return r === rank[i] && num(d.standings[j].pts) !== null; }).length > 1 ? 'T' + rank[i] : rank[i]) +
           '</td><td class="st-pl">' + pn(x.player) + (pay[i] ? ' <span class="pay">' + money(pay[i]) + '</span>' : '') +
@@ -2828,13 +2829,15 @@ function renderField() {
     lastLoad = fetchedAt;
     // Nov 13: ignore a reply that comes back after a newer one (an older board would undo what's on screen).
     // Nov 24: show the board saved on this phone straight away, then swap in the fresh one when it arrives.
-    if (my === 1) { try { var sv = JSON.parse(localStorage.getItem('roostBoard') || 'null'); if (sv && sv.d) { render(sv.d); document.getElementById('updated').textContent = 'saved copy · refreshing…'; } } catch (x) {} }
+    if (my === 1) { try { var sv = JSON.parse(localStorage.getItem('roostBoard') || 'null'); if (sv && sv.d) { render(sv.d); document.getElementById('updated').textContent = 'Saved copy · checking…'; } } catch (x) {} }
     google.script.run.withSuccessHandler(function (d) {
       if (my < shownSeq) return; shownSeq = my;
       try { localStorage.setItem('roostBoard', JSON.stringify({ at: Date.now(), d: d })); } catch (x) {}
       applyPending(d, fetchedAt); render(d);
+      // Dec 6 (Ty): the footer is when this phone last checked, not when the sheet last changed.
+      document.getElementById('updated').textContent = 'Checked ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }).withFailureHandler(function () {
-      document.getElementById('updated').textContent = 'just now (could not refresh)';
+      document.getElementById('updated').textContent = 'Couldn\'t check just now. Trying again soon.';
     }).getBoardData();
   }
   load();

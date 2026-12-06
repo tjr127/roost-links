@@ -124,7 +124,7 @@
     var mine = s.pts[y], p = '';
     if (mine) { var better = s.order.filter(function (q) { return s.pts[q].t > mine.t; }).length, tie = s.order.filter(function (q) { return s.pts[q].t === mine.t; }).length > 1; p = (tie ? 'T' : '') + (better + 1); }
     var fin = done && s.final, youLead = lead.indexOf(y) >= 0;
-    var gp = window.garbPts || String, big = mine ? ord(p) + ' · ' + gp(mine.t) + (mine.t === 1 ? ' pt' : ' pts') : (lead.length ? names(lead) + ' ' + gp(top) : 'Yet to Start');
+    var gp = window.garbPts || String, big = mine ? ord(p) + ' · ' + gp(mine.t) + (mine.t === 1 ? ' pt' : ' pts') : (lead.length ? names(lead) + ' ' + gp(top) : 'Not started');
     var pot = '$' + s.pot;
     var sub = !s.holes.length ? s.ps.length + ' playing · pot ' + pot : fin ? (lead.length > 1 ? 'Tie (' + names(lead) + ') · ' + pot + ' carries to next week' : youLead ? 'You won ' + pot : names(lead) + ' won ' + pot + ' with ' + top)
       : (youLead && lead.length === 1 ? 'You lead' : 'Leading: ' + names(lead) + ' ' + top) + ' · pot ' + pot;
@@ -302,10 +302,12 @@
       else if (T.state === 'before') out.push(tile('tee', 'Tee time', 'Not open yet', 'Sign-up opens ' + e(T.opens || 'Wednesday')));
       else if (!opps.length && T.state === 'open' && window.teeSpotInfo && (function (I) {   // Dec 6: open spots for bye players
         if (!I) return false;
-        if (I.myQ && !I.myQ.added) { out.push(tile('tee', 'Tee time', I.open.length ? 'In line · #' + I.pos : 'All slots are full', I.open.length ? 'Waiting for Ty' : 'Still #' + I.pos + ' in line', I.open.length ? 'amb' : '')); return true; }
+        if (I.myQ && !I.myQ.added) { out.push(tile('tee', 'Tee time', I.open.length ? 'In line · #' + I.pos : 'No open spots', I.open.length ? 'Waiting for Ty' : 'Still #' + I.pos + ' in line', I.open.length ? 'amb' : '')); return true; }
         if (I.open.length) { out.push(tile('tee', 'Tee time', I.open.length + (I.open.length === 1 ? ' spot open' : ' spots open'), 'Tap to get in line', 'amb')); return true; }
         return false;
       })(window.teeSpotInfo(y))) {}
+      // Dec 6 (Ty): a bye with no open spot has nothing to do; don't show the amber "Pick a time".
+      else if (!opps.length) out.push(tile('tee', 'Tee time', 'Not needed', 'No open spots right now'));
       else out.push(tile('tee', 'Tee time', 'Pick a time', T.closes ? 'Closes ' + e(T.closes) : '', 'amb'));
     }
     out.push(teamTbd(d));
@@ -319,7 +321,7 @@
       var m = (d.matches || []).filter(function (x) { return x.a === y || x.b === y; })[0];
       if (m) {
         var left = m.a === y, my = num(left ? m.ap : m.bp), op = num(left ? m.bp : m.ap), opp = left ? m.b : m.a, thru = left ? m.aThru : m.bThru;
-        var where = thru ? (thru === 'F' ? 'Finished' : e(thru)) : 'Yet to Start';
+        var where = thru ? (thru === 'F' ? 'Finished' : e(thru)) : 'Not started';
         var lead = my === null || op === null ? '' : my > op ? 'You lead by ' + (my - op) : my < op ? e(opp) + ' leads by ' + (op - my) : 'Level';
         if (done && my !== null && op !== null) out.push(tile('match', 'Your match', (my > op ? 'Won ' : my < op ? 'Lost ' : 'Halved ') + my + ' – ' + op, 'vs ' + e(opp), my > op ? 'win' : my < op ? 'loss' : ''));
         else out.push(tile('match', 'Your match', (my === null ? '–' : my) + ' – ' + (op === null ? '–' : op) + ' vs ' + e(opp), where + (lead ? ' · ' + lead : ''), my !== null && op !== null && my > op ? 'win' : ''));
@@ -338,7 +340,7 @@
           var nd = (d.posted || fin) && nt !== null ? nt - q.pg : (q.nn ? q.sn - q.pn : null);
           if ((nightCfg(d) || {}).fmt === 'ass') nd = null;   // Dec 5: ASS nets are worked out per six (ass.js), not the sheet's
           var big = tpHtml(gt - q.pg, gt, fin) + ' <span class="tn-u">gross</span>' + (nd !== null ? ' · ' + tpHtml(nd, nt !== null ? nt : q.sn, fin) + ' <span class="tn-u">net</span>' : '');
-          scoreT = tile('score', oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Yet to Start');
+          scoreT = tile('score', oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Not started');
         }
       }
       var c = T && T.confirmed, grp = c ? ((c.early || []).indexOf(y) >= 0 ? 'Early' : (c.late || []).indexOf(y) >= 0 ? 'Late' : '') : '';

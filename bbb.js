@@ -124,7 +124,7 @@
         }
         if (!ho.done) { h += '<td class="m">' + (ho.wait.length && ho.wait.indexOf(p) < 0 ? '✓' : '·') + '</td>'; continue; }
         var tie = function (k) { return ho[k] !== p && won(ho, k, p) ? ' (tied)' : ''; };
-        var lab = [won(ho, 'bi', p) ? 'FO' + (ho.foX ? ' ×' + (ho.foX + 1) : '') + tie('bi') : '', won(ho, 'ba', p) ? 'CTP' + tie('ba') : '', won(ho, 'bo', p) ? 'LP' + tie('bo') : ''].filter(Boolean).join(', ');
+        var lab = [won(ho, 'bi', p) ? 'F-Out' + (ho.foX ? ' ×' + (ho.foX + 1) : '') + tie('bi') : '', won(ho, 'ba', p) ? 'CTP' + tie('ba') : '', won(ho, 'bo', p) ? 'L-Putt' + tie('bo') : ''].filter(Boolean).join(', ');
         var dot = function (k, c) { return '<i class="gd' + (won(ho, k, p) ? ' ' + c + (k === 'bi' && ho.foX ? ' dbl' : '') + (ho[k] !== p ? ' tie' : '') : '') + '"></i>'; };
         h += '<td data-gbh="' + i + '"' + (i === selHole ? ' class="sel"' : '') + (lab ? ' aria-label="' + lab + '"' : '') + '>' + dot('bi', 'fo') + dot('ba', 'ct') + dot('bo', 'lp') + '</td>';
       }
@@ -169,7 +169,7 @@
       var x = s.pts[p], seg = [['fo', x.bi], ['ct', x.ba], ['lp', x.bo], ['nb', x.nb], ['fo p', x.pbi], ['ct p', x.pba], ['lp p', x.pbo]].map(function (q) { return q[1] ? '<i class="' + q[0] + '" style="flex:' + q[1] + '">' + fp(q[1]) + '</i>' : ''; }).join('');
       return '<div class="gb-r' + (p === me ? ' me' : '') + '" aria-label="' + e(p) + ': ' + x.bi + ' Furthest Out, ' + x.ba + ' Closest to Pin, ' + x.bo + ' Longest Putt, ' + (x.nb ? fp(x.nb) + ' night bonus, ' : '') + fp(x.t) + ' total"><span class="gb-p">' + placeOf(s, p).replace(/(st|nd|rd|th)$/, '') + '</span><span class="gb-n">' + e(short(p)) + '</span><span class="gb-barw"><span class="gb-bar" style="width:' + Math.round(x.t / mx * 100) + '%">' + seg + '</span></span><b' + (L.indexOf(p) >= 0 ? ' class="a"' : '') + '>' + fp(x.t) + (x.pt ? '<i class="gb-ring" title="includes points that aren\'t final yet"></i>' : '') + '</b></div>';
     }).join('');
-    var legend = '<span class="gb-leg"><i class="gd fo"></i>FO <i class="gd ct"></i>CTP <i class="gd lp"></i>LP' + (['fo', 'ct', 'lp'].some(function (k) { return (s.nb || {})[k] > 0; }) ? ' <i class="gd nb"></i>Bonus' : '') + '</span>';
+    var legend = '<span class="gb-leg"><i class="gd fo"></i>F-Out <i class="gd ct"></i>CTP <i class="gd lp"></i>L-Putt' + (['fo', 'ct', 'lp'].some(function (k) { return (s.nb || {})[k] > 0; }) ? ' <i class="gd nb"></i>Bonus' : '') + '</span>';
     // three tiles: latest hole while playing, the night's bests at the end
     var tiles = '';
     if (last) {
@@ -327,11 +327,11 @@
     var rows = Object.keys(T).map(function (k) { return T[k]; }).sort(function (a, b) { return b.t - a.t || b.w - a.w || (a.p < b.p ? -1 : 1); });
     var mx = Math.max(1, rows[0].t), topW = rows.slice().sort(function (a, b) { return b.won - a.won || b.w - a.w; })[0];
     var usd = function (v) { return (v < 0 ? '−$' : '$') + Math.abs(v); };
-    var lead = '<div class="gb-lead"><div><span class="gb-k">Garbage · season</span><b>' + e(short(rows[0].p)) + '</b><small>most points over ' + fin.length + ' night' + (fin.length > 1 ? 's' : '') + (topW && topW.won ? ' · most money: ' + e(short(topW.p)) + ' $' + topW.won : '') + '</small></div><div class="gb-big">' + rows[0].t + '<small>points</small></div></div>';
+    var lead = '<div class="gb-lead"><div><span class="gb-k">Garbage · season</span><b>' + e((rows[0].p)) + '</b><small>most points over ' + fin.length + ' night' + (fin.length > 1 ? 's' : '') + (topW && topW.won ? ' · most money: ' + e((topW.p)) + ' $' + topW.won : '') + '</small></div><div class="gb-big">' + rows[0].t + '<small>points</small></div></div>';
     var list = rows.map(function (x, i) {
       var better = rows.filter(function (y) { return y.t > x.t; }).length, tie = rows.filter(function (y) { return y.t === x.t; }).length > 1;
       var seg = [['fo', x.fo], ['ct', x.ct], ['lp', x.lp], ['nb', x.nb]].map(function (q) { return q[1] ? '<i class="' + q[0] + '" style="flex:' + q[1] + '">' + fp(q[1]) + '</i>' : ''; }).join(''), net = x.won - x.n;
-      return '<div class="gb-r gs-r' + (x.p === me ? ' me' : '') + '" aria-label="' + e(x.p) + ': ' + x.t + ' points, ' + x.fo + ' Furthest Out, ' + x.ct + ' Closest to Pin, ' + x.lp + ' Longest Putt"><span class="gb-p">' + (tie ? 'T' : '') + (better + 1) + '</span><span class="gb-n">' + e(short(x.p)) + '<small>' + x.n + ' night' + (x.n > 1 ? 's' : '') + (x.w ? ' · ' + x.w + ' win' + (x.w > 1 ? 's' : '') : '') + ' · <span class="' + (net > 0 ? 'ern-up' : net < 0 ? 'ern-dn' : 'ern-0') + '">' + (net > 0 ? '+' : '') + usd(net) + '</span></small></span><span class="gb-barw"><span class="gb-bar" style="width:' + Math.round(x.t / mx * 100) + '%">' + seg + '</span></span><b' + (better === 0 ? ' class="a"' : '') + '>' + fp(x.t) + '</b></div>';
+      return '<div class="gb-r gs-r' + (x.p === me ? ' me' : '') + '" aria-label="' + e(x.p) + ': ' + x.t + ' points, ' + x.fo + ' Furthest Out, ' + x.ct + ' Closest to Pin, ' + x.lp + ' Longest Putt"><span class="gb-p">' + (tie ? 'T' : '') + (better + 1) + '</span><span class="gb-n">' + e((x.p)) + '<small>' + x.n + ' night' + (x.n > 1 ? 's' : '') + (x.w ? ' · ' + x.w + ' win' + (x.w > 1 ? 's' : '') : '') + ' · <span class="' + (net > 0 ? 'ern-up' : net < 0 ? 'ern-dn' : 'ern-0') + '">' + (net > 0 ? '+' : '') + usd(net) + '</span></small></span><span class="gb-barw"><span class="gb-bar" style="width:' + Math.round(x.t / mx * 100) + '%">' + seg + '</span></span><b' + (better === 0 ? ' class="a"' : '') + '>' + fp(x.t) + '</b></div>';
     }).join('');
     // Dec 3: tidy night cards. The Garbage Log's label column can come back as a full date ("Sat Nov 28 2026 00:00:00 GMT…"),
     // so the date is written from the night key; the round's course is added when the label has one.
@@ -345,12 +345,12 @@
     var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3a3 3 0 0 1-3 3"/><path d="M7 6H4a3 3 0 0 0 3 3"/></svg>';
     var nights = fin.map(function (x) {
       var win = x.result === 'Win' && x.winners.length === 1 ? x.winners[0] : '', top = win && x.pts[win] ? x.pts[win].t : 0, nm = nightName(x);
-      var sub = (x.players || []).length + ' played' + (win ? ' · ' + fp(top) + ' pts' : x.winners.length ? ' · ' + x.winners.map(function (p) { return e(short(p)); }).join(' & ') + ' tied' : '') + (x.carry ? ' · $' + x.carry + ' carried in' : '');
+      var sub = (x.players || []).length + ' played' + (win ? ' · ' + fp(top) + ' pts' : x.winners.length ? ' · ' + x.winners.map(function (p) { return e((p)); }).join(' & ') + ' tied' : '') + (x.carry ? ' · $' + x.carry + ' carried in' : '');
       return '<div class="card gs-night' + (win ? '' : ' tie') + '"><span class="gs-ic">' + (win ? TROPHY : '=') + '</span>' +
         '<span class="gs-w"><b>' + e(nm.day) + '</b>' + (nm.course ? '<em>' + e(nm.course) + '</em>' : '') + '<small>' + sub + '</small></span>' +
-        '<span class="gs-pay">' + (win ? '<b>' + e(short(win)) + '</b><span>+$' + x.pot + '</span>' : '<b>Tie</b><span>$' + x.pot + ' carried</span>') + '</span></div>';
+        '<span class="gs-pay">' + (win ? '<b>' + e((win)) + '</b><span>+$' + x.pot + '</span>' : '<b>Tie</b><span>$' + x.pot + ' carried</span>') + '</span></div>';
     }).join('');
-    el.innerHTML = lead + '<div class="card gb-c"><div class="gb-ch"><span class="bbb-sh">Season points</span><span class="gb-leg"><i class="gd fo"></i>FO <i class="gd ct"></i>CTP <i class="gd lp"></i>LP</span></div>' + list + '</div>' +
+    el.innerHTML = lead + '<div class="card gb-c"><div class="gb-ch"><span class="bbb-sh">Season points</span><span class="gb-leg"><i class="gd fo"></i>F-Out <i class="gd ct"></i>CTP <i class="gd lp"></i>L-Putt</span></div>' + list + '</div>' +
       (carry ? '<div class="gb-st"><span>Pot carried to the next Garbage night</span><span><b>$' + carry + '</b></span></div>' : '') +
       '<div class="gb-h">Nights</div>' + nights + '<div class="ern-note">Money under each name is winnings minus $1 for every night played. Pick a night in the Nightly tab\'s Garbage page to see its holes.</div>' + RULES;
   }

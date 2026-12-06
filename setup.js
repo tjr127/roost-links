@@ -341,7 +341,7 @@
         }).join('') + '</div>' +
         SIXP.map(function (pp, s) {
           var pr = pp.map(function (q) { return [o[q[0]], o[q[1]]]; }), hc = pr.map(ph);
-          return '<div class="card su-team"><div class="su-th"><b>Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + '</b><span>' + (c.gross || hc[0] === null || hc[1] === null ? '' : 'HDCP ' + hc[0] + ' v ' + hc[1]) + '</span></div>' +
+          return '<div class="card su-team"><div class="su-th"><b>Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + '</b><span>' + (c.gross || hc[0] === null || hc[1] === null ? '' : 'Hcp ' + hc[0] + ' v ' + hc[1]) + '</span></div>' +
             '<div class="su-fine"><b>' + e(pr[0].join(' & ')) + '</b> v <b>' + e(pr[1].join(' & ')) + '</b></div></div>';
         }).join('') +
         '<div class="su-row2"><button type="button" class="su-btn2" data-su="sshuffle">Shuffle</button></div>' +
@@ -354,7 +354,7 @@
     return '<div class="su-bal ' + (!ok ? 'bad' : gap === 0 || c.gross ? 'good' : 'warn') + '">' + e(bal) + '</div>' +
       c.split.map(function (sz, t) {
         var ps = c.names.filter(function (x) { return a[x] === t; });
-        return '<div class="card su-team' + (ok ? '' : ' bad') + '"><div class="su-th"><b>Team ' + (t + 1) + '</b><span>' + (c.gross ? '' : c.fmt === 'ass' ? assHcLine(ps) : 'HDCP ' + teamHc(ps, c)) + '</span></div>' +
+        return '<div class="card su-team' + (ok ? '' : ' bad') + '"><div class="su-th"><b>Team ' + (t + 1) + '</b><span>' + (c.gross ? '' : c.fmt === 'ass' ? assHcLine(ps) : 'Hcp ' + teamHc(ps, c)) + '</span></div>' +
           ps.map(function (x) { var p = x === GH ? '?' : c.fmt === 'ass' ? cardCh(x) : oneBallFmt(c.fmt) ? chOf(x) : play(x, c); return '<button type="button" class="su-pl" data-su="move:' + e(x) + '" aria-label="Move ' + e(x) + ' to Team ' + ((t + 1) % c.split.length + 1) + '"><b>' + (x === GH ? '\ud83d\udc7b Ghost' : e(x)) + '</b><span>' + (c.gross ? '' : p === null ? '–' : p) + '</span><i aria-hidden="true">⇄</i></button>'; }).join('') +
           (ps.length ? '' : '<div class="su-fine">Nobody yet</div>') + '</div>';
       }).join('') +
