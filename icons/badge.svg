@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <g fill="#FFFFFF">
+    <!-- tail feathers (sweeping up and back on the left) -->
+    <path d="M40 58 C30 52 20 40 14 18 C22 26 28 32 34 36 C30 26 30 18 34 8 C38 22 42 32 48 40 Z"/>
+    <path d="M38 60 C26 58 16 50 8 36 C18 42 26 46 36 48 Z"/>
+    <!-- body -->
+    <path d="M30 56 C30 44 42 38 54 40 C60 41 62 36 62 30 L70 30 C72 40 74 50 70 60 C66 70 56 76 46 76 C36 76 30 68 30 56 Z"/>
+    <!-- head and neck -->
+    <circle cx="68" cy="24" r="8"/>
+    <!-- comb -->
+    <circle cx="63" cy="15" r="3.4"/>
+    <circle cx="68.5" cy="13" r="3.6"/>
+    <circle cx="74" cy="15" r="3.2"/>
+    <!-- beak -->
+    <path d="M75 21 L86 24.5 L75 28 Z"/>
+    <!-- wattle -->
+    <path d="M71 29 C72 33 75 35 76 31 C76 29 74 28 71 29 Z"/>
+    <!-- legs -->
+    <rect x="43" y="74" width="3.5" height="12" rx="1"/>
+    <rect x="53" y="73" width="3.5" height="13" rx="1"/>
+    <!-- feet -->
+    <path d="M38 86 L50 86 L50 89 L38 89 Z"/>
+    <path d="M50 86 L62 86 L62 89 L50 89 Z"/>
+  </g>
+  <!-- eye cut out -->
+  <circle cx="70" cy="22.5" r="1.8" fill="#000" style="mix-blend-mode:normal"/>
+</svg>
