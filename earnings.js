@@ -45,14 +45,25 @@
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (x) { return null; } }
 
   function boardAgain() { if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); } }   // Dec 6: Nightly summaries use this money too
+  // Dec 6 (Ty): show the last totals this phone worked out straight away, with when, while it checks for changes.
+  function hydrate() {
+    var L0 = null; try { L0 = JSON.parse(ls('earn:list') || 'null'); } catch (z) {}
+    if (!L0 || !L0.nights) return;
+    st.labels = L0.labels || {}; st.nights = L0.nights; st.stale = L0.at;
+    st.nights.forEach(function (x) { if (st.by[x.night]) return; try { var c = JSON.parse(ls('earn:' + x.night) || 'null'); if (c && c.d) st.by[x.night] = c.d; } catch (z) {} });
+    try { var g = JSON.parse(ls('earn:garb') || 'null'); if (g && !st.garb) st.garb = g.d; } catch (z) {}
+    try { var cg = JSON.parse(ls('earn:ctpg') || 'null'); if (cg && !st.ctpg) st.ctpg = cg.d; } catch (z) {}
+  }
   function load() {
     if (st.busy || !window.RL || !RL.get) return;
+    if (!st.nights) hydrate();
     st.busy = true;
-    RL.get('garbage', '&season=1').then(function (j) { st.garb = j.nights || []; }, function () { st.garb = st.garb || []; }).then(function () { if (st.nights && !st.busy) { render(); boardAgain(); } });   // Nov 25: Garbage nights
-    RL.get('ctp', '&games=1').then(function (j) { st.ctpg = j.games || []; }, function () { st.ctpg = st.ctpg || null; }).then(function () { if (st.nights && !st.busy) { render(); boardAgain(); } });   // Dec 3: CTP games
+    RL.get('garbage', '&season=1').then(function (j) { st.garb = j.nights || []; ls('earn:garb', JSON.stringify({ d: st.garb, at: Date.now() })); }, function () { st.garb = st.garb || []; }).then(function () { if (st.nights && !st.busy) { render(); boardAgain(); } });   // Nov 25: Garbage nights
+    RL.get('ctp', '&games=1').then(function (j) { st.ctpg = j.games || []; ls('earn:ctpg', JSON.stringify({ d: st.ctpg, at: Date.now() })); }, function () { st.ctpg = st.ctpg || null; }).then(function () { if (st.nights && !st.busy) { render(); boardAgain(); } });   // Dec 3: CTP games
     RL.get('rounds').then(function (j) {
       st.labels = {}; (j.nights || []).forEach(function (x) { st.labels[x.night] = x.label; });
       st.nights = (j.nights || []).filter(function (x) { return x.type === 'League' || x.type === 'Casual'; }).sort(function (a, b) { return a.night < b.night ? -1 : 1; });
+      ls('earn:list', JSON.stringify({ at: Date.now(), nights: st.nights, labels: st.labels }));
       return Promise.all(st.nights.map(function (x, i) {
         var c = null; try { c = JSON.parse(ls('earn:' + x.night) || 'null'); } catch (z) {}
         var newest = i >= st.nights.length - 2;   // older nights never change; the last two are re-read every 10 minutes
@@ -61,7 +72,7 @@
         if (c && c.d) st.by[x.night] = c.d;
         return RL.get('boardpast', '&night=' + encodeURIComponent(x.night)).then(function (d) { if (d && d.field) { st.by[x.night] = d; ls('earn:' + x.night, JSON.stringify({ d: d, at: Date.now() })); } }, function () {});
       }));
-    }, function () { st.err = true; st.nights = st.nights || []; }).then(function () { st.busy = false; st.at = Date.now(); render(); if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); } });
+    }, function () { st.err = true; st.nights = st.nights || []; }).then(function () { st.busy = false; st.stale = 0; st.at = Date.now(); render(); if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); } });
   }
 
   function compute() {
@@ -209,7 +220,8 @@
       '<small>Entries and prizes are added to everyone\'s Net when the prizes are paid.</small></div>';
     var note = '<div class="ern-note">Net = money won minus money paid in. Counts low net, team game, the nightly putting pot, Garbage, the CTP game and the pots on casual nights. Roost GDP = every dollar spent this season: all buy-ins into every pot (guests too), the season entries and the Hole in One Fund.' +
       (c.noTeam.length ? ' Team game results weren\'t saved for ' + c.noTeam.map(function (x) { return e(String(x.label).split(' · ')[0]); }).join(' and ') + ', so the team game isn\'t counted on ' + (c.noTeam.length > 1 ? 'those nights' : 'that night') + '.' : '') + ' Tap a player for the breakdown.' + (st.err ? ' Couldn\'t reach the server just now; showing what\'s saved on this phone.' : '') + '</div>';
-    el.innerHTML = hero + '<div class="ern-h"><span class="bbb-sh">All players</span>' + seg + '</div><div class="card ern-c">' + tbl + '</div>' + left + note;
+    var stale = st.stale && st.busy ? '<div class="ern-stale">Showing totals from ' + e(new Date(st.stale).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })) + '. Checking for changes…</div>' : '';
+    el.innerHTML = stale + hero + '<div class="ern-h"><span class="bbb-sh">All players</span>' + seg + '</div><div class="card ern-c">' + tbl + '</div>' + left + note;
   }
   function detail(c, t) {
     var nv = t.won - t.paid;

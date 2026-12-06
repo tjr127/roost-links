@@ -417,11 +417,12 @@
   function showTip(kind) {
     if (standalone() || ls(TIP_KEY) || document.getElementById('rl-tip')) return;
     var t = document.createElement('div');
-    t.id = 'rl-tip'; t.className = 'rl-tip';
+    t.id = 'rl-tip'; t.className = 'card rl-pushbar';   // Dec 6 (Ty): in the page like the alerts card, not floating over the cards
     t.innerHTML = kind === 'ios'
-      ? '<div><b>Install Roost Golf</b><br>Tap <span class="rl-share" aria-label="Share"></span> Share, then <b>Add to Home Screen</b>.</div><button type="button" class="rl-x" aria-label="Close">✕</button>'
-      : '<div><b>Install Roost Golf</b><br>Get it on your home screen like an app.</div><button type="button" class="rl-btn rl-inst">Install</button><button type="button" class="rl-x" aria-label="Close">✕</button>';
-    document.body.appendChild(t);
+      ? '<div class="rl-pb-text"><b>Install Roost Golf</b><br>Tap <span class="rl-share" aria-label="Share"></span> Share, then <b>Add to Home Screen</b>.</div><button type="button" class="rl-x" aria-label="Close">✕</button>'
+      : '<div class="rl-pb-text"><b>Install Roost Golf</b><br>Get it on your home screen like an app.</div><button type="button" class="rl-btn rl-inst">Install</button><button type="button" class="rl-x" aria-label="Close">✕</button>';
+    var main = document.querySelector('main');
+    if (main) main.insertBefore(t, main.firstChild); else document.body.appendChild(t);
     t.querySelector('.rl-x').addEventListener('click', function () { ls(TIP_KEY, '1'); t.remove(); });
     var inst = t.querySelector('.rl-inst');
     if (inst) inst.addEventListener('click', function () {

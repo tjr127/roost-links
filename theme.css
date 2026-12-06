@@ -2125,3 +2125,7 @@ div.hl-row { cursor: default; }
 #puttshort .hl-t th:nth-child(3), #puttshort .hl-t td:nth-child(3) { width: 72px; } #puttshort .hl-t th:nth-child(4), #puttshort .hl-t td:nth-child(4) { width: 56px; }
 .md-body { padding: 4px 0 6px; margin-bottom: 10px; } .md-body:empty { display: none; }
 .md-body .paykey { padding: 0 14px; font-size: 13px; line-height: 1.5; }
+.ern-stale { font-size: 13px; color: var(--muted); margin: 0 2px 8px; }
+/* Dec 6 (Ty): one banner at a time, Nightly only, never over the cards */
+body:not([data-grp="board"]) #rl-pushbar, body:not([data-grp="board"]) #rl-tip { display: none !important; }
+main:has(#rl-pushbar) #rl-tip { display: none !important; }

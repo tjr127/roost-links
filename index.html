@@ -426,6 +426,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     tab = resolveTab(tab);
     var grp = groupOf(tab), show = SHOW[tab] || [tab];
     curTab = tab;
+    document.body.setAttribute('data-grp', grp || tab);   // Dec 6: the alerts / install cards only show on Nightly
     document.querySelectorAll('nav.tabbar button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === tab || x.dataset.tab === grp); });
     document.querySelectorAll('nav.subnav').forEach(function (n) { n.classList.toggle('hide', n.dataset.for !== grp); });
     document.querySelectorAll('nav.subnav button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === tab); });
@@ -947,7 +948,8 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     return c ? c.cards : null;
   }
   window.pastCardsFor = function (night) { return night ? pastCards(night) : null; };
-  document.getElementById('cardnight').addEventListener('change', function () { cardNight = this.value; renderCard(); });
+  var cardNightPicked = false;   // he chose a night (even Tonight / Next) in the picker
+  document.getElementById('cardnight').addEventListener('change', function () { cardNight = this.value; cardNightPicked = true; renderCard(); });
 
   function renderCard() {
     pastLoad();
@@ -962,6 +964,9 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var useNight = cardNight;
     if (useNight && !nights.some(function (x) { return x.night === useNight; })) useNight = past.nights ? '' : useNight;
     if (!useNight && !tonight.length && nights.length) useNight = nights[0].night;   // tonight cleared: show the last night
+    // Dec 6 (Ty): until somebody posts a score tonight, open on the last played round, unless he picked a night himself.
+    var tonightLive = tonight.some(function (c) { return (c.holes || []).some(function (h) { return h.g !== '' && h.g != null; }); });
+    if (!cardNight && !cardNightPicked && !tonightLive && nights.length) useNight = nights[0].night;
     var opts = (tonight.length || !nights.length ? [{ v: '', t: (!data || data.live !== false ? 'Tonight' : ((data.field || []).length ? 'Latest' : 'Next')) + (title ? ' · ' + title : '') }] : [])
       .concat(nights.map(function (x) { return { v: x.night, t: x.label }; }));
     var okey = opts.map(function (o) { return o.v + o.t; }).join('|');
