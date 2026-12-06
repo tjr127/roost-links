@@ -155,6 +155,7 @@
       }
     }
 
+    headline(s, ps, act, lowL, highL, final);
     document.getElementById('puttrules').innerHTML = '<div class="pp-t">Season putting rules</div><ul class="ps-rules">' +
       '<li>Each player\'s total putts from their <b>first ' + s.cap + ' league rounds</b> of the season count. Rounds after the ' + s.cap + 'th don\'t count.</li>' +
       '<li><b>Fewest total putts</b> and <b>most total putts</b> are the two titles. Just for fun this season: no money on it.</li>' +
@@ -166,6 +167,38 @@
       '<li>Week 1 (Nov 5) has no putts recorded, so counting starts Nov 12.</li>' +
       '<li>Until everyone has played the same number of rounds, leaders are shown by average putts per round.</li></ul>';
   };
+
+  // Dec 6 (Ty): headline first. One sentence for the signed-in player, a short table (rank, player, rounds, average;
+  // by total once the season is final), then "More detail" with everything above unchanged.
+  function headline(s, ps, act, lowL, highL, final) {
+    var hd = document.getElementById('putthead'), sh = document.getElementById('puttshort'), md = document.getElementById('puttmd'), more = document.getElementById('puttmore');
+    if (!hd || !sh) return;
+    var key = final ? 'total' : 'avg', u = window.RL && RL.user && RL.user(), y = u ? u.name : '';
+    var rows = act.slice().sort(function (a, b) { return a[key] - b[key] || (a.name < b.name ? -1 : 1); });
+    function rankOf(p) { var r = rows.indexOf(p); while (r > 0 && same(rows[r - 1][key], p[key])) r--; return { r: r + 1, t: rows.filter(function (q) { return same(q[key], p[key]); }).length > 1 }; }
+    function v(p) { return final ? String(p.total) : f1(p.avg); }
+    var mine = act.filter(function (p) { return p.name === y; })[0], sent = '';
+    if (mine) {
+      var rk = rankOf(mine);
+      sent = final ? 'You finished with <b class="hl-num">' + mine.total + '</b> putts, ' + (rk.t ? 'tied for ' : '') + ordinal(rk.r) + ' of ' + act.length + '. '
+        : 'You’re averaging <b class="hl-num">' + f1(mine.avg) + '</b> putts per 9 holes, ' + (rk.t ? 'tied for ' : '') + ordinal(rk.r) + ' of ' + act.length + '. ';
+    }
+    var lw = lowL.length ? e(names(lowL)) + ' ' + (lowL.length > 1 ? 'lead' : 'leads') + ' the low side at ' + v(lowL[0]) : '';
+    var hw = highL.length ? e(names(highL)) + ' ' + (highL.length > 1 ? 'have' : 'has') + ' the high side at ' + v(highL[0]) : '';
+    sent += lw && hw ? lw + '; ' + hw + '.' : lw ? lw + '.' : '';
+    if (final) sent = sent.replace('lead the low side', 'won the low side').replace('leads the low side', 'won the low side').replace('have the high side', 'took the high side').replace('has the high side', 'took the high side');
+    hd.innerHTML = act.length ? '<div class="card hl-card"><p class="hl-s">' + sent + '</p></div>' : '';
+    var all = rows.concat(ps.filter(function (p) { return !p.n; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }));
+    sh.innerHTML = '<table class="hl-t"><caption class="bn-vh">Putts ' + (final ? 'for the season' : 'per 9 holes') + (s.last ? ', through ' + e(s.last) : '') + '</caption><thead><tr><th>#</th><th>Player</th><th>Rounds</th><th class="k">' + (final ? 'Total' : 'Avg') + '</th></tr></thead><tbody>' +
+      all.map(function (p) {
+        var rk = p.n ? rankOf(p) : null, tag = lowL.indexOf(p) >= 0 ? '<span class="tag">Low</span>' : highL.indexOf(p) >= 0 ? '<span class="tag hi">High</span>' : '';
+        return '<tr' + (p.name === y ? ' class="me"' : '') + '><td>' + (rk ? (rk.t ? 'T' : '') + rk.r : '') + '</td><td>' + e(p.name) + tag + '</td><td>' + (p.cut ? p.n - p.cut : p.n) + '</td><td class="v">' + (p.n ? v(p) : '–') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    var o = window.mdIsOpen ? mdIsOpen('putts') : true;
+    md.innerHTML = window.mdButton ? mdButton('putts', 'totals, pace, trend, rules') : '';
+    more.classList.toggle('hide', !o);
+  }
+  function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 
   document.addEventListener('click', function (ev) {
     var r = ev.target.closest && ev.target.closest('tr.ps-row');

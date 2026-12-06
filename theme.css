@@ -2094,3 +2094,32 @@ table.ass-hg tr.open td { padding-top: 4px; }
 .mwin { color: var(--win); font-weight: 700; font-size: 13px; }
 .subnav[data-for="board"] button.nodata { opacity: .45; }
 .nsum-one span { font-size: 15px; line-height: 1.45; } .nsum-one b.up { color: var(--win); } .nsum-one b.dn { color: var(--loss, #F28B7C); }
+
+/* Dec 6 (Ty): headline-first pages (Handicaps, Season putts, Shot stats) and the shared "More detail" row */
+.hl-card { border: 1px solid var(--amber); padding: 14px 16px; margin-bottom: 10px; }
+.hl-s { margin: 0; font: 500 18px/1.45 Inter, sans-serif; color: #EDEFEA; }
+.hl-big { font: 700 28px 'Space Grotesk', sans-serif; color: var(--amber); }
+.hl-num { font: 700 21px 'Space Grotesk', sans-serif; color: var(--amber); }
+.hl-sub { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.hl-sub b { color: #EDEFEA; } .hl-sub .up { color: var(--loss); } .hl-sub .dn { color: var(--win); }
+.hl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; box-sizing: border-box; padding: 9px 16px; margin-bottom: 10px; text-align: left; color: #EDEFEA; font: inherit; cursor: pointer; }
+div.hl-row { cursor: default; }
+.hl-rl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hl-rl b { font: 600 15px Inter, sans-serif; } .hl-rl > span { font-size: 14px; color: var(--muted); }
+.hl-tee { white-space: nowrap; } .hl-tee.on { color: var(--amber); font-weight: 700; }
+.hl-go { color: var(--amber); font: 600 15px Inter, sans-serif; white-space: nowrap; } .hl-lock { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.md-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 16px; margin-bottom: 10px; color: #EDEFEA; font: 600 15px Inter, sans-serif; text-align: left; cursor: pointer; }
+.md-h { color: var(--muted); font-weight: 400; } .md-c { color: var(--amber); }
+.hc-title small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.hl-t { width: 100%; border-collapse: collapse; font-size: 15px; }
+.hl-t th { font: 600 12px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 8px 0 8px 8px; white-space: nowrap; }
+.hl-t th:nth-child(1), .hl-t th:nth-child(2), .hl-t td:nth-child(1), .hl-t td:nth-child(2) { text-align: left; }
+.hl-t th:nth-child(1) { width: 34px; padding-left: 0; }
+.hl-t td { padding: 9px 0 9px 8px; border-top: 1px solid var(--line); text-align: right; }
+.hl-t td:nth-child(1) { color: var(--muted); padding-left: 0; }
+.hl-t td.v { font: 700 16px 'Space Grotesk', sans-serif; } .hl-t td.k { color: var(--amber); }
+.hl-t th.k { color: var(--amber); } .hl-t tr.me td { background: #232b26; } .hl-t tr.me td:nth-child(2) { color: var(--amber); font-weight: 600; }
+.hl-t .tag { font-size: 12px; font-weight: 600; color: var(--win); margin-left: 4px; } .hl-t .tag.hi { color: var(--loss); }
+.sx-t.sx-sht col.c-m { width: 21%; } .sx-t.sx-sht th.sx-h { white-space: nowrap; }
+#puttshort { padding: 4px 14px 8px; overflow: hidden; } #puttshort .hl-t { table-layout: fixed; }
+#puttshort .hl-t th:nth-child(3), #puttshort .hl-t td:nth-child(3) { width: 72px; } #puttshort .hl-t th:nth-child(4), #puttshort .hl-t td:nth-child(4) { width: 56px; }

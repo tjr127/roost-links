@@ -277,7 +277,7 @@
   <section id="standings" class="hide"><div class="card" id="table"></div><div class="card" id="seasonpay"></div><div class="card" id="playoffpay"></div></section>
   <section id="earnings" class="hide"><div id="earnbody"></div></section>
   <section id="garbseason" class="hide"><div id="garbseasonbody"></div></section>
-  <section id="puttstand" class="hide"><h2>Putt standings</h2><div id="puttleaders"></div><div class="card" id="putttable"></div><div class="card" id="putteven"></div><div class="card" id="puttrules"></div></section>
+  <section id="puttstand" class="hide"><h2>Putt standings</h2><div id="putthead"></div><div class="card" id="puttshort"></div><div id="puttmd"></div><div id="puttmore"><div id="puttleaders"></div><div class="card" id="putttable"></div><div class="card" id="putteven"></div><div class="card" id="puttrules"></div></div></section>
   <section id="schedule" class="hide">
     <div id="teecard"></div>
     <div class="seg sd-seg" role="group" aria-label="Schedule view"><button type="button" data-sv="night">Matchups</button><button type="button" data-sv="player">My schedule</button></div>
@@ -1461,6 +1461,30 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var v = Math.round((t / rule[0] + rule[1]) * 1e6) / 1e6;
     return Math.round(v * 10) / 10;
   }
+  // Dec 6: the score that lowers his index, as data for the Handicaps headline (null if it can't be worked out).
+  function hcGoalData(p) {
+    var tp = data && data.teePick, me0 = tp && tp.players && tp.players[p.name];
+    if (!tp || !me0 || !tp.tbl || p.source === 'Manual' || num(p.index) === null) return null;
+    var playing = tpPend[p.name] || me0.pick || me0.def;
+    var tee = tp.tees.filter(function (t) { return t.tee === playing && t.ok; })[0];
+    if (!tee || !tp.par) return null;
+    var ds = (p.diffs || []).map(function (x) { return Number(x.d); });
+    var maxN = tp.maxN || 20, cur = hcIdx(ds, tp.tbl, maxN);
+    if (cur === null) return null;
+    var lim = null;
+    for (var x = 60; x >= -15; x = Math.round((x - 0.1) * 10) / 10) {
+      var ni = hcIdx([x].concat(ds), tp.tbl, maxN);
+      if (ni !== null && ni < cur) { lim = x; break; }
+    }
+    if (lim === null) return null;
+    if (lim >= 59.9) return { any: true };
+    var h = tp.holes, idx = num(p.index), e = tp.exp || [0.52, 1.2];
+    var extra = h < 18 ? (18 - h) / 9 * (e[0] * idx + e[1]) : 0;
+    function diffOf(g) { return Math.round(((g - tee.rating * h / 18) * 113 / tee.slope + extra) * 10) / 10; }
+    var g = Math.floor(lim * tee.slope / 113 + tee.rating * h / 18 - extra * tee.slope / 113) + 2;
+    while (g > 0 && diffOf(g) > lim) g--;
+    return g > 0 ? { g: g, lim: lim, tee: playing } : null;
+  }
   function hcGoal(p) {
     var tp = data && data.teePick, me0 = tp && tp.players && tp.players[p.name];
     if (!tp || !me0 || !tp.tbl || p.source === 'Manual' || num(p.index) === null) return '';
@@ -1486,7 +1510,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (lim >= 59.9) return '<div class="hs-goal">Your next posted round lowers your index (an old round drops off).</div>';
     return '<div class="hs-goal">To lower your index: shoot <b>' + g + '</b> or better from ' + esc(playing) + ' on ' + where + '.<span>Adjusted score (net double bogey max); beats a differential of ' + lim.toFixed(1) + '.</span></div>';
   }
-  function hcStrip(p) {
+  function hcStrip(p, noGoal) {
     var sub = p.source === 'Manual' ? 'Set manually' : (p.used ? 'Best ' + p.used + ' of ' + esc(p.rounds) + ' rounds' : 'Needs 3 rounds');
     var ix = (p.diffs || []).map(function (x) { return num(x.ix); });
     var trend = '';
@@ -1500,8 +1524,27 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       }
     }
     return '<div class="hc-tile hc-strip"><div class="hs-row"><div class="hs-l"><div class="v">' + esc(p.index === '' ? '–' : plus(p.index)) + '</div><div class="k">Handicap index</div></div>' +
-      '<div class="hs-r"><div>' + sub + '</div>' + (trend ? '<div>' + trend + '</div>' : '') + '</div></div>' + hcGoal(p) + '</div>';
+      '<div class="hs-r"><div>' + sub + '</div>' + (trend ? '<div>' + trend + '</div>' : '') + '</div></div>' + (noGoal ? '' : hcGoal(p)) + '</div>';
   }
+
+  // ---- Dec 6 (Ty): "More detail" row, the same on Handicaps, Season putts and Shot stats ----
+  // Closed by default; each page remembers its own state on this phone (md:<key>).
+  function mdIsOpen(k) { return store('md:' + k) === '1'; }
+  function mdButton(k, hint) {
+    var o = mdIsOpen(k);
+    return '<button type="button" class="card md-btn" data-md="' + esc(k) + '" aria-expanded="' + o + '"><span><b>' + (o ? 'Less detail' : 'More detail') + '</b>' + (hint && !o ? '<span class="md-h"> · ' + esc(hint) + '</span>' : '') + '</span><span class="md-c" aria-hidden="true">' + (o ? '▴' : '▾') + '</span></button>';
+  }
+  window.mdIsOpen = mdIsOpen; window.mdButton = mdButton;
+  var hcTeeOpen = false;
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-md]');
+    if (b) {
+      var k = b.getAttribute('data-md'); store('md:' + k, mdIsOpen(k) ? '0' : '1');
+      if (k === 'hcp') renderHcp(); else if (k === 'putts' && window.renderPuttStand) renderPuttStand(); else if (k === 'sx' && window.renderStats) renderStats();
+      return;
+    }
+    if (ev.target.closest && ev.target.closest('[data-hcteeopen]')) { hcTeeOpen = !hcTeeOpen; renderHcp(); }
+  });
 
   // ---- Handicaps: Individual / Everyone (Ty, Nov 20) ----
   var hcView = store('hcView') || 'one';
@@ -1570,9 +1613,41 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (!p) { body.innerHTML = '<div class="card empty">Pick a name to see their handicap</div>'; return; }
 
     var where = h.course ? esc(h.course) + (h.nine ? ' ' + esc(h.nine) + (h.nine === '18' ? ' holes' : ' 9') : '') : 'Tonight\'s course';
-    var html = '<div class="hc-tiles">' +
-      hcStrip(p) +
-      (tpTile(p) || ('<div class="hc-tile"><div class="k">Course handicap</div><div class="s" style="margin:2px 0 6px">' + where + '</div>' +
+    // Dec 6 (Ty): headline first. One sentence (handicap for the next night, the score that lowers the index), the
+    // index and its trend, a tees row, then "More detail" with the old tiles and the 20-round chart.
+    var mine0 = p.name === you(), who0 = mine0 ? 'Your' : esc(p.name) + '’s', his = mine0 ? 'your' : 'his';
+    var tp = data && data.teePick, me0 = tp && tp.players && tp.players[p.name], cc = hcCourse(p), goal = hcGoalData(p);
+    var day = '';
+    if (tp && tp.label) { var today = new Date(), iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2); day = tp.night === iso ? 'tonight' : tp.label.split(',')[0]; }
+    var tr0 = hcTrend(p), trTxt = !tr0 ? '' : tr0.d === 0 ? 'no change over ' + his + ' last ' + tr0.n + ' rounds' : '<span class="' + (tr0.d < 0 ? 'dn' : 'up') + '">' + (tr0.d < 0 ? 'down ' : 'up ') + Math.abs(tr0.d).toFixed(1) + ' over ' + his + ' last ' + tr0.n + ' rounds</span>';
+    var idxTxt = p.index === '' ? '–' : esc(plus(p.index)), sent;
+    if (me0 && cc.ch !== '' && cc.ch != null) {
+      var nineW = tp.nine === 'Front' || tp.nine === 'Back' ? 'that nine' : 'that course';
+      sent = who0 + ' handicap ' + esc(day) + ' is <b class="hl-big">' + esc(plus(cc.ch)) + '</b> from the ' + esc(cc.tee) + ' tees at ' + esc(tp.course) + '.' +
+        (goal && goal.g ? ' Shoot <b class="hl-num">' + goal.g + '</b> or better on ' + nineW + ' to lower ' + his + ' index.' : goal && goal.any ? ' ' + (mine0 ? 'Your' : 'His') + ' next posted round lowers ' + his + ' index (an old round drops off).' : '');
+    } else sent = who0 + ' handicap index is <b class="hl-big">' + idxTxt + '</b>.' + (p.used ? ' Best ' + p.used + ' of ' + esc(p.rounds) + ' rounds.' : '');
+    var sub0 = p.source === 'Manual' ? 'Index ' + idxTxt + ' · set manually' : 'Index <b>' + idxTxt + '</b>' + (trTxt ? ' · ' + trTxt : '') + (p.used ? '' : ' · needs 3 rounds');
+    var html = '<div class="card hl-card"><p class="hl-s">' + sent + '</p><div class="hl-sub">' + sub0 + '</div></div>';
+    // Tees row: what each tee gives him that night; Change goes to the tee sign-up (league) or opens the tee picker (casual).
+    if (me0) {
+      var playing0 = tpPend[p.name] || me0.pick || me0.def, okTees = tp.tees.filter(function (t) { return t.ok; });
+      var teeList = [playing0].concat(okTees.map(function (t) { return t.tee; }).filter(function (t) { return t !== playing0; })).map(function (t, i) {
+        var ch = me0.chs[t]; return '<span class="hl-tee' + (i === 0 ? ' on' : '') + '">' + esc(t) + ' ' + esc(ch === '' || ch == null ? '–' : plus(ch)) + '</span>';
+      }).join(' · ');
+      var tt0 = data.teeTimes, locked = tp.casual ? !!tp.teedOff && !isAdmin() : !!(tt0 && tt0.night === tp.night && tt0.confirmed);
+      var canPick = tp.casual ? RL.canEdit(p.name) && !locked : !locked;
+      var act0 = !canPick ? '<span class="hl-lock">' + (tp.casual ? 'Locked' : 'Set') + '</span>' : tp.casual ? '<span class="hl-go">' + (hcTeeOpen ? 'Done' : 'Change ›') + '</span>' : '<span class="hl-go">Change ›</span>';
+      var attrs = !canPick ? '' : tp.casual ? ' data-hcteeopen="1"' : ' data-gotab="schedule"';
+      html += (canPick ? '<button type="button" class="card hl-row"' + attrs + '>' : '<div class="card hl-row">') +
+        '<span class="hl-rl"><b>Tees for ' + esc(day || 'the next round') + '</b><span>' + teeList + '</span></span>' + act0 + (canPick ? '</button>' : '</div>');
+      if (tp.casual && hcTeeOpen && canPick) html += '<div class="hc-tiles">' + tpTile(p) + '</div>';
+      else if (tpNote.name === p.name && tpNote.text) html += '<div class="tp-msg' + (tpNote.err ? ' err' : '') + '">' + esc(tpNote.text) + '</div>';
+    }
+    var mdOpen0 = mdIsOpen('hcp');
+    html += mdButton('hcp', 'last 20 rounds, how it’s worked out');
+    if (!mdOpen0) { body.innerHTML = html; return; }
+    html += '<div class="hc-tiles">' + hcStrip(p, true) +
+      (me0 ? '' : ('<div class="hc-tile"><div class="k">Course handicap</div><div class="s" style="margin:2px 0 6px">' + where + '</div>' +
         (p.chs || []).map(function (c) {
           return '<div class="hc-tee' + (c.tee === p.tees ? ' mine' : '') + '"><span>' + esc(c.tee) + (c.tee === p.tees ? ' <em>(active)</em>' : '') + (function (t) { return t && (t.color || t.yards) ? '<small>' + esc(t.color) + (t.color && t.yards ? ' · ' : '') + (t.yards ? yds(t.yards) + ' yds' : '') + '</small>' : ''; })(teeOf(c.tee)) + '</span><b>' + esc(c.ch === '' ? '–' : plus(c.ch)) + '</b></div>';
         }).join('') + '</div>')) +
@@ -1596,11 +1671,12 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
         '<div class="hc-bar ' + (x.counts ? 'c ' : '') + (x.d < 0 ? 'neg' : 'pos') + '" style="top:' + top + '%;height:' + Math.max(h0, 0.8) + '%"></div>' +
         '<div class="hc-val" style="top:' + (x.d < 0 ? 'calc(' + y(x.d) + '% + 2px)' : 'calc(' + top + '% - 12px)') + '">' + Number(x.d).toFixed(1) + '</div></div>';
     }).join('');
-    html += '<div class="card hc-chart"><div class="hc-head"><div class="hc-title">Last ' + ds.length + ' differentials</div>' +
-      '<div class="hc-key"><span><i style="background:var(--green)"></i>Counts</span><span><i style="background:#39433D"></i>Doesn\'t count</span>' + (showLine ? '<span><i style="height:0;width:14px;border-top:2px solid #b5651d;border-radius:0"></i>Index after each round</span>' : '') + '</div></div>' +
+    html += '<div class="card hc-chart"><div class="hc-head"><div class="hc-title">Last ' + ds.length + ' rounds <small>adjusted for course</small></div>' +
+      '<div class="hc-key"><span><i style="background:var(--green)"></i>Counts toward index</span><span><i style="background:#39433D"></i>Doesn\'t count</span>' + (showLine ? '<span><i style="height:0;width:14px;border-top:2px solid #b5651d;border-radius:0"></i>Index after each round</span>' : '') + '</div></div>' +
       '<div class="hc-plot" id="hcplot">' + grid + '<div class="hc-bars">' + bars + '</div></div>' +
       '<div class="hc-axis"><span>← Oldest</span><span>Newest →</span></div>' +
-      '<div class="hc-detail" id="hcdetail"></div></div>';
+      '<div class="hc-detail" id="hcdetail"></div>' +
+      '<div class="paykey">Each bar is one round\'s score adjusted for how hard the course is (a blow-up hole counts as no worse than net double bogey). Lower is better. The index is the average of the best ' + (p.used || 8) + ' of the last ' + ds.length + '. Tap a bar for that round.</div></div>';
     body.innerHTML = html;
     if (showLine) {
       var plot = document.getElementById('hcplot'), pr = plot.getBoundingClientRect();
@@ -1617,7 +1693,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     function detail(i) {
       var x = ds[i], n = ds.length - i;
       var what = x.course ? esc(x.course) + (x.nine ? ' · ' + esc(x.nine) + (x.nine === '18' ? ' holes' : ' 9') : '') : 'Imported from the old sheet';
-      document.getElementById('hcdetail').innerHTML = '<b>' + Number(x.d).toFixed(1) + '</b> differential · ' + (x.counts ? 'counts toward the index' : 'doesn\'t count') + (showLine && x.ix !== '' && x.ix != null ? ' · index after: <b>' + esc(plus(x.ix)) + '</b>' : '') +
+      document.getElementById('hcdetail').innerHTML = '<b>' + Number(x.d).toFixed(1) + '</b> adjusted · ' + (x.counts ? 'counts toward the index' : 'doesn\'t count') + (showLine && x.ix !== '' && x.ix != null ? ' · index after: <b>' + esc(plus(x.ix)) + '</b>' : '') +
         '<div class="muted">' + (n === 1 ? 'Most recent round' : (n - 1) + (n === 2 ? ' round' : ' rounds') + ' before the latest') + (x.date ? ' · ' + esc(x.date) : '') + ' · ' + what +
         (x.gross !== '' && x.gross != null ? ' · Score ' + esc(x.gross) + (x.holes ? ' (' + esc(x.holes) + ' holes)' : '') : '') + '</div>';
     }

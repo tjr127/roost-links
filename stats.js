@@ -168,6 +168,42 @@
       (withBase ? baseSel() : '') + '</div>';
   }
   function allNames() { var s = rowsByPlayer(''); return Object.keys(s).sort(); }
+  // Dec 6 (Ty): headline first. A sentence for the signed-in player on each tab's main stats with his rank and the
+  // leader, then a short table (Drive: fairways, drive, penalties), then "More detail" with every column and the key.
+  var HL = {
+    drive: [['fw', 'You hit {v}% of fairways', '{p} {is} straightest at {v}%'], ['drive', 'average {v} yards', '{p} {is} longest at {v}']],
+    appr: [['gir', 'You hit {v}% of greens', '{p} {hits} the most at {v}%'], ['prox', 'finish {v} ft from the hole', '{p} {gets} closest at {v} ft']],
+    short: [['scr', 'You get up and down {v}% of the time', '{p} {is} best at {v}%']],
+    putt: [['putts', 'You average {v} putts per 18 holes', '{p} {is} best at {v}']],
+    sg: [['sgt', 'You’re at {v} strokes gained per 18 holes', '{p} {leads} at {v}']]
+  };
+  var SHORT = { drive: ['fw', 'drive', 'pen'] }, PLAIN = { fw: 'Fairways', drive: 'Drive', pen: 'Penalties' };
+  function headline(cat, list, u) {
+    var parts = HL[cat.id] || [], mine = [], lead = [];
+    var hasMe = list.some(function (a) { return a.p === u; });
+    parts.forEach(function (q) {
+      var m = M[q[0]], pool = list.filter(function (a) { return !m.sg || !thin(a); });   // strokes gained: players with enough rounds of shot data
+      if (m.sg && pool.length < 3) {   // too few with enough shot data for a fair ranking
+        var mv0 = hasMe ? m.v(list.filter(function (a) { return a.p === u; })[0]) : null;
+        if (mv0 !== null) mine.push(q[1].replace('{v}', '<b class="hl-num">' + fmt(m, mv0) + '</b>'));
+        lead.push('most players need a few more rounds of shot data before strokes gained is a fair ranking');
+        return;
+      }
+      var vals = pool.map(function (a) { return { p: a.p, v: m.v(a) }; }).filter(function (x) { return x.v !== null; });
+      if (!vals.length) return;
+      var dir = m.b === 0 ? -1 : m.b, best = vals.reduce(function (b, x) { return dir > 0 ? Math.max(b, x.v) : Math.min(b, x.v); }, dir > 0 ? -1e9 : 1e9);
+      var topP = vals.filter(function (x) { return Math.abs(x.v - best) < 1e-9; }).map(function (x) { return x.p; }), tops = topP.map(e);
+      var who = tops.length > 2 ? tops.slice(0, -1).join(', ') + ' and ' + tops[tops.length - 1] : tops.join(' and ');
+      var many = tops.length > 1, verb = function (w) { return many ? { is: 'are', hits: 'hit', gets: 'get', leads: 'lead' }[w] : w; };
+      if (!(topP.length === 1 && topP[0] === u)) lead.push(q[2].replace('{p}', who).replace(/\{(is|hits|gets|leads)\}/, function (x, w) { return verb(w); }).replace('{v}', fmt(m, best)));
+      var mv = hasMe ? m.v(list.filter(function (a) { return a.p === u; })[0]) : null;
+      if (mv !== null) { var rk = rankOf(pool, m, u); mine.push(q[1].replace('{v}', '<b class="hl-num">' + fmt(m, mv) + '</b>') + (rk ? ' (' + ord(rk.r) + (mine.length ? '' : ' of ' + rk.of) + ')' : '')); }
+    });
+    if (!lead.length && !mine.length) return '';
+    var ld = lead.join('; '); if (mine.length && ld) ld = ld.charAt(0).toUpperCase() + ld.slice(1);
+    var s = (mine.length ? mine.join(' and ') + '.' : '') + (ld ? (mine.length ? ' ' : '') + ld + '.' : '');
+    return '<div class="card hl-card"><p class="hl-s">' + s.charAt(0).toUpperCase() + s.slice(1) + '</p></div>';
+  }
   function renderAll(box) {
     var ln = lastNight(), tonightHas = !!feed() && feed().tonight === ln;
     var scopeNight = S.scope === 'night' ? ln : '';
@@ -186,16 +222,18 @@
     var hasSg = cat.m.some(function (k) { return M[k].sg; });
     var html = controls(allNames(), cat, hasSg);
     if (!list.length) return box.innerHTML = html + '<div class="card empty">' + (S.scope === 'night' ? 'No stats for this round yet. They fill in as GSPro sends holes.' : 'No stats yet. They build up as GSPro sends holes.') + '</div>';
-    var prev = null, rank = 0;
-    html += '<div class="card sx-card"><table class="stand sx-t' + (cat.m.length > 4 ? ' sx-5' : '') + '"><colgroup><col class="c-r"><col>' + cat.m.map(function () { return '<col class="c-m">'; }).join('') + '</colgroup><tr><th class="n">#</th><th>Player</th>' +
-      cat.m.map(function (k) { return '<th class="n sx-h' + (k === sk ? ' on' : '') + '" data-sxsort="' + k + '">' + M[k].l + (k === sk ? (dir > 0 ? ' ▾' : ' ▴') : '') + '</th>'; }).join('') + '</tr>' +
+    var prev = null, rank = 0, mdO = window.mdIsOpen ? mdIsOpen('sx') : true, cols = !mdO && SHORT[cat.id] ? SHORT[cat.id] : cat.m, sht = cols !== cat.m;
+    html += headline(cat, list, u);
+    html += '<div class="card sx-card"><table class="stand sx-t' + (cols.length > 4 ? ' sx-5' : '') + (sht ? ' sx-sht' : '') + '"><colgroup><col class="c-r"><col>' + cols.map(function () { return '<col class="c-m">'; }).join('') + '</colgroup><tr><th class="n">#</th><th>Player</th>' +
+      cols.map(function (k) { return '<th class="n sx-h' + (k === sk ? ' on' : '') + '" data-sxsort="' + k + '">' + (sht ? PLAIN[k] || M[k].l : M[k].l) + (k === sk ? (dir > 0 ? ' ▾' : ' ▴') : '') + '</th>'; }).join('') + '</tr>' +
       list.map(function (a, i) {
         var v = sm.v(a);
         if (v === null) rank = ''; else if (prev === null || Math.abs(v - prev) > 1e-9) { rank = i + 1; prev = v; }
         return '<tr data-sxpick="' + e(a.p) + '" class="sx-row-pick' + (a.p === u ? ' sx-me' : '') + '"><td class="n">' + rank + '</td><td class="sx-pl" title="' + e(a.p) + '">' + e(a.p) +
           '<small>' + (hasSg && S.base === 'hcp' ? 'hcp ' + (hcpIndex(a.p) === null ? '–' : hcpIndex(a.p)) + (S.scope === 'night' ? '' : ' · ' + rds(a.sgN)) : hasSg && S.scope !== 'night' ? rds(a.sgN) + ' of shots' : S.scope === 'night' ? a.holes + ' holes' : rds(a.nights)) + '</small></td>' +
-          cat.m.map(function (k) { var m = M[k], x = m.v(a); return '<td class="n' + (k === sk ? ' b' : '') + (m.sg && x !== null ? (thin(a) ? ' sx-thin' : (x >= 0 ? ' sx-pos' : ' sx-neg')) : '') + '">' + fmt(m, x) + (m.u === '%' && x !== null ? '<span class="sx-u">%</span>' : '') + '</td>'; }).join('') + '</tr>';
+          cols.map(function (k) { var m = M[k], x = m.v(a); return '<td class="n' + (k === sk ? ' b' : '') + (m.sg && x !== null ? (thin(a) ? ' sx-thin' : (x >= 0 ? ' sx-pos' : ' sx-neg')) : '') + '">' + fmt(m, x) + (m.u === '%' && x !== null ? '<span class="sx-u">%</span>' : '') + '</td>'; }).join('') + '</tr>';
       }).join('') + '</table>';
+    if (!mdO) { box.innerHTML = html + '</div>' + (window.mdButton ? mdButton('sx', SHORT[cat.id] ? 'longest, mulligans, what each means' : 'what each column means') : ''); return; }
     html += '<div class="paykey">' + cat.cap + '. ' + cat.key + (hasSg ? ' <b>SG ' + ({ league: 'vs league average', tour: 'vs Tour', scratch: 'vs scratch golfer', hcp: 'vs my handicap' })[S.base] + ':</b> ' + BASE_KEY[S.base] + ' <b>Grey</b> = fewer than ' + SG_MIN + ' rounds with shot data (shot tracking started Nov 19): one 9-hole round doubled to 18 holes swings a lot.' : '') + ' Tap a column to sort, tap a player for their stats.</div>';
     // Tonight's penalty / mulligan holes (Driving only)
     var ag = D.agentStats;
@@ -205,7 +243,7 @@
         return '<div class="paykey"><b>' + e(s.player) + '</b>' + (s.pen ? ' · Penalties on ' + hl(s.penHoles) : '') + (s.mull ? ' · Mulligans on ' + hl(s.mullHoles) : '') + '</div>';
       }).join('');
     }
-    box.innerHTML = html + '</div>';
+    box.innerHTML = html + '</div>' + (window.mdButton ? mdButton('sx', '') : '');
   }
 
   function renderMe(box) {
