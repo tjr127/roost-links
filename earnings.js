@@ -44,7 +44,10 @@
   function me() { try { var u = window.RL && RL.user && RL.user(); return (u && u.name) || ''; } catch (x) { return ''; } }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (x) { return null; } }
 
-  function boardAgain() { if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); } }   // Dec 6: Nightly summaries use this money too
+  function boardAgain() {
+    if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); }
+    if (window.data && window.data.posted && window.renderField) try { window.renderField(); } catch (z) { console.error(z); }   // Dec 6: the posted night's $ marks
+  }   // Dec 6: Nightly summaries use this money too
   // Dec 6 (Ty): show the last totals this phone worked out straight away, with when, while it checks for changes.
   function hydrate() {
     var L0 = null; try { L0 = JSON.parse(ls('earn:list') || 'null'); } catch (z) {}
@@ -72,7 +75,7 @@
         if (c && c.d) st.by[x.night] = c.d;
         return RL.get('boardpast', '&night=' + encodeURIComponent(x.night)).then(function (d) { if (d && d.field) { st.by[x.night] = d; ls('earn:' + x.night, JSON.stringify({ d: d, at: Date.now() })); } }, function () {});
       }));
-    }, function () { st.err = true; st.nights = st.nights || []; }).then(function () { st.busy = false; st.stale = 0; st.at = Date.now(); render(); if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); } });
+    }, function () { st.err = true; st.nights = st.nights || []; }).then(function () { st.busy = false; st.stale = 0; st.at = Date.now(); render(); boardAgain(); });
   }
 
   function compute() {
