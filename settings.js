@@ -137,8 +137,9 @@
     var n = st.notif, hasEmail = !!st.email;
     var h = '<div class="st-card st-ntf' + (ntfOpen ? ' open' : '') + '"><button type="button" class="st-ntf-tog" data-st="ntf" aria-expanded="' + ntfOpen + '">' +
       '<span class="st-k">Notifications</span><span class="st-chev" aria-hidden="true">›</span></button>' + pushLine();
+    if (!n.kinds.length) return h + '<p class="st-note">Messages from Ty come to this phone when push alerts are on.</p></div>';   // guests: nothing to switch
     if (!ntfOpen) return h + '<button type="button" class="st-ntf-more" data-st="ntf">Choose push and email for each alert</button></div>';
-    h += '<p class="st-note">Choose how you hear about each thing.' + (hasEmail ? '' : ' Add your email below to get emails.') + '</p>' +
+    h += '<p class="st-note">Choose how you hear about each thing. Messages from Ty always come through.' + (hasEmail ? '' : ' Add your email below to get emails.') + '</p>' +
       '<div class="st-ntf-head" aria-hidden="true"><span></span><span>Push</span><span>Email</span></div>';
     n.kinds.forEach(function (k) {
       h += '<div class="st-ntf-row"><div class="st-ntf-t"><b>' + e(k.label) + '</b><small>' + e(k.desc) + '</small></div>' +

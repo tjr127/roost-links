@@ -18,8 +18,7 @@ var NTF_KINDS_ = [
   { k: 'live', label: 'Live night updates', desc: 'First group teed off, early group on the last hole', league: true, emailDefault: false },
   { k: 'results', label: 'Results', desc: 'League results, low net and putts, team game', league: true, emailDefault: true },
   { k: 'resched', label: 'Reschedules', desc: 'Your matches moving to a new night', league: true, emailDefault: true },
-  { k: 'putt', label: '4-putt alerts', desc: 'When someone four-putts', league: false, emailDefault: false },
-  { k: 'msg', label: 'Messages from Ty', desc: 'Notes Ty sends from the app', league: false, emailDefault: true }
+  { k: 'msg', label: 'Messages from Ty', desc: 'Notes Ty sends from the app', league: false, emailDefault: true, fixed: true }   // Dec 6 (Ty): always pushed, not in Settings
 ];
 var NTF_CUR_ = '';
 var NTF_CACHE_ = {};
@@ -28,7 +27,7 @@ function ntfKindDef_(k) { return NTF_KINDS_.filter(function (x) { return x.k ===
 
 function ntfFlagKind_(flag) {
   var p = String(flag || '').split(':')[0];
-  return { open: 'open', remind: 'remind', teeoff: 'live', last: 'live', final: 'results', final2: 'results', final3: 'results', cursed: 'putt' }[p] || '';
+  return { open: 'open', remind: 'remind', teeoff: 'live', last: 'live', final: 'results', final2: 'results', final3: 'results' }[p] || '';
 }
 
 /** Full prefs for one player, defaults filled in: { push: {kind: bool}, email: {kind: bool}, saved: bool }. */
@@ -55,6 +54,7 @@ function ntfSave_(name, prefs) {
 /** Is this channel on for this player and kind? Unknown kinds: push yes, email no (the old behaviour). */
 function ntfOn_(name, kind, ch) {
   if (!ntfKindDef_(kind)) return ch === 'push';
+  if (ntfKindDef_(kind).fixed && ch === 'push') return true;   // Dec 6: messages from Ty can't be turned off
   return !!ntfPrefs_(name)[ch][kind];
 }
 
@@ -62,7 +62,7 @@ function ntfOn_(name, kind, ch) {
 function ntfView_(name, league) {
   var p = ntfPrefs_(name);
   return {
-    kinds: NTF_KINDS_.filter(function (d) { return league || !d.league; }).map(function (d) { return { k: d.k, label: d.label, desc: d.desc }; }),
+    kinds: NTF_KINDS_.filter(function (d) { return !d.fixed && (league || !d.league); }).map(function (d) { return { k: d.k, label: d.label, desc: d.desc }; }),
     push: p.push, email: p.email
   };
 }
@@ -70,7 +70,7 @@ function ntfView_(name, league) {
 /** Settings change: { k, ch: 'push' | 'email', on }. Returns an error string or ''. */
 function ntfChange_(name, req) {
   var d = ntfKindDef_(String(req.k || '')), ch = String(req.ch || '');
-  if (!d || (ch !== 'push' && ch !== 'email')) return 'Unknown notification setting.';
+  if (!d || d.fixed || (ch !== 'push' && ch !== 'email')) return 'Unknown notification setting.';
   var p = ntfPrefs_(name);
   p[ch][d.k] = !!req.on;
   ntfSave_(name, p);

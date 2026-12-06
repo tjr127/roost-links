@@ -56,7 +56,7 @@ function cursedAlert_(ss, night, c) {
   var names = [].concat(teeLeague_(ss) || []);
   ss.getSheetByName('Tonight').getRange('A10:A25').getValues().forEach(function (r) { if (r[0]) names.push(String(r[0])); });
   names = names.filter(function (v, i, a) { return v && a.indexOf(v) === i; });
-  notify_(heading, msg, names, 'putt');
+  // Dec 6 (Ty): 4-putt alerts are no longer sent (push, email or News). The flag above still marks it as handled.
   return true;
 }
 
