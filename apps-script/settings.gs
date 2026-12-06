@@ -50,6 +50,11 @@ function apiSettings_(req) {
     p.tees = tees;
   }
   if (req.teeTime !== undefined || req.tees !== undefined) boardBust_();
+  // Dec 6: notification switches, one at a time: req.notif = { k, ch: 'push' | 'email', on } (notify-prefs.gs).
+  if (req.notif) {
+    var ne = ntfChange_(name, req.notif);
+    if (ne) return { ok: false, error: ne };
+  }
   // Dec 6: email and phone (Players tab "Email" / "Phone" columns). Only ever sent back to the player themselves.
   var c = setContact_(ss, p.row);
   if (req.email !== undefined || req.phone !== undefined) {
@@ -59,7 +64,7 @@ function apiSettings_(req) {
     if (ph === null) return { ok: false, error: 'Phone needs 10 digits, like 717-555-1234.' };
     c = setContact_(ss, p.row, { email: em, phone: ph });
   }
-  return { ok: true, name: name, league: p.league, teeTime: setTeeDefault_(name), tees: p.tees, teesList: TP_TEES_, applied: applied, email: c.email, phone: c.phone };
+  return { ok: true, name: name, league: p.league, teeTime: setTeeDefault_(name), tees: p.tees, teesList: TP_TEES_, applied: applied, email: c.email, phone: c.phone, notif: ntfView_(name, p.league) };
 }
 
 /** Players-tab Email / Phone for one row, found by header so the columns can move. Pass vals to write them. */

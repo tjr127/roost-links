@@ -81,7 +81,7 @@ function notifyGroups_(ss, night, early, late) {
   function list(g) { return g.length ? g.map(function (n) { return n + (tees[n] ? ' (' + tees[n] + ')' : ''); }).join(', ') : 'nobody'; }
   var msg = 'Early (' + times.Early.replace(':00', '') + '): ' + list(early) +
     '\nLate (' + times.Late.replace(':00', '') + '): ' + list(late);
-  notify_((night.day || 'Thursday') + ' groups and tees are set', msg, teeLeague_(ss));
+  notify_((night.day || 'Thursday') + ' groups and tees are set', msg, teeLeague_(ss), 'groups');
 }
 
 /** 8 AM on the night: nudge anyone with a match who hasn't picked a tee time. */

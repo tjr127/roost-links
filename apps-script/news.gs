@@ -11,9 +11,9 @@
 var NEWS_KEEP_MS_ = 3 * 24 * 3600 * 1000;
 var NEWS_RESULTS_ = [/^League results at /, /^Low net and putts/, /^Team game:/];
 
-function notify_(heading, message, names) {
+function notify_(heading, message, names, kind) {  // Dec 6: kind picks push/email per player (notify-prefs.gs)
   try { newsAdd_(heading, message, names); } catch (e) { console.error(e); }
-  return notify0_(heading, message, names);
+  return ntfSend_(kind || NTF_CUR_ || '', heading, message, names);
 }
 
 function newsSheet_(ss) {

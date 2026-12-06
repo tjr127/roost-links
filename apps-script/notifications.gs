@@ -39,7 +39,7 @@ function notifyOnce_(flag, heading, message, names) {
   if (!lock.tryLock(5000)) return false;
   try {
     if (props.getProperty(k)) return false;
-    var r = notify_(heading, message, names);
+    var r = notify_(heading, message, names, ntfFlagKind_(flag));
     if (r === 'no key') return false;
     props.setProperty(k, new Date().toISOString() + ' ' + r.slice(0, 60));
     return true;
