@@ -93,8 +93,7 @@ function osSync_(ss, key, quiet) {
 function osAlert_(ss, key, s) {
   var night = osNight_(ss);
   if (!night || night.key !== key) return;
-  var st = teeState0_(night);
-  if (st === 'closed' || st === 'confirmed') return;
+  if (teeState0_(night) !== 'open') return;   // waits for that night's sign-up to open (players can't get in line before)
   var due = osOpen_(s).filter(function (x) { return !x.alerted; });
   if (!due.length) return;
   var rows = rsRows_(ss, ss.getSpreadsheetTimeZone());
@@ -181,7 +180,7 @@ function apiSpot_(req) {
     if (op === 'join') {
       var c = String(req.choice || '');
       if (['Early', 'Late', 'Either'].indexOf(c) < 0) return { ok: false, error: 'Pick Early, Late or Either.' };
-      if (!user.admin && (state === 'closed' || state === 'confirmed')) return { ok: false, code: 'locked', error: 'Sign-up for ' + day + ' is closed.' };
+      if (!user.admin && state !== 'open') return { ok: false, code: 'locked', error: state === 'before' ? 'Sign-up for ' + day + ' isn\'t open yet.' : 'Sign-up for ' + day + ' is closed.' };
       if (q && q.added) return { ok: false, error: 'You\'re already in for ' + day + '.' };
       if (!q) {
         if (osByes_(ss, rsRows_(ss, tz), key).indexOf(name) < 0) return { ok: false, error: 'You already have a match on ' + day + '.' };

@@ -135,6 +135,8 @@
       return 'Pick your name to enter scores';
     },
     signIn: function () { showLogin(); },
+    // Dec 6: Settings shows this phone's push state ('on', 'off', 'blocked', 'install', 'unsupported', 'loading', 'signedout').
+    pushState: function () { return pushState(); },
     signOut: function () {
       var a = getAuth();
       // A sign-in through Supabase shares its token with Supabase's copy, so it isn't cancelled on the league sheet.
@@ -368,6 +370,7 @@
   }
   function updatePush() {
     var s = pushState();
+    try { window.dispatchEvent(new Event('rl-push')); } catch (e) {}   // Dec 6: Settings redraws its push line
     // Footer line
     var el = document.getElementById('rl-push');
     if (el) {

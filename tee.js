@@ -199,13 +199,13 @@
   function topRow(kind, text, right) {
     return '<div class="sd-top"><span class="sd-pill ' + kind + '">' + text + '</span>' + (right ? '<span class="sd-close">' + right + '</span>' : '') + '</div>';
   }
-  function heroHead(tt, me, sched, mn, noRs) {
+  function heroHead(tt, me, sched, mn, noRs, titleOver) {
     var T = tt.tees, d = nightDate(tt.night), casual = !!tt.casual;
     var course = (T && T.course) || tt.course || '', nine = T && (T.nine === 'Front' || T.nine === 'Back') ? T.nine + ' 9' : '';
     var when = casual || !d ? e(tt.label) : '<b' + (d.getDay() !== 4 ? ' class="off"' : '') + '>' + DOW[d.getDay()] + '</b> ' + MON[d.getMonth()] + ' ' + d.getDate();
     var opps = mn.opps;
     var inLeague = me && tt.players.some(function (p) { return p.name === me; });
-    var title = opps.length ? 'You vs ' + opps.map(e).join(' &amp; ') : casual ? 'Casual round' : inLeague && !sched[me] && !isGuest(tt, me) ? 'Bye this week' : 'Tee times';
+    var title = titleOver || (opps.length ? 'You vs ' + opps.map(e).join(' &amp; ') : casual ? 'Casual round' : inLeague && !sched[me] && !isGuest(tt, me) ? 'Bye this week' : 'Tee times');
     var pill = function (who, n) { var x = teesOf(tt, n); return T && T.players && T.players[n] ? '<span>' + who + ' <b>HDCP ' + hcTxt(chOf(tt, n)) + '</b>' + (x ? ' · ' + e(x) : '') + '</span>' : ''; };
     var pills = inLeague ? pill('You', me) + opps.map(function (o) { return pill(e(o), o); }).join('') : '';
     // Nov 25 (Ty): Reschedule chip beside "You vs X". Left out once he's said Can't play: the prompt below carries it.
@@ -242,6 +242,102 @@
     return '<div class="sd-row"><div class="sd-rl"><span class="sd-ico ' + kind + '">' + (kind === 'ok' ? CHECK : kind === 'out' ? '✕' : kind === 'lock' ? '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : '–') + '</span>' +
       '<div><div class="sd-main">' + main + '</div>' + (sub ? '<div class="sd-sub">' + sub + '</div>' : '') + '</div></div>' + (btn || '') + '</div>';
   }
+  // ---- Open spots (Dec 6, Ty): a reschedule frees a spot; bye players get in line; Ty adds them in order ----
+  var osPick = '', osTees = false, osChange = false, osBusy = false;
+  function osInfo(tt, me) {
+    var O = tt.os || { spots: [], queue: [], byes: [] };
+    var open = O.spots.filter(function (x) { return !x.by; });
+    var waiting = O.queue.filter(function (q) { return !q.added; });
+    var myQ = O.queue.filter(function (q) { return q.n === me; })[0] || null;
+    var mySpot = O.spots.filter(function (x) { return x.by === me; })[0] || null;
+    var pos = myQ && !myQ.added ? waiting.indexOf(myQ) + 1 : 0;
+    return { O: O, open: open, waiting: waiting, myQ: myQ, mySpot: mySpot, pos: pos };
+  }
+  window.teeSpotInfo = function (me) { var tt = t(); return tt && !tt.casual ? osInfo(tt, me) : null; };   // Nightly tile
+  function osTeeRow(tt, me) {
+    var T = tt.tees, p = T && T.players && T.players[me], cur = teesOf(tt, me);
+    if (!T || !p) return '';
+    if (!osTees) return '<div class="os-tee"><span>' + e(cur) + ' tees' + (cur === p.def ? ' (your usual)' : '') + ' · HDCP ' + hcTxt(chOf(tt, me)) + '</span><button type="button" class="os-link" id="ostees">Change</button></div>';
+    return '<div class="sd-lab">Your tees <span>Big number = your handicap</span></div><div class="sd-tees">' +
+      T.tees.filter(function (x) { return x.ok; }).map(function (x) {
+        return '<button type="button" data-ttee="' + e(x.tee) + '" class="' + (x.tee === cur ? 'on' : '') + '"' + (x.tee === cur ? ' aria-pressed="true"' : '') + '>' +
+          '<span class="sd-tl"><span class="sd-tn">' + (x.color ? '<i class="tp-dot" style="background:' + e(DOT[x.color.toLowerCase()] || x.color.toLowerCase()) + '"></i>' : '') + e(x.tee) + (x.tee === p.def ? '<em>usual</em>' : '') + mark(tpend, me, x.tee) + '</span>' +
+          '<small>' + (x.yards ? Number(x.yards).toLocaleString('en-US') + ' yds' : e(x.color)) + '</small></span><b>' + hcTxt(p.chs[x.tee]) + '</b></button>';
+      }).join('') + '</div>';
+  }
+  function osTimes(tt, cur) {
+    return '<div class="sd-lab">When can you play?</div><div class="sd-times">' + ['Early', 'Late', 'Either'].map(function (c) {
+      var sub = c === 'Either' ? shortTime(tt.times.Early) + ' or ' + shortTime(tt.times.Late) : tt.times[c];
+      return '<button type="button" data-ostime="' + c + '" class="' + (cur === c ? 'on' : '') + '"' + (cur === c ? ' aria-pressed="true"' : '') + '><b>' + LABEL[c] + '</b><small>' + e(sub) + '</small></button>';
+    }).join('') + '</div>';
+  }
+  function timeTxt(tt, c) { return c === 'Either' ? 'Either time' : c + ' · ' + e(tt.times[c] || ''); }
+  function osMsg() { return '<div class="tt-msg sd-msg' + (note.err ? ' err' : '') + '" role="status">' + e(note.text) + '</div>'; }
+  // Returns the card body for a bye player while open spots exist (or he's in line / was added), else ''.
+  function osPlayer(tt, me, sched, mn, closes) {
+    var I = osInfo(tt, me), when = tt.label.replace(/,.*/, '');
+    if (I.mySpot) {
+      var sp = I.mySpot, my = choiceOf(tt, me);
+      if (my === 'Out') return '';
+      return topRow('in', 'You\'re in', 'Groups set ' + e(String(tt.closes || '').replace(/ at .*/, '')) + ' by ' + e(String(tt.closes || '').replace(/^.* at /, ''))) + heroHead(tt, me, sched, mn, true) + '<div class="sd-div"></div>' +
+        statusRow('ok', 'You\'re in: ' + (my ? timeTxt(tt, my) : 'time to be set'), 'Your round counts for ' + e(sp.o) + '\'s record, not yours. Side games and pots are open to you.') +
+        '<button type="button" class="sd-btn wide" id="osdrop">Can\'t play after all</button>' + osMsg();
+    }
+    if (!I.myQ && !I.open.length) return '';
+    var title = function (tx) { return heroHead(tt, me, sched, mn, true, tx); };
+    if (I.myQ && !osChange) {
+      if (!I.open.length) {
+        return topRow('filled', 'Spot filled', '') + title('Bye this week') + '<div class="sd-div"></div>' +
+          statusRow('none', 'All slots are full', 'The open spot went to someone ahead of you. You\'re still #' + I.pos + ' in line if another one opens.') +
+          '<button type="button" class="sd-btn wide" id="osleave">Leave the line</button>' + osMsg();
+      }
+      return topRow('list', 'Waiting · #' + I.pos, closes) + title('You\'re in line') + '<div class="sd-div"></div>' +
+        '<div class="os-wait"><span class="os-q">#' + I.pos + '</span><div><div class="os-wm">Waiting · #' + I.pos + ' in line</div>' +
+        '<div class="os-ws">' + I.open.length + (I.open.length === 1 ? ' spot' : ' spots') + ' open · you asked for ' + timeTxt(tt, I.myQ.c) + '. Not confirmed yet: we\'ll tell you if Ty adds you.</div></div></div>' +
+        '<div class="os-2btn"><button type="button" class="sd-btn" id="oschange">Change time</button><button type="button" class="sd-btn" id="osleave">Leave the line</button></div>' + osMsg();
+    }
+    var cur = osPick || (I.myQ ? I.myQ.c : ''), ahead = I.waiting.filter(function (q) { return q.n !== me; }).length;
+    var who = (I.open.map(function (x) { return x.p; }).join(' and '));
+    return topRow('spot', 'You\'re on a bye', closes) + title(I.myQ ? 'Change your time' : (I.open.length > 1 ? I.open.length + ' spots opened up' : 'A spot opened up')) + '<div class="sd-div"></div>' +
+      (I.myQ ? '' : '<div class="os-note">' + e(who) + ' rescheduled, so <b>' + (I.open.length > 1 ? I.open.length + ' more players' : '1 more player') + '</b> can join ' + e(when) + '. Get in line and Ty fills it in order: first in line, first in.</div>') +
+      osTimes(tt, cur) + osTeeRow(tt, me) +
+      '<button type="button" class="os-cta' + (cur ? '' : ' off') + '" id="osjoin"' + (cur ? '' : ' disabled') + '>' +
+        (I.myQ ? (cur ? 'Update to ' + timeTxt(tt, cur) : 'Pick a time') : cur ? 'Get in line for ' + timeTxt(tt, cur) : 'Pick a time to get in line') + '</button>' +
+      (I.myQ ? '<button type="button" class="rl-link tt-small" id="oscancel">Keep my place as is</button>'
+        : '<div class="os-fine">Not a guaranteed spot. ' + (ahead ? ahead + (ahead === 1 ? ' person is' : ' people are') + ' already in line, so you\'d be #' + (ahead + 1) + '.' : 'Nobody is in line yet.') + '</div>') + osMsg();
+  }
+  // Admin > Schedule: one mini-card per open spot, pre-filled with the first person in line whose time fits.
+  function osAdmin(tt) {
+    var O = tt.os; if (!O || (!O.spots.length && !O.queue.length)) return '';
+    var waiting = O.queue.filter(function (q) { return !q.added; });
+    var open = O.spots.filter(function (x) { return !x.by; }), filled = O.spots.filter(function (x) { return x.by; });
+    var fits = function (q, sp) { var oc = choiceOf(tt, sp.o); return !oc || oc === 'Either' || oc === 'Out' || q.c === 'Either' || q.c === oc; };
+    // Most constrained spot first, then first in line who fits (else first in line).
+    var used = {}, pick = {};
+    open.slice().sort(function (x, y) { var a = choiceOf(tt, x.o) === 'Either' || !choiceOf(tt, x.o), b = choiceOf(tt, y.o) === 'Either' || !choiceOf(tt, y.o); return a - b; })
+      .forEach(function (sp) {
+        var q = waiting.filter(function (w) { return !used[w.n] && fits(w, sp); })[0] || waiting.filter(function (w) { return !used[w.n]; })[0];
+        if (q) { used[q.n] = 1; pick[sp.id] = q; }
+      });
+    var h = '<div class="card os-card"><div class="os-h"><b>Open spots · ' + open.length + '</b><span>' + waiting.length + ' in line</span></div>';
+    open.forEach(function (sp) {
+      var q = pick[sp.id], oc = choiceOf(tt, sp.o);
+      h += '<div class="os-mini"><h4>' + e(sp.o) + ' needs an opponent' + (oc && oc !== 'Out' ? ' · ' + LABEL[oc] : '') + '</h4>' +
+        '<p>' + e(sp.p) + ' rescheduled · ' + e(sp.o) + ' has a fill-in one-way vs ' + e(sp.x) + ' for now. Adding someone swaps it to them.</p>' +
+        (q ? '<div class="bt"><button type="button" class="os-add" data-osadd="' + e(sp.id) + '" data-osname="' + e(q.n) + '">Add #' + q.rank + ' ' + e(q.n) + ' (' + LABEL[q.c] + ')</button>' +
+          (waiting.length > 1 ? '<label class="os-add alt os-other">Other ▾<select data-osother="' + e(sp.id) + '"><option value="">Pick someone</option>' +
+            waiting.map(function (w) { return '<option value="' + e(w.n) + '">#' + w.rank + ' ' + e(w.n) + ' (' + LABEL[w.c] + ')</option>'; }).join('') + '</select></label>' : '') + '</div>'
+          : '<p class="os-none">Nobody in line yet. Bye players got the alert.</p>') + '</div>';
+    });
+    filled.forEach(function (sp) {
+      h += '<div class="os-row"><span class="os-n"><b class="os-ok">✓</b> ' + e(sp.o) + ' vs ' + e(sp.by) + '<small>Spot from ' + e(sp.p) + ' · was vs ' + e(sp.x) + '</small></span><button type="button" class="os-add alt" data-osundo="' + e(sp.id) + '">Undo</button></div>';
+    });
+    if (O.queue.length) h += '<div class="os-q2">In line: ' + O.queue.map(function (q) {
+      return '<b>' + q.rank + ' ' + e(q.n) + '</b> ' + LABEL[q.c] + ' ' + e(q.at) + (q.added ? ' (in)' : '');
+    }).join(' · ') + '</div>';
+    return h + '</div>';
+  }
+
   function playerCard(tt, a) {
     var conf = tt.confirmed, casual = !!tt.casual, me = a ? a.name : '', sched = scheduled(tt);
     if (tt.state === 'before' && !conf) return '';   // Nov 13 (Ty): nothing for players until sign-up opens
@@ -259,6 +355,8 @@
         head + '<div class="sd-div"></div>' + (!inLeague ? statusRow('lock', 'Groups are set', by)
         : grp ? statusRow('lock', 'You\'re in: ' + grp + ' · ' + e(tt.times[grp]), (teeLine ? teeLine + ' · ' : '') + 'locked') + '<div class="sd-foot">' + by + '</div>'
         : statusRow('none', out ? 'You\'re out this week' : !sched[me] ? 'You have a bye this week' : 'You\'re not in a group this week', by));
+    } else if (inLeague && tt.state === 'open' && !casual && (tt.os || osBusy) && (html = osPlayer(tt, me, sched, mn, closes))) {
+      openPick = false;   // Dec 6: open-spot states for bye players (and the player Ty added)
     } else if (inLeague && tt.state === 'open') {
       var bye = !sched[me] && !isGuest(tt, me);
       need = !my && !bye;
@@ -325,6 +423,7 @@
       '<button type="button" data-ttview="answers" class="' + (aview === 'answers' ? 'on' : '') + '" aria-pressed="' + (aview === 'answers') + '">Answers</button>' +
       '<button type="button" data-ttview="groups" class="' + (aview === 'groups' ? 'on' : '') + '" aria-pressed="' + (aview === 'groups') + '">Groups</button></div>';
     if (note.text) html += '<div class="tt-msg' + (note.err ? ' err' : '') + '">' + e(note.text) + '</div>';
+    if (!casual) html += osAdmin(tt);   // Dec 6: open spots
 
     if (aview === 'answers') {
       var row = function (n) {
@@ -544,6 +643,34 @@
   document.addEventListener('click', function (ev) {
     var tt = t();
     if (!tt || !ev.target.closest('#teecard, #adminteecard')) return;
+    // Dec 6: open spots
+    var ost = ev.target.closest('[data-ostime]');
+    if (ost) { osPick = ost.getAttribute('data-ostime'); note = { text: '', err: false }; renderTee(); return; }
+    if (ev.target.id === 'ostees') { osTees = true; renderTee(); return; }
+    if (ev.target.id === 'oschange') { osChange = true; osPick = ''; note = { text: '', err: false }; renderTee(); return; }
+    if (ev.target.id === 'oscancel') { osChange = false; osPick = ''; renderTee(); return; }
+    if (ev.target.id === 'osjoin' || ev.target.id === 'osleave' || ev.target.id === 'osdrop') {
+      var oid = ev.target.id, ou = RL.user(); if (!ou || osBusy) return;
+      var body = { action: 'spot', night: tt.night, op: oid === 'osjoin' ? 'join' : oid === 'osleave' ? 'leave' : 'drop' };
+      if (oid === 'osjoin') { if (!osPick && !(osInfo(tt, ou.name).myQ || {}).c) return; body.choice = osPick || osInfo(tt, ou.name).myQ.c; }
+      if (oid === 'osleave' && !confirm('Leave the line? You give up your place.')) return;
+      if (oid === 'osdrop' && !confirm('Can\'t play after all? Your spot goes to the next person in line.')) return;
+      osBusy = true; setNote(oid === 'osjoin' ? 'Getting you in line…' : 'Saving…');
+      post(body, SAVE).then(function (r) {
+        r = r && r.data !== undefined ? r.data : r;
+        osBusy = false; osPick = ''; osChange = false; osTees = false;
+        if (r && r.os !== undefined) tt.os = r.os;
+        setNote(oid === 'osjoin' ? 'You\'re in line ✓' : oid === 'osleave' ? 'You left the line' : 'Got it. The spot goes to the next person in line.');
+        load();
+      }, function (er) { osBusy = false; setNote(saveErr(er), true); if (er.code === 'full' || er.code === 'locked') load(); });
+      return;
+    }
+    var oa = ev.target.closest('[data-osadd], [data-osundo]');
+    if (oa) {
+      var undo = oa.hasAttribute('data-osundo'), sid = oa.getAttribute(undo ? 'data-osundo' : 'data-osadd'), nm = oa.getAttribute('data-osname');
+      osAdminDo(tt, undo ? { op: 'undo', spot: sid } : { op: 'add', spot: sid, name: nm });
+      return;
+    }
     var wr = ev.target.closest('[data-ttwho]');
     if (wr) { var wn = wr.getAttribute('data-ttwho'); forName = forName === wn ? '' : wn; note = { text: '', err: false }; renderTee(); return; }
     var op = ev.target.closest('[data-ttopen]');
@@ -674,7 +801,22 @@
   });
   document.addEventListener('change', function (ev) {
     if (ev.target.id === 'ttfor') { forName = ev.target.value; note = { text: '', err: false }; renderTee(); }
+    var so = ev.target.getAttribute && ev.target.getAttribute('data-osother');
+    if (so && ev.target.value) { var tt = t(); if (tt) osAdminDo(tt, { op: 'add', spot: so, name: ev.target.value }); }
   });
+  function osAdminDo(tt, req) {
+    var sp = ((tt.os || {}).spots || []).filter(function (x) { return x.id === req.spot; })[0]; if (!sp) return;
+    var msg = req.op === 'add' ? 'Add ' + req.name + '?\n\n' + sp.o + ' plays ' + req.name + ' (one-way, counts for ' + sp.o + ') instead of ' + sp.x + '. ' + req.name + ' gets a "You\'re in" alert.'
+      : 'Undo adding ' + sp.by + '?\n\n' + sp.o + ' goes back to the one-way vs ' + sp.x + ', and ' + sp.by + ' goes back in line.';
+    if (!confirm(msg)) { renderTee(); return; }
+    setNote(req.op === 'add' ? 'Adding ' + req.name + '…' : 'Undoing…');
+    post({ action: 'spot', night: tt.night, op: req.op, spot: req.spot, name: req.name }).then(function (r) {
+      r = r && r.data !== undefined ? r.data : r;
+      if (r && r.os !== undefined) tt.os = r.os;
+      setNote(req.op === 'add' ? 'Added ' + req.name + ': ' + sp.o + ' vs ' + req.name + ' ✓' : 'Undone ✓');
+      load();
+    }, function (er) { setNote(er.message || 'Couldn\'t save. Try again.', true); load(); });
+  }
 
   // Draw the card whenever the Schedule tab redraws.
   var base = window.renderSchedule;

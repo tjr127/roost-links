@@ -300,6 +300,12 @@
       if (grp) out.push(tile('tee', 'Tee time', grp + ' · ' + e((T.times || {})[grp] || ''), teesTxt));
       else if (me && me.choice) out.push(tile('tee', 'Tee time', e(me.choice), (c ? 'Groups are set' : 'Not confirmed yet') + (teesTxt ? ' · ' + teesTxt : '')));
       else if (T.state === 'before') out.push(tile('tee', 'Tee time', 'Not open yet', 'Sign-up opens ' + e(T.opens || 'Wednesday')));
+      else if (!opps.length && T.state === 'open' && window.teeSpotInfo && (function (I) {   // Dec 6: open spots for bye players
+        if (!I) return false;
+        if (I.myQ && !I.myQ.added) { out.push(tile('tee', 'Tee time', I.open.length ? 'In line · #' + I.pos : 'All slots are full', I.open.length ? 'Waiting for Ty' : 'Still #' + I.pos + ' in line', I.open.length ? 'amb' : '')); return true; }
+        if (I.open.length) { out.push(tile('tee', 'Tee time', I.open.length + (I.open.length === 1 ? ' spot open' : ' spots open'), 'Tap to get in line', 'amb')); return true; }
+        return false;
+      })(window.teeSpotInfo(y))) {}
       else out.push(tile('tee', 'Tee time', 'Pick a time', T.closes ? 'Closes ' + e(T.closes) : '', 'amb'));
     }
     out.push(teamTbd(d));

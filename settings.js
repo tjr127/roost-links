@@ -66,6 +66,16 @@
     }, function (er) { st = { name: a.name, error: er.message || 'Couldn\'t load your settings.' }; draw(); });
   }
   function close() { ov.classList.add('hide'); document.body.style.overflow = ''; }
+  // Dec 6: when this phone's push state changes (e.g. after Turn on), refresh just the push line.
+  window.addEventListener('rl-push', function () {
+    if (!ov || ov.classList.contains('hide')) return;
+    var card = ov.querySelector('.st-ntf'); if (!card) return;
+    var old = card.querySelector('.st-push'), html = pushLine(), tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    if (old && tmp.firstChild) old.replaceWith(tmp.firstChild);
+    else if (old) old.remove();
+    else if (tmp.firstChild) card.querySelector('.st-ntf-tog').after(tmp.firstChild);
+  });
 
   function timeLbl(v) {
     var t = window.data && window.data.teeTimes && window.data.teeTimes.times;
@@ -84,7 +94,7 @@
       html += '<div class="st-who">' + e(st.name) + '</div>';
       if (st.league) {
         html += '<div class="st-card"><div class="st-k">Tee time default</div>' +
-          '<p class="st-note">Picked for you automatically each week as soon as sign-up opens (Wednesday 8 AM). You can still change it that week. Bye weeks are skipped.</p>' +
+          '<p class="st-note">Picked for you automatically each week as soon as sign-up opens (8 AM the day before). You can still change it that week. Bye weeks are skipped.</p>' +
           '<div class="st-btns three">' + TIMES.map(function (x) {
             return '<button type="button" data-time="' + x[0] + '" class="' + (st.teeTime === x[0] ? 'on' : '') + (x[0] ? '' : ' wide') + '">' + e(x[1]) + (x[0] ? timeLbl(x[0]) : '') + '</button>';
           }).join('') + '</div></div>';
@@ -94,6 +104,7 @@
         '<div class="st-btns">' + (st.teesList || TEES).map(function (t) {
           return '<button type="button" data-stee="' + e(t) + '" class="' + (st.tees === t ? 'on' : '') + '">' + e(t) + '</button>';
         }).join('') + '</div></div>';
+      if (st.notif && st.notif.kinds) html += ntfCard();   // Dec 6: above Contact, collapsed by default
       var ce = st.cEmail !== undefined ? st.cEmail : (st.email || ''), cp = st.cPhone !== undefined ? st.cPhone : (st.phone || '');
       var dirty = ce !== (st.email || '') || cp !== (st.phone || '');
       html += '<div class="st-card st-contact"><div class="st-k">Contact</div>' +
@@ -103,7 +114,6 @@
         '<label class="st-lbl" for="stPhone">Mobile phone</label>' +
         '<input id="stPhone" class="st-field" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="717-555-1234" value="' + e(cp) + '">' +
         '<button type="button" class="st-save" data-st="contact"' + (dirty ? '' : ' disabled') + '>Save contact info</button></div>';
-      if (st.notif && st.notif.kinds) html += ntfCard();
     }
     if (a) html += '<div class="st-card st-acct"><p class="st-note">Signed in as <b>' + e(a.name) + '</b>' + (a.admin ? ' (can edit all scores)' : '') + '</p><button type="button" class="st-out-btn" data-st="signout">Sign out</button></div>';
     if (msg.text) html += '<div class="st-msg' + (msg.err ? ' err' : '') + '">' + e(msg.text) + '</div>';
@@ -112,11 +122,23 @@
   }
 
   // Dec 6: one row per alert type, Push and Email switches. Email needs an address saved above.
+  // Collapsed by default (it's long); the header shows whether this phone has push on, with a Turn on button.
+  var ntfOpen = false;
+  function pushLine() {
+    var ps = RL.pushState ? RL.pushState() : 'loading';
+    if (ps === 'on') return '<div class="st-push on">Push alerts are on for this phone</div>';
+    if (ps === 'off') return '<div class="st-push off"><span>Push alerts are off on this phone</span><button type="button" class="st-push-on" data-push="on">Turn on</button></div>';
+    if (ps === 'blocked') return '<div class="st-push off">Push alerts are blocked in your phone\'s settings for this site. Allow notifications there to get them.</div>';
+    if (ps === 'install') return '<div class="st-push off">On iPhone, add the app to your home screen (Share → Add to Home Screen) and open it from there to get push alerts.</div>';
+    if (ps === 'unsupported') return '<div class="st-push off">This browser can\'t get push alerts. Turn on email below instead.</div>';
+    return '';
+  }
   function ntfCard() {
     var n = st.notif, hasEmail = !!st.email;
-    var h = '<div class="st-card st-ntf"><div class="st-k">Notifications</div>' +
-      '<p class="st-note">Choose how you hear about each thing. Push only reaches phones where league alerts are turned on.' +
-      (hasEmail ? '' : ' Add your email above to get emails.') + '</p>' +
+    var h = '<div class="st-card st-ntf' + (ntfOpen ? ' open' : '') + '"><button type="button" class="st-ntf-tog" data-st="ntf" aria-expanded="' + ntfOpen + '">' +
+      '<span class="st-k">Notifications</span><span class="st-chev" aria-hidden="true">›</span></button>' + pushLine();
+    if (!ntfOpen) return h + '<button type="button" class="st-ntf-more" data-st="ntf">Choose push and email for each alert</button></div>';
+    h += '<p class="st-note">Choose how you hear about each thing.' + (hasEmail ? '' : ' Add your email below to get emails.') + '</p>' +
       '<div class="st-ntf-head" aria-hidden="true"><span></span><span>Push</span><span>Email</span></div>';
     n.kinds.forEach(function (k) {
       h += '<div class="st-ntf-row"><div class="st-ntf-t"><b>' + e(k.label) + '</b><small>' + e(k.desc) + '</small></div>' +
@@ -174,6 +196,7 @@
     if (act === 'signin') { close(); RL.signIn(); return; }
     if (act === 'signout') { close(); RL.signOut(); return; }
     if (act === 'contact' && st && !st.loading) { saveContact(); return; }
+    if (act === 'ntf') { ntfOpen = !ntfOpen; draw(); return; }
     if (b.hasAttribute('data-ntf') && st && st.notif && !st.loading) {
       var nk = b.getAttribute('data-ntf'), ch = b.getAttribute('data-ch'), was2 = !!st.notif[ch][nk];
       var lbl = (st.notif.kinds.filter(function (x) { return x.k === nk; })[0] || {}).label || nk;
