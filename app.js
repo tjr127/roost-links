@@ -47,7 +47,14 @@
       return timedJson(API_URL + '?api=' + what + (extra || '') + '&_=' + Date.now(), { cache: 'no-store' }, opt.ms || (big ? 45000 : 10000))
         .catch(function (e) { if (left-- > 0) { if (opt.onRetry) opt.onRetry(); return go(); } throw e; });
     }
-    return go().then(check);
+    return go().then(check).then(function (j) { return hideNights(what, j); });
+  }
+  // Dec 6 (Ty): the Dec 5 casual night's results were thrown out (people coming and going), so it's hidden everywhere
+  // the app lists past nights: the night picker, Scorecards, Garbage season, Earnings.
+  var HIDE_NIGHTS = ['2026-12-05'];
+  function hideNights(what, j) {
+    if ((what === 'rounds' || what === 'garbage') && j && Array.isArray(j.nights)) j.nights = j.nights.filter(function (x) { return HIDE_NIGHTS.indexOf(String((x && x.night) || '').slice(0, 10)) < 0; });
+    return j;
   }
   // text/plain keeps the request "simple", so the browser doesn't need a CORS preflight that Apps Script can't answer.
   // Sign-in and a few screens pass opt (same shape as apiGet); everything else gets the default limits below.

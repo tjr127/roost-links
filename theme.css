@@ -2078,3 +2078,18 @@ table.ass-hg tr.open td { padding-top: 4px; }
 .os-row .os-add { min-height: 36px; font-size: 13px; }
 .os-q2 { padding: 8px 14px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); line-height: 1.5; }
 .os-q2 b { color: var(--ink); font-weight: 600; }
+
+/* Dec 6 (Ty): finished-night summaries above each Nightly pill, $ next to money winners, dimmed empty pills */
+.nsum:empty { display: none; }
+.nsum-c { padding: 10px 12px; margin-bottom: 10px; border: 1px solid #2f4a37; }
+.nsum-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--win); margin-bottom: 2px; }
+.nsum-you { text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 13px; }
+.nsum-you b { color: #EDEFEA; } .nsum-you b.up { color: var(--win); } .nsum-you b.dn { color: var(--loss, #F28B7C); }
+.nsum-r { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line, #252D28); font-size: 14px; line-height: 1.35; }
+.nsum-r:first-of-type { border-top: 0; }
+.nsum-r small { display: block; font-size: 12px; color: var(--muted); }
+.nsum-r b { font-weight: 700; }
+.nsum-m { color: var(--win); white-space: nowrap; text-align: right; font-size: 14px; }
+.nsum-w { font-size: 13px; color: var(--muted); padding: 4px 0; }
+.mwin { color: var(--win); font-weight: 700; font-size: 13px; }
+.subnav[data-for="board"] button.nodata { opacity: .45; }

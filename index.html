@@ -262,16 +262,18 @@
   <nav class="subnav hide" data-for="admin" aria-label="Admin"><button type="button" data-tab="adminenter">Enter score</button><button type="button" data-tab="adminsched">Schedule</button><button type="button" data-tab="adminmsg">Message</button><button type="button" data-tab="adminctp">CTP</button><button type="button" data-tab="adminbbb">Garbage</button><button type="button" data-tab="adminhio">Hole in One</button><button type="button" data-tab="adminsetup">Night setup</button></nav>
   <div id="admbar" class="admbar hide"><button type="button" data-gotab="admin" aria-label="Back to Admin"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="admbart"></h2></div>
   <section id="tonight">
+    <div id="sumH2H" class="nsum"></div>
     <div id="teestrip" class="teestrip hide livebd"></div>
     <div id="pastH2H" class="pastbd"></div>
     <div id="matchwrap" class="livebd"><div id="matches"></div></div>
   </section>
   <section id="field" class="hide">
+    <div id="sumField" class="nsum"></div>
     <div id="pastField" class="pastbd"></div>
     <div id="bbbrow" class="bbbrow livebd"><div id="puttbanner"></div><div id="bbbcard"></div></div>
     <div class="card livebd" id="fieldcard"></div>
   </section>
-  <section id="teams" class="hide"><div id="pastTeam" class="pastbd"></div><div class="livebd"><div id="gameinfo"></div><div id="teamlist"></div><div id="teamdetail" class="hide"></div></div></section>
+  <section id="teams" class="hide"><div id="sumTeam" class="nsum"></div><div id="pastTeam" class="pastbd"></div><div class="livebd"><div id="gameinfo"></div><div id="teamlist"></div><div id="teamdetail" class="hide"></div></div></section>
   <section id="standings" class="hide"><div class="card" id="table"></div><div class="card" id="seasonpay"></div><div class="card" id="playoffpay"></div></section>
   <section id="earnings" class="hide"><div id="earnbody"></div></section>
   <section id="garbseason" class="hide"><div id="garbseasonbody"></div></section>
@@ -2424,10 +2426,12 @@ function renderField() {
     var doneF = list.filter(function (x) { return holesF && num(x.thru) !== null && num(x.thru) >= holesF; });
     function bestOf(k, hi) { var v = doneF.map(function (x) { return num(x[k]); }).filter(function (v) { return v !== null; }); return v.length ? (hi ? Math.max : Math.min).apply(null, v) : null; }
     var bestNet = bestOf('net', false), bestPts = bestOf('pts', true), bestGross = bestOf('gross', false);
+    // Dec 6: once the night is posted the summary above says who got paid; the table drops the green pills and marks winners with $.
+    var lpaid = data && data.posted && window.nightMoney ? (function (M) { return M ? nightPaid(M) : {}; })(nightMoney(data.posted)) : null;
     function bv(x, k, best) {
       var d = k === 'gross' ? x._gd : k === 'net' ? x._nd : null;
       var v = d !== null && d !== undefined ? tpHtml(d, x[k], x._fin) : esc(x[k]);
-      return best !== null && doneF.indexOf(x) >= 0 && num(x[k]) === best ? '<span class="putw" title="Best so far">' + v + '</span>' : v;
+      return best !== null && !lpaid && doneF.indexOf(x) >= 0 && num(x[k]) === best ? '<span class="putw" title="Best so far">' + v + '</span>' : v;
     }
     if (pb) {
       var line = '';
@@ -2448,7 +2452,7 @@ function renderField() {
       rows.map(function (r, i) {
         var x = r.x, t = num(x.thru), st = t === null ? '' : (holesF && t >= holesF ? 'Finished' : t ? 'Thru ' + t : 'Not started');
         function fx(k) { return ' data-fx="f|' + esc(x.player) + '|' + k + '"'; }
-        return '<tr data-fxrow="' + esc(x.player) + '"><td class="fld-p">' + pos[i] + '</td><td class="fld-n">' + nm(x.player) + (st ? '<small data-fxstate="fin2|' + esc(x.player) + '" data-v="' + (st === 'Finished' ? 1 : 0) + '">' + st + '</small>' : '') + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '"' + fx('gross') + '>' + bv(x, 'gross', bestGross) +
+        return '<tr data-fxrow="' + esc(x.player) + '"><td class="fld-p">' + pos[i] + '</td><td class="fld-n">' + nm(x.player) + mwin(lpaid && lpaid[x.player]) + (st ? '<small data-fxstate="fin2|' + esc(x.player) + '" data-v="' + (st === 'Finished' ? 1 : 0) + '">' + st + '</small>' : '') + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '"' + fx('gross') + '>' + bv(x, 'gross', bestGross) +
           '</td><td class="n' + (by === 'net' ? ' b' : '') + '"' + fx('net') + '>' + bv(x, 'net', bestNet) +
           '</td><td class="n' + (by === 'pts' ? ' b' : '') + '"' + fx('pts') + '>' + bv(x, 'pts', bestPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '"' + fx('putts') + '>' + (win[x.player] ? '<span class="putw" title="Putting challenge leader">' + esc(x.putts) + '</span>' : esc(x.putts)) + '</td></tr>';
       }).join('') + '</table>' : '<div class="empty">No scores yet</div>';
@@ -2522,6 +2526,67 @@ function renderField() {
     if (fb) fb.classList.toggle('hide', offF);
     if (offF && curTab === 'field') showTab('teams', true);
   };
+  // Dec 6 (Ty): a finished night gets a summary above each pill. Head2Head: who won each match. Team: who won the
+  // team game and what each winner got. Individual: low net and the putting pot with the money. Each card also shows
+  // "Your night" (won minus paid in, every game that night). Money comes from earnings.js (nightMoney), the same math
+  // as Season > Earnings, so the two always agree.
+  function sumUsd(v) { v = Math.abs(v); return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
+  function sumNames(a) { a = (a || []).map(nm); return a.length > 2 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(' and '); }
+  function sumHead(M) {
+    var v = M && M.mine !== null && M.mine !== undefined ? M.mine : null;
+    return '<div class="nsum-h"><span>Final</span>' + (v === null ? '' : '<span class="nsum-you">Your night <b class="' + (v > 0.004 ? 'up' : v < -0.004 ? 'dn' : '') + '">' + (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + sumUsd(v) + '</b></span>') + '</div>';
+  }
+  function sumRow(main, money) { return '<div class="nsum-r"><span>' + main + '</span>' + (money ? '<b class="nsum-m">' + money + '</b>' : '') + '</div>'; }
+  window.nightPaid = function (M) {   // players who won money on the Individual board's games (low net, putting pot)
+    var w = {};
+    if (M && M.net && M.net.each) M.net.winners.forEach(function (p) { w[p] = 1; });
+    if (M && M.putt && M.putt.winners.length === 1) w[M.putt.winners[0]] = 1;
+    return w;
+  };
+  function mwin(on) { return on ? ' <span class="mwin" title="Won money" aria-label="won money">$</span>' : ''; }
+  function renderNightSums(n, d) {
+    var bH = document.getElementById('sumH2H'), bT = document.getElementById('sumTeam'), bF = document.getElementById('sumField');
+    if (!bH || !bT || !bF) return;
+    if (!n || !d || d.err) { bH.innerHTML = bT.innerHTML = bF.innerHTML = ''; return; }
+    var M = window.nightMoney ? nightMoney(n) : null, head = sumHead(M), wait = M ? '' : '<div class="nsum-w">Adding up the money…</div>';
+    // Head2Head: who won each match (your match first)
+    var yn = you(), ms = (d.matches || []).slice().sort(function (p, q) { return (yn && (q.a.name === yn || q.b.name === yn) ? 1 : 0) - (yn && (p.a.name === yn || p.b.name === yn) ? 1 : 0); });
+    bH.innerHTML = ms.length ? '<div class="card nsum-c">' + head + ms.map(function (m) {
+      var a = num(m.a.pts), b = num(m.b.pts), ow = m.kind === 'oneway' || m.kind === 'makeup' ? ' <small>counts for ' + esc(m.a.name) + ' only</small>' : '';
+      if (a === null || b === null) return sumRow(nm(m.a.name) + ' vs ' + nm(m.b.name) + ow, '');
+      if (a === b) return sumRow(nm(m.a.name) + ' and ' + nm(m.b.name) + ' tied ' + a + '–' + b + ow, '');
+      var w = a > b ? m.a : m.b, l = a > b ? m.b : m.a;
+      return sumRow('<b>' + nm(w.name) + '</b> beat ' + nm(l.name) + ' ' + Math.max(a, b) + '–' + Math.min(a, b) + ow, '');
+    }).join('') + '</div>' : '';
+    // Team: winners and what each got
+    var T = M && M.team;
+    if (T && T.teams.length) {
+      var unit = /Skins/.test(T.game) ? (T.score === 1 ? ' skin' : ' skins') : T.game === 'Low Ball/Low Total' ? (T.score === 1 ? ' point' : ' points') : '';
+      var eachT = T.teams[0] && T.share ? T.share[T.teams[0][0]] : 0;
+      bT.innerHTML = '<div class="card nsum-c">' + head + sumRow('<b>' + T.teams.map(sumNames).join(' · ') + '</b> ' + (T.teams.length > 1 ? 'split it' : 'won') + '<small>' + esc(T.game) + (T.score !== null && T.score !== undefined ? ' · ' + esc(T.score) + unit : '') + '</small>', eachT ? sumUsd(eachT) + ' each' : '') + '</div>';
+    } else bT.innerHTML = d.team && !M ? '<div class="card nsum-c">' + head + wait + '</div>' : '';
+    // Individual: low net and the putting pot
+    if (!M) { bF.innerHTML = (d.field || []).length ? '<div class="card nsum-c">' + head + wait + '</div>' : ''; return; }
+    var rows = '';
+    if (M.net) rows += sumRow('<b>Low net:</b> ' + sumNames(M.net.winners) + ', ' + esc(M.net.low) + (M.net.each && M.net.winners.length > 1 ? '<small>Split ' + sumUsd(M.net.pot) + '</small>' : ''), M.net.each ? (M.net.winners.length > 1 ? sumUsd(M.net.each) + ' each' : sumUsd(M.net.pot)) : '');
+    if (M.putt) {
+      var pk = M.putt.high ? 'High putts' : 'Low putts', one = M.putt.winners.length === 1;
+      rows += sumRow('<b>' + pk + ':</b> ' + sumNames(M.putt.winners) + (one ? '' : ' tied') + ', ' + esc(M.putt.best) + (one && M.putt.carryIn ? '<small>' + sumUsd(M.putt.carryIn) + ' carried in</small>' : ''),
+        one ? sumUsd(M.putt.pot) : sumUsd(M.putt.pot) + ' carries over');
+    }
+    bF.innerHTML = rows ? '<div class="card nsum-c">' + head + rows + '</div>' : '';
+  }
+  // Dec 6 (Ty): picking a past night opens on a pill that has something to show (Head2Head, then Team, then
+  // Individual); pills with nothing that night are dimmed but still work. Once you tap a pill yourself it sticks.
+  function pastPills(d) {
+    var has = { tonight: !!(d && (d.matches || []).length), teams: !!(d && d.team), field: !!(d && (d.field || []).length) };
+    document.querySelectorAll('.subnav[data-for="board"] button').forEach(function (b) { b.classList.toggle('nodata', !!d && has[b.dataset.tab] === false); });
+    if (!d || bp.defFor === bp.night) return;
+    bp.defFor = bp.night;
+    if (has[curTab] !== false) return;
+    var t = ['tonight', 'teams', 'field'].filter(function (k) { return has[k]; })[0];
+    if (t) showTab(t, true);
+  }
   window.renderBoardPast = function () {
     bpList(); h2hSync();
     var sel = document.getElementById('bnsel');
@@ -2534,8 +2599,9 @@ function renderField() {
     if (bp.night && !opts.some(function (o) { return o.v === bp.night; })) bp.night = '';
     sel.value = bp.night;
     document.body.classList.toggle('bpast', !!bp.night);
-    if (!bp.night) { teamPostedCheck(data); return; }
+    if (!bp.night) { bp.defFor = ''; pastPills(null); var pn0 = data && data.posted, pd0 = pn0 ? bpGet(pn0) : null; renderNightSums(pn0 && pd0 && !pd0.err ? pn0 : '', pd0); teamPostedCheck(data); return; }
     var d = bpGet(bp.night), h = document.getElementById('pastH2H'), t = document.getElementById('pastTeam'), f = document.getElementById('pastField');
+    renderNightSums(d && !d.err ? bp.night : '', d); if (d && !d.err) pastPills(d);
     if (!d || d.err) { var msg = '<div class="card empty">' + (d ? 'Couldn\'t load that night. Try again in a moment.' : 'Loading that night…') + '</div>'; h.innerHTML = t.innerHTML = f.innerHTML = msg; return; }
     // Head2Head: final Stableford, winner highlighted (same look as the live cards)
     var yn = you();
@@ -2565,15 +2631,14 @@ function renderField() {
     function th(k, l) { return '<th class="n fs-h' + (by === k ? ' sorted' : '') + '" data-fsort="' + k + '">' + l + '</th>'; }
     var ppos = rows.map(function (x, i) { var v = kv(x); if (v === null) return ''; var j = i; while (j > 0 && kv(rows[j - 1]) === v) j--; return (rows.filter(function (q) { return kv(q) === v; }).length > 1 ? 'T' : '') + (j + 1); });
     function pbest(k, hi) { var v = rows.map(function (x) { return num(x[k]); }).filter(function (v) { return v !== null; }); return v.length ? (hi ? Math.max : Math.min).apply(null, v) : null; }
-    var pNet = pbest('net', false), pPts = pbest('pts', true), pGross = pbest('gross', false);
+    var pNet = null, pPts = null, pGross = null, paid = window.nightPaid ? nightPaid(window.nightMoney ? nightMoney(bp.night) : null) : {};   // Dec 6: the summary line says who got paid; no green pills
     function pv(x, k, best) {
       var dd = k === 'gross' ? x._gd : k === 'net' ? x._nd : null;
-      var v = dd !== null && dd !== undefined ? tpHtml(dd, x[k], true) : esc(x[k]);
-      return best !== null && num(x[k]) === best ? '<span class="putw">' + v + '</span>' : v;
+      return dd !== null && dd !== undefined ? tpHtml(dd, x[k], true) : esc(x[k]);
     }
     f.innerHTML = '<div class="card">' + (rows.length ?
       '<table class="fld"><colgroup><col class="c-p"><col><col class="c-m c-w"><col class="c-m c-w"><col class="c-m"><col class="c-m"></colgroup><tr><th>#</th><th>Player</th>' + th('gross', 'Gross') + th('net', 'Net') + th('pts', 'STBF') + th('putts', 'Putts') + '</tr>' + rows.map(function (x, i) {
-        return '<tr><td class="fld-p">' + ppos[i] + '</td><td class="fld-n">' + nm(x.player) + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '">' + pv(x, 'gross', pGross) + '</td><td class="n' + (by === 'net' ? ' b' : '') + '">' + pv(x, 'net', pNet) + '</td><td class="n' + (by === 'pts' ? ' b' : '') + '">' + pv(x, 'pts', pPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '">' + esc(x.putts) + '</td></tr>';
+        return '<tr><td class="fld-p">' + ppos[i] + '</td><td class="fld-n">' + nm(x.player) + mwin(paid[x.player]) + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '">' + pv(x, 'gross', pGross) + '</td><td class="n' + (by === 'net' ? ' b' : '') + '">' + pv(x, 'net', pNet) + '</td><td class="n' + (by === 'pts' ? ' b' : '') + '">' + pv(x, 'pts', pPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '">' + esc(x.putts) + '</td></tr>';
       }).join('') + '</table>' : '<div class="empty">No scores posted that night</div>') + '</div>';
   };
 

@@ -60,13 +60,13 @@
         if (c && c.d) st.by[x.night] = c.d;
         return RL.get('boardpast', '&night=' + encodeURIComponent(x.night)).then(function (d) { if (d && d.field) { st.by[x.night] = d; ls('earn:' + x.night, JSON.stringify({ d: d, at: Date.now() })); } }, function () {});
       }));
-    }, function () { st.err = true; st.nights = st.nights || []; }).then(function () { st.busy = false; st.at = Date.now(); render(); });
+    }, function () { st.err = true; st.nights = st.nights || []; }).then(function () { st.busy = false; st.at = Date.now(); render(); if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); } });
   }
 
   function compute() {
     var d = window.data || {}, members = (d.standings || []).map(function (x) { return x.player; }).filter(Boolean);
     EX_MEMBERS.forEach(function (p) { if (members.indexOf(p) < 0) members.push(p); });
-    var L = [], carry = 0, pIdx = 0, noTeam = [];
+    var L = [], carry = 0, pIdx = 0, noTeam = [], NM = {};   // NM: per-night results for the Nightly summaries (Dec 6)
     function add(n, l, g, p, won, paid) { if (skipNight(n)) return; if (won || paid) L.push({ n: n, l: l, g: g, p: p, won: won || 0, paid: paid || 0 }); }
     (st.nights || []).forEach(function (x) {
       if (skipNight(x.night)) return;
@@ -82,6 +82,7 @@
       var nets = f.filter(function (r) { return num(r.net) !== null; }), low = Math.min.apply(null, nets.map(function (r) { return num(r.net); }));
       var nw = nets.filter(function (r) { return num(r.net) === low; }).map(function (r) { return r.player; });
       if (buyNet) names.forEach(function (p) { add(x.night, x.label, 'net', p, nw.indexOf(p) >= 0 ? buyNet * n / nw.length : 0, buyNet); });
+      var nm = NM[x.night] = { type: x.type, net: nw.length ? { low: low, winners: nw, pot: buyNet * n, each: buyNet && nw.length ? buyNet * n / nw.length : 0 } : null };
       // team game
       var tm = (b && b.team) || TEAM_FIX[x.night];
       if (cas && !buyTeam) { /* no team pot that night */ }
@@ -107,6 +108,7 @@
         });
         var share = {}; top.forEach(function (t) { var ps = String(t.players).split('/').map(function (p) { return p.trim(); }); ps.forEach(function (p) { share[p] = (share[p] || 0) + buyTeam * n / top.length / ps.length; }); });
         names.forEach(function (p) { add(x.night, x.label, 'team', p, share[p] || 0, buyTeam); });
+        nm.team = { game: tm.game || '', scoring: tm.scoring || '', score: best, teams: top.map(function (t) { return String(t.players).split('/').map(function (p) { return p.trim(); }); }), pot: buyTeam * n, share: share };
       } else noTeam.push(x);
       // Dec 4 (Ty): putting side bets on a casual night (low putts / high putts, $ a man each from the setup).
       // Finished rounds only, a tie splits, no carryover; Scramble / Alt Shot: team putts, the winning team splits it.
@@ -129,6 +131,7 @@
         var high = pIdx % 2 === 1; pIdx++;
         var pot = carry + BUY.putt * n, pv = pf.map(function (r) { return num(r.putts); }), bestP = high ? Math.max.apply(null, pv) : Math.min.apply(null, pv);
         var pw = pf.filter(function (r) { return num(r.putts) === bestP; }).map(function (r) { return r.player; });
+        nm.putt = { high: high, best: bestP, winners: pw, pot: pot, carryIn: carry };
         names.forEach(function (p) { add(x.night, x.label, 'putt', p, pw.length === 1 && pw[0] === p ? pot : 0, BUY.putt); });
         carry = pw.length === 1 ? 0 : pot;
       }
@@ -155,7 +158,7 @@
     // (guests too) plus the season entries. Winnings aren't added on top: they're the same dollars changing hands.
     var spent = 0; L.forEach(function (r) { if (r.g !== 'season') spent += r.paid; });
     var gdp = { games: spent, entries: BUY.season * feePayers(members).length, hio: window.hioAmount ? hioAmount() : 0 };   // + Hole in One Fund (Dec 3)
-    return { members: members, T: T, carry: carry, gCarry: gCarry, noTeam: noTeam, gdp: gdp };
+    return { members: members, T: T, carry: carry, gCarry: gCarry, noTeam: noTeam, gdp: gdp, NM: NM, L: L };
   }
   function seasonProj(p) {   // regular-season money if it ended today (ties on points share the places they cover)
     var s = ((window.data || {}).standings || []).filter(function (x) { return num(x.pts) !== null; }), mine = s.filter(function (x) { return x.player === p; })[0]; if (!mine) return null;
@@ -222,6 +225,17 @@
     var pr = seasonProj(t.p), proj = pr ? '<div class="card ern-left ern-proj"><div class="bbb-sh">Season money · not counted yet</div><div><span>Entry paid</span><b class="ern-0">−' + usd(BUY.season) + '</b></div><div><span>If it ended today: ' + e(pr.place) + ' in the regular season</span><b class="' + (pr.amt ? 'ern-up' : 'ern-0') + '">' + (pr.amt ? '+' : '') + usd(pr.amt) + '</b></div></div>' : '';
     return '<div class="ern-top"><button type="button" class="bbb-back" data-earn="">‹ All players</button><b>' + e(t.p) + '</b><b class="num">' + net$(nv) + '</b></div><div class="card ern-c">' + g + '</div><div class="gb-h">By night</div>' + nights + proj;
   }
+  // Dec 6 (Ty): Nightly summaries for a finished night: low net, team game and putting pot results with the money,
+  // plus the signed-in player's total for the night (every game that night). Same math as this page, so they agree.
+  // Returns null until the season's nights have loaded (the board re-draws when they arrive).
+  window.nightMoney = function (night) {
+    if (!st.nights) { load(); return null; }
+    var c = compute(), r = c.NM[night]; if (!r) return null;
+    var y = me(), v = 0, any = false;
+    c.L.forEach(function (x) { if (x.n === night && x.p === y) { v += x.won - x.paid; any = true; } });
+    var out = {}; for (var k in r) out[k] = r[k]; out.mine = any ? v : null;
+    return out;
+  };
   window.renderEarnings = function () {
     render(); if (!st.nights || Date.now() - (st.at || 0) > 300000) load();
     if (window.hioLoad) hioLoad(false, function () { var el = document.getElementById('earnings'); if (el && !el.classList.contains('hide')) render(); });   // Dec 3
