@@ -267,9 +267,10 @@
           (bye ? '<div class="sd-foot">You have a bye this week. Pick a time only if you\'re coming to play.</div>' : '') + pickers(tt, me, mn) +
           (need ? '<div class="sd-foot">Saves when you tap. Change it any time until sign-up closes.</div>' : '<button type="button" class="sd-btn wide" id="sddone">Close</button>');
       } else {
-        var chg = '<button type="button" class="sd-btn" id="sdchange">' + (my ? 'Change' : 'Play anyway') + '</button>';
+        // Dec 6 (Ty): a bye with no pick can't "Play anyway" any more; it just says the slots are full.
+        var chg = my ? '<button type="button" class="sd-btn" id="sdchange">Change</button>' : '<span class="sd-btn sd-full">All slots are full</span>';
         var main = out ? 'You\'re out this week' : my === 'Either' ? 'You\'re in: Either time' : my ? 'You\'re in: ' + my + ' · ' + e(tt.times[my]) : 'No match for you this week';
-        var sub = out ? '' : my ? teeLine + (my === 'Either' && grp ? ' · ' + grp + ' group for now, not final' : '') : 'Coming to play anyway? Pick a time.';
+        var sub = out ? '' : my ? teeLine + (my === 'Either' && grp ? ' · ' + grp + ' group for now, not final' : '') : 'You have a bye this week.';
         html = mine(closes) + head + '<div class="sd-div"></div>' + statusRow(out ? 'out' : my ? 'ok' : 'none', main, sub, chg) + (out ? rsPrompt(mn) : '') +
           (note.text ? '<div class="tt-msg' + (note.err ? ' err' : '') + '" role="status">' + e(note.text) + '</div>' : '');
       }
