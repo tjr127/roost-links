@@ -4,6 +4,7 @@
  *   automatically when sign-up opens each week (skipped on bye weeks); they can still change it that week.
  * - Default tees: Tips / Long / Medium / Short. Starts at their Players-tab tees and changes it there.
  * - Contact (Dec 6): email and phone, from the Players tab's Email / Phone columns. Only the player sees their own.
+ * - Notifications (Dec 6): a Push and an Email switch for each alert type (apps-script/notify-prefs.gs).
  * Server: action 'settings' (apps-script/settings.gs).
  */
 (function () {
@@ -102,11 +103,30 @@
         '<label class="st-lbl" for="stPhone">Mobile phone</label>' +
         '<input id="stPhone" class="st-field" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="717-555-1234" value="' + e(cp) + '">' +
         '<button type="button" class="st-save" data-st="contact"' + (dirty ? '' : ' disabled') + '>Save contact info</button></div>';
+      if (st.notif && st.notif.kinds) html += ntfCard();
     }
     if (a) html += '<div class="st-card st-acct"><p class="st-note">Signed in as <b>' + e(a.name) + '</b>' + (a.admin ? ' (can edit all scores)' : '') + '</p><button type="button" class="st-out-btn" data-st="signout">Sign out</button></div>';
     if (msg.text) html += '<div class="st-msg' + (msg.err ? ' err' : '') + '">' + e(msg.text) + '</div>';
     html += '</div>';
     ov.innerHTML = html;
+  }
+
+  // Dec 6: one row per alert type, Push and Email switches. Email needs an address saved above.
+  function ntfCard() {
+    var n = st.notif, hasEmail = !!st.email;
+    var h = '<div class="st-card st-ntf"><div class="st-k">Notifications</div>' +
+      '<p class="st-note">Choose how you hear about each thing. Push only reaches phones where league alerts are turned on.' +
+      (hasEmail ? '' : ' Add your email above to get emails.') + '</p>' +
+      '<div class="st-ntf-head" aria-hidden="true"><span></span><span>Push</span><span>Email</span></div>';
+    n.kinds.forEach(function (k) {
+      h += '<div class="st-ntf-row"><div class="st-ntf-t"><b>' + e(k.label) + '</b><small>' + e(k.desc) + '</small></div>' +
+        tg(k, 'push', !!n.push[k.k], false) + tg(k, 'email', !!n.email[k.k], !hasEmail) + '</div>';
+    });
+    return h + '</div>';
+  }
+  function tg(k, ch, on, off) {
+    return '<button type="button" class="st-tg' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '"' +
+      ' aria-label="' + e(k.label + ' by ' + ch) + '" data-ntf="' + e(k.k) + '" data-ch="' + ch + '"' + (off ? ' disabled' : '') + '><i></i></button>';
   }
 
   function save(body, undo, okText) {
@@ -154,6 +174,15 @@
     if (act === 'signin') { close(); RL.signIn(); return; }
     if (act === 'signout') { close(); RL.signOut(); return; }
     if (act === 'contact' && st && !st.loading) { saveContact(); return; }
+    if (b.hasAttribute('data-ntf') && st && st.notif && !st.loading) {
+      var nk = b.getAttribute('data-ntf'), ch = b.getAttribute('data-ch'), was2 = !!st.notif[ch][nk];
+      var lbl = (st.notif.kinds.filter(function (x) { return x.k === nk; })[0] || {}).label || nk;
+      st.notif[ch][nk] = !was2; draw();
+      save({ notif: { k: nk, ch: ch, on: !was2 } }, function () { st.notif[ch][nk] = was2; }, function () {
+        return lbl + ': ' + (ch === 'push' ? 'push' : 'email') + ' ' + (!was2 ? 'on' : 'off') + ' ✓';
+      });
+      return;
+    }
     if (b.hasAttribute('data-time') && st && !st.loading) {
       var v = b.getAttribute('data-time'), was = st.teeTime;
       if (v === was) return;

@@ -406,6 +406,18 @@ header .brand { padding-right: 52px; }
 .st-field:focus { border-color: rgba(245,177,60,.7); }
 .st-save { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 14px; padding: 13px 8px; text-align: center; border-radius: 12px; background: var(--amber); color: #101412; font: 700 15px Inter, sans-serif; cursor: pointer; }
 .st-save:disabled { background: #1F2621; color: var(--muted); cursor: default; }
+/* Dec 6: Notifications card (Push / Email switches per alert type) */
+.st-ntf-head, .st-ntf-row { display: grid; grid-template-columns: 1fr 54px 54px; align-items: center; gap: 6px; }
+.st-ntf-head span { font: 700 11px Inter, sans-serif; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); text-align: center; }
+.st-ntf-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.st-ntf-t b { display: block; font: 600 14px Inter, sans-serif; color: var(--ink); }
+.st-ntf-t small { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; margin-top: 2px; }
+.st-tg { all: unset; box-sizing: border-box; justify-self: center; width: 46px; height: 28px; border-radius: 999px; background: #2A322C; border: 1px solid var(--line); position: relative; cursor: pointer; }
+.st-tg i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #8A948C; transition: left .15s, background .15s; }
+.st-tg.on { background: rgba(245,177,60,.25); border-color: rgba(245,177,60,.7); }
+.st-tg.on i { left: 21px; background: var(--amber); }
+.st-tg:disabled { opacity: .35; cursor: default; }
+.st-tg:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 /* Admin: players not in a group (Nov 13) */
 .tt-add { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .tt-addrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }

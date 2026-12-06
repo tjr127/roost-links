@@ -100,11 +100,14 @@
     st.busy = true; draw();
     RL.post({ action: 'message', token: a.token, title: st.title.trim(), body: st.body.trim(), to: st.mode === 'all' ? '*' : targets() })
       .then(function (r) {
-        var miss = (r.missing || []).filter(function (n, i, a) { return a.indexOf(n) === i; });
-        var to = r.to || [], got = Math.max(0, to.length - miss.length);
-        st.msg = !got ? 'Nobody you picked has alerts on, so no push went out. It\'s on the Press tab for them.'
+        // Dec 6: players choose push and/or email for messages. Reached = got the push or the email.
+        var miss = (r.missing || []).concat(r.pushOff || []), mailed = r.emailed || [];
+        var to = r.to || [], none = to.filter(function (n) { return miss.indexOf(n) >= 0 && mailed.indexOf(n) < 0; });
+        var got = Math.max(0, to.length - none.length);
+        st.msg = !got ? 'Nobody you picked gets push or email, so it\'s only on the Press tab for them.'
           : 'Sent ✓ ' + (got === to.length ? (got === 1 ? to[0] + ' got it.' : (got === 2 ? 'Both players got it.' : 'All ' + got + ' players got it.')) : got + ' of ' + to.length + ' players got it.') +
-            (miss.length ? ' Alerts are off for ' + miss.join(', ') + ', so they\'ll only see it on the Press tab.' : '');
+            (mailed.length ? ' By email: ' + mailed.join(', ') + '.' : '') +
+            (none.length ? ' ' + none.join(', ') + (none.length === 1 ? ' has' : ' have') + ' no push or email for this, so they\'ll only see it on the Press tab.' : '');
         st.err = false; st.body = ''; st.title = ''; st.confirm = false;
       }, function (er) {
         st.msg = (er && er.message) || 'Couldn\'t send. Try again.'; st.err = true; st.confirm = false;
