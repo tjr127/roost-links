@@ -256,11 +256,12 @@ function garbState_(ss) {
   var label = agentNight_(t), dv = t.getRange('B1').getValue();
   var key = dv instanceof Date ? Utilities.formatDate(dv, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : label;
   var names = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
-  var can = names.filter(function (n) { return !GARB_EXCL_.test(n); });
+  // Dec 7: Jeff (remote) is on the roster but starts out of the game; Ty taps him in for the night on Admin > Garbage.
+  var can = names, optin = names.filter(function (n) { return GARB_EXCL_.test(n); });
   var mine = cfg.night === label;
-  var players = mine && cfg.players ? can.filter(function (n) { return cfg.players.indexOf(n) >= 0; }) : can;
+  var players = mine && cfg.players ? can.filter(function (n) { return cfg.players.indexOf(n) >= 0; }) : can.filter(function (n) { return optin.indexOf(n) < 0; });
   var on = !!(mine && cfg.on);
-  var out = { on: on, night: key, label: label, roster: can, excluded: names.filter(function (n) { return GARB_EXCL_.test(n); }), rev: cfg.rev || 0 };
+  var out = { on: on, night: key, label: label, roster: can, optin: optin, excluded: [], rev: cfg.rev || 0 };
   var logRows = garbLogRows_(ss);
   out.carry = mine && garbNum_(cfg.carry) !== null ? garbNum_(cfg.carry) : garbCarry_(logRows, key);
   out.carrySet = !!(mine && garbNum_(cfg.carry) !== null);
@@ -302,13 +303,13 @@ function garbBrief_() {
 }
 
 /** GET ?api=garbage  (tonight) · &night=yyyy-MM-dd (a saved night) · &season=1 (every saved night, for totals and the picker)
- *  · &test=<GSPro Log night text> (dry run over a logged night with everyone who played it; saves nothing). */
+ *  · &test=<GSPro Log night text> (dry run over a logged night with everyone who played it; saves nothing; &all=1 counts Jeff too). */
 function apiGarbGet_(p) {
   var ss = SpreadsheetApp.getActive() || SpreadsheetApp.openById(LEAGUE_SHEET_ID);
   if (p.test) {
     var log = ss.getSheetByName(AGENT_LOG_), all = log && log.getLastRow() > 1 ? log.getRange(2, 1, log.getLastRow() - 1, Math.min(AGENT_COLS_, log.getLastColumn())).getValues() : [];
     var rows = all.filter(function (r) { return String(r[0]) === String(p.test) && r[1] !== ''; }), ps = [], hs = [];
-    rows.forEach(function (r) { var n = String(r[2]), h = String(r[3]); if (ps.indexOf(n) < 0 && !GARB_EXCL_.test(n)) ps.push(n); if (hs.indexOf(h) < 0) hs.push(h); });
+    rows.forEach(function (r) { var n = String(r[2]), h = String(r[3]); if (ps.indexOf(n) < 0 && (p.all || !GARB_EXCL_.test(n))) ps.push(n); if (hs.indexOf(h) < 0) hs.push(h); });
     hs.sort(function (a, b) { return Number(a) - Number(b); });
     return { ok: true, test: true, garbage: garbCompute_(ps, hs, rows, {}, false, p.nb ? JSON.parse(p.nb) : garbNbCfg_()) };
   }
@@ -349,7 +350,7 @@ function apiGarb_(b) {
       var was = !!cfg.on;
       if (b.op === 'set') {
         if (b.on !== undefined) cfg.on = !!b.on;
-        if (b.players !== undefined) cfg.players = b.players && b.players.length !== undefined ? b.players.map(String).filter(function (n) { return !GARB_EXCL_.test(n); }) : null;
+        if (b.players !== undefined) cfg.players = b.players && b.players.length !== undefined ? b.players.map(String) : null;
         if (b.carry !== undefined) cfg.carry = garbNum_(b.carry) === null ? null : Math.max(0, garbNum_(b.carry));
       } else if (b.op === 'over') {
         var h = String(b.hole || ''); if (!h) return { ok: false, error: 'Which hole?' };

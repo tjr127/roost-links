@@ -271,6 +271,7 @@
       '<button type="button" class="bbb-sw' + (G.on ? ' on' : '') + '" id="bbbsw" role="switch" aria-checked="' + !!G.on + '" aria-label="Garbage on tonight"><span></span></button></div>' +
       (G.on ? '<div class="bbba-l"><span>Who\'s playing <small>from tonight\'s card</small></span></div>' +
         ((G.excluded || []).length ? '<div class="bbba-f" style="border:0;padding:0">' + e(G.excluded.join(', ')) + ' is left out of Garbage for now (remote play).</div>' : '') +
+        ((G.optin || []).length ? '<div class="bbba-f" style="border:0;padding:0">' + e(G.optin.join(', ')) + ' plays remotely and starts out of Garbage. Tap ' + (G.optin.length > 1 ? 'them' : 'him') + ' in for tonight if you want.</div>' : '') +
         (all.length && window.pkHtml ? pkHtml({
           shortcuts: [['All', 'data-bbball="1"'], ['None', 'data-bbball="0"']],
           items: all.map(function (n) { return { name: n, tag: guests[n] ? 'guest' : '' }; }),
@@ -407,7 +408,7 @@
     if (!G || !t.closest('#adminbbbbody')) return;
     if (t.closest('#bbbsw')) setLocal({ on: !G.on });
     else if ((x = t.closest('[data-bbbchip]'))) { var cn = x.getAttribute('data-bbbchip'), cur = G.players || []; setLocal({ players: cur.indexOf(cn) >= 0 ? cur.filter(function (n) { return n !== cn; }) : cur.concat([cn]) }); }
-    else if ((x = t.closest('[data-bbball]'))) setLocal({ players: x.getAttribute('data-bbball') === '1' ? (G.roster || []).slice() : [] });
+    else if ((x = t.closest('[data-bbball]'))) setLocal({ players: x.getAttribute('data-bbball') === '1' ? (G.roster || []).filter(function (n) { return (G.optin || []).indexOf(n) < 0 || (G.players || []).indexOf(n) >= 0; }) : [] });
     else if (t.closest('[data-bbbauto]')) setLocal({ carry: null });
     else if (t.closest('[data-bbbsave]')) { var v = function (k) { var q = document.querySelector('[data-bbbfix="' + k + '"]'); return q ? q.value : ''; }; post('over', { hole: fix.hole, fo: v('fo'), ct: v('ct'), lp: v('lp') }); renderAdmin(); }
     else if ((x = t.closest('[data-bbbfinish]'))) { post('finish', { closed: x.getAttribute('data-bbbfinish') === '1' }); renderAdmin(); }
