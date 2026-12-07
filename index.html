@@ -1272,6 +1272,17 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
 
   // Nov 25: the self-entry list is folded behind a one-line summary; names are chips (shared picker in admin.js).
   var eswOpen = false;
+  // Dec 7: a board refresh already in flight when a switch is tapped can land a moment later carrying the
+  // pre-save state, overwriting the toggle back and self-correcting only on the next ~60 s poll. Pin a
+  // just-saved value for a few seconds so any such late refresh doesn't clobber it; applyEswPins_ is called
+  // from render() right after a fresh board lands.
+  var eswPin = {};   // name -> { on, until } while a save is freshly confirmed
+  function applyEswPins_(d) {
+    var e = d && d.entry; if (!e || !e.on) return;
+    Object.keys(eswPin).forEach(function (n) {
+      if (eswPin[n].until > Date.now()) e.on[n] = eswPin[n].on; else delete eswPin[n];
+    });
+  }
   function renderEntrySw() {
     var el = document.getElementById('eswbody'); if (!el) return;
     if (!isAdmin()) { el.innerHTML = ''; return; }
@@ -1299,10 +1310,14 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (!b || !data || !data.entry) return;
     var name = b.getAttribute('data-esw'), on = b.getAttribute('data-on') === '1', a = RL.user();
     if (!a || !a.admin) return;
-    var e = data.entry, before = JSON.stringify(e.on);
-    e.players.forEach(function (p) { if (name === '*' ? !p.admin : p.name === name) e.on[p.name] = on; });
+    var e = data.entry, before = JSON.stringify(e.on), changed = [];
+    e.players.forEach(function (p) { if (name === '*' ? !p.admin : p.name === name) { e.on[p.name] = on; changed.push(p.name); } });
     renderEntrySw(); updateNav();
     RL.post({ action: 'entry', token: a.token, name: name, on: on }).then(function () {
+      // Dec 7: pin this confirmed value for 30 s so a board refresh that was already in flight when tapped
+      // (so it still carries the pre-save state) can't land a moment later and flip the switch back.
+      var until = Date.now() + 30000;
+      changed.forEach(function (n) { eswPin[n] = { on: on, until: until }; });
       var m = document.getElementById('eswmsg'); if (m) m.textContent = 'Saved';
     }, function (er) {
       e.on = JSON.parse(before); renderEntrySw(); updateNav();
@@ -2773,6 +2788,7 @@ function renderField() {
     d = ghostMark(postedFix(d));
     // Dec 6: older team-game alerts say "1 skins"; show "1 skin".
     if (d && d.news) Object.keys(d.news).forEach(function (k) { (Array.isArray(d.news[k]) ? d.news[k] : []).forEach(function (m) { if (m && typeof m.body === 'string') m.body = m.body.replace(/\b1 skins\b/g, '1 skin'); }); });
+    applyEswPins_(d);
     data = d;
     if (groupOf(curTab) === 'board' && !boardPicked() && curTab !== boardDefault()) showTab(boardDefault(), true);
     updateNav();
