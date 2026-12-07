@@ -2139,3 +2139,9 @@ main:has(#rl-pushbar) #rl-tip { display: none !important; }
 .gs-ht td { padding: 7px 4px; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 .gs-ht td small { display: block; font-size: 12px; color: var(--muted); }
 .gs-none { color: var(--muted); } .gs-hw { font-size: 13px; color: var(--muted); padding-top: 8px; }
+
+/* Dec 7: ghost spin card (Night setup): title, note and buttons each on their own line */
+.su-ghost { padding: 14px 16px; margin: 12px 0; }
+.su-ghost > b { display: block; font-size: 16px; }
+.su-ghost > small { display: block; color: var(--muted, #9aa); margin: 4px 0 12px; line-height: 1.35; font-size: 13.5px; }
+.su-ghost > .su-link { margin-top: 4px; }
