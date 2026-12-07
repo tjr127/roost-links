@@ -364,6 +364,17 @@
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
         var mates = mine.players.filter(function (p) { return p.name !== y || p.ghost; }).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; });
         var tr = done && potOf(d, 'team') > 0 ? teamResult(d) : null;
+        // Dec 7 (Ty): on the ghost's team before the spin there's no team total (Vegas needs two scores), so no place.
+        // Show the ghost and the best / worst case from the board's ghost card instead of a dash.
+        var gq = window.ghostOf ? ghostOf(d) : null;
+        if (gq && gq.when === 'end' && !gq.name && teams[gq.team] === mine) {
+          var go = window.ghostOdds ? ghostOdds(d) : null, gok = go && go.list ? go.list.filter(function (x) { return x.total !== null && x.total !== undefined; }) : [];
+          var gpl = function (x) { var n = Number(x.place) || 1; return (x.result === 'tie' ? 'T' : '') + (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th'); };
+          var gsub;
+          if (gok.length) { var gb = gok[0], gw = gok[gok.length - 1]; gsub = 'Best case ' + gpl(gb) + ' (' + e(gb.name) + ') · worst ' + gpl(gw) + ' (' + e(gw.name) + ')'; }
+          else gsub = 'Spun for after the round · ' + game;
+          out.push(tile('team', 'Team game', done ? 'Waiting on the \ud83d\udc7b spin' : 'With \ud83d\udc7b ?', gsub, gok.length && gok[0].result === 'win' && done ? 'win' : ''));
+        } else
         if (tr) {
           var iWon = tr.winners.indexOf(mine) >= 0, tbNote = tr.how ? 'Won on ' + tr.how + ' tiebreak' : '', gs = ghostShare(d, tr, y);
           if (gs) tbNote = (tbNote ? tbNote + ' · ' : '') + '+' + money(gs) + ' as the \ud83d\udc7b ghost';
