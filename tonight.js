@@ -234,11 +234,14 @@
     var s = 0, ok = true; (t.players || []).forEach(function (p) { var v = num(fieldOf(d, p.name)[k]); if (v === null) ok = false; else s += v; }); return ok ? s : null; }
   // Ghost player (Dec 4): if the ghost's team wins, the drawn player gets the ghost's share on top of his own.
   function ghostShare(d, tr, y) {
-    var g = nightCfg(d) && nightCfg(d).ghost; if (!g || g.name !== y || !tr) return 0;
+    var g = window.ghostOf ? ghostOf(d) : null; if (!g || g.name !== y || !tr) return 0;   // Dec 7: league nights too
     return tr.winners.some(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); }) ? tr.share : 0;
   }
+  // Dec 7 (Ty): a ghost still to be spun for = no team winner yet (his team has no score until the wheel lands).
+  function ghostPending(d) { var g = window.ghostOf ? ghostOf(d) : null; return !!(g && g.when === 'end' && !g.name); }
   function teamResult(d) {
     var td = d.teamDetail, teams = (td && td.teams) || []; if (!teams.length || !window.tdOrder) return null;
+    if (ghostPending(d)) return null;
     var r = tdOrder(td).rank, top = teams.filter(function (t) { return r[t.name] && r[t.name].place === 1; });
     if (!top.length) return null;
     // Ty, Nov 24: everyone on Tonight pays $5 once, even if the numbers put someone on two teams.
@@ -377,7 +380,7 @@
           out.push(tile('team', 'Team skins', 'Hole ' + e(sk.next.hole) + ' · <span class="' + (sk.worth > 1 ? 'tn-hot' : '') + '">' + sk.worth + ' skin' + (sk.worth === 1 ? '' : 's') + '</span>',
             'Your team ' + mySk + ' skin' + (mySk === 1 ? '' : 's') + (r ? ', ' + e(tdPlaceText(r)) : '') + (sk.carry ? ' · ' + sk.carry + ' riding' : '') + ' · ' + sk.left + ' left', r && r.place === 1 && !r.tied ? 'win' : ''));
         } else
-        out.push(tile('team', 'Team game', (r ? e(tdPlaceText(r)) : '–') + (gap && !done ? ' · ' + e(gap) : done ? ' of ' + teams.length : ''), (mates.length ? 'With ' + mates.map(e).join(', ') + ' · ' : '') + game, r && r.place === 1 ? 'win' : ''));
+        out.push(tile('team', 'Team game', (r ? e(tdPlaceText(r)) : '–') + (gap && !done ? ' · ' + e(gap) : done ? ' of ' + teams.length : ''), (done && ghostPending(d) ? 'Waiting on the \ud83d\udc7b spin · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') + ' · ' : '') + game, r && r.place === 1 && !(done && ghostPending(d)) ? 'win' : ''));
       } else out.push(tile('team', 'Team game', game || 'Team game', teams.length + ' teams'));
     }
     // Nov 24 (Ty): match, team, BBB (or your score), putting pot, low net, then your score / tee time to fill the grid.

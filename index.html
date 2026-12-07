@@ -229,14 +229,14 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=224">
-<link rel="stylesheet" href="theme.css?v=224">
+<link rel="stylesheet" href="app.css?v=225">
+<link rel="stylesheet" href="theme.css?v=225">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=224"></script>
-<script src="six.js?v=224"></script>
-<script src="ass.js?v=224"></script>
-<script src="app.js?v=224"></script>
-<script src="rules.js?v=224"></script>
+<script src="live.js?v=225"></script>
+<script src="six.js?v=225"></script>
+<script src="ass.js?v=225"></script>
+<script src="app.js?v=225"></script>
+<script src="rules.js?v=225"></script>
 </head>
 <body>
 <header>
@@ -349,8 +349,32 @@
 function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
 // Dec 4 (Ty): ghost player. The drawn player's name sits in the ghost's team slot (the sheet counts his round twice);
 // mark that slot so it shows as the ghost and never as "you". gName is the display name.
+// Dec 7 (Ty): a league night can have a ghost too. Its setup arrives as d.lg (the same shape as a casual night's
+// d.night: teams with the 'Ghost' token, ghost.team = index into them); ghostNight / ghostOf give whichever applies.
+function ghostNight(d) { if (!d) return null; var n = d.roundType === 'Casual' ? d.night : d.lg; return n && n.ghost ? n : null; }
+function ghostOf(d) { var n = ghostNight(d); return n ? n.ghost : null; }
+// League night: the server counts teams among the filled Team Game blocks. Line that up with the board's team list by
+// the ghost's partners (the team that is exactly them, plus the drawn player once he's in), so team numbers always agree.
+function ghostAlign(d, N) {
+  var g = N.ghost, tds = (d.teamDetail && d.teamDetail.teams) || [], mates = (g.mates || []).slice().sort().join('|'); if (!mates || !tds.length) return;
+  var gi = ((N.teams || [])[g.team] || []).indexOf('Ghost'), k = -1;
+  tds.forEach(function (t, i) {
+    var ns = (t.players || []).map(function (p) { return p.name; }), j = g.name ? ns.indexOf(g.name) : -1;
+    if (j >= 0) ns.splice(j, 1);
+    if (k < 0 && ns.slice().sort().join('|') === mates && (!g.name || j >= 0)) k = i;
+  });
+  if (k < 0) return;
+  g.team = k;
+  N.teams = tds.map(function (t, i) {
+    var ns = (t.players || []).map(function (p) { return p.name; }); if (i !== k) return ns;
+    var j = g.name ? ns.indexOf(g.name) : -1;
+    if (j >= 0) ns[j] = 'Ghost'; else ns.splice(gi < 0 ? ns.length : Math.min(gi, ns.length), 0, 'Ghost');
+    return ns;
+  });
+}
 function ghostMark(d) {
-  var g = d && d.roundType === 'Casual' && d.night && d.night.ghost; if (!g) return d;
+  var N = ghostNight(d), g = N && N.ghost; if (!g) return d;
+  if (N.league) ghostAlign(d, N);
   var tm = d.teamDetail && d.teamDetail.teams && d.teamDetail.teams[g.team];
   if (tm) (tm.players || []).forEach(function (p) { if (p.name === g.name) p.ghost = true; });
   var tr = d.teams && d.teams[g.team];
@@ -1783,10 +1807,10 @@ window.teamLowWins = tdLow;
 // board under his own team). Returns null when there's nothing to work out, or { team, list: [{ name, total, result,
 // place }] } sorted best case first. Team Skins isn't worked out (list empty, skins: true).
 function ghostOdds(d) {
-  var g = d && d.roundType === 'Casual' && d.night && d.night.ghost, td = d && d.teamDetail;
+  var gN = ghostNight(d), g = gN && gN.ghost, td = d && d.teamDetail;
   if (!g || g.when !== 'end' || g.name || !td || !td.teams || !td.teams[g.team]) return null;
   var game = String(td.game || ''), stab = String(td.scoring || '') === 'Stableford', low = tdLow(game, td.scoring);
-  var holes = td.holes || [], slot = (d.night.teams || [])[g.team] || [];
+  var holes = td.holes || [], slot = (gN.teams || [])[g.team] || [];
   var gi = slot.indexOf('Ghost'), mine = slot.filter(function (x) { return x !== 'Ghost'; });
   if (/^Team Skins/.test(game)) return { team: g.team, list: [], skins: true };
   var valsOf = function (name) {   // a player's per-hole values from wherever he sits on the board
@@ -1842,9 +1866,10 @@ function ghostOdds(d) {
 }
 window.ghostOdds = ghostOdds;
 function ghostCard(d) {
-  var g = d && d.roundType === 'Casual' && d.night && d.night.ghost; if (!g || g.when !== 'end') return '';
+  var gN = ghostNight(d), g = gN && gN.ghost; if (!g || g.when !== 'end') return '';
   var tn = ((d.teamDetail && d.teamDetail.teams || [])[g.team] || {}).name || ('Team ' + (g.team + 1));
-  var mates = ((d.night.teams || [])[g.team] || []).filter(function (x) { return x !== 'Ghost'; });
+  var mates = ((gN.teams || [])[g.team] || []).filter(function (x) { return x !== 'Ghost'; });
+  if (g.name && g.hand) return '<div class="card ghc"><b>\ud83d\udc7b ' + esc(g.name) + ' is the ghost</b><small>' + esc(g.name) + ' is ' + esc(mates.join(' & ')) + '\u2019s ghost: his round counts for ' + esc(tn) + ' too.</small></div>';
   if (g.name) return '<div class="card ghc"><b>\ud83d\udc7b The wheel picked ' + esc(g.name) + '</b><small>' + esc(g.name) + ' is ' + esc(mates.join(' & ')) + '\u2019s ghost: his round counts for ' + esc(tn) + ' too.</small></div>';
   var o = ghostOdds(d), fmt = function (v) { return v === null ? '–' : (game0 === 'Low Ball/Low Total' ? tdPts(v) : String(Math.round(v * 10) / 10)); }, game0 = String((d.teamDetail || {}).game || '');
   var head = '<b>\ud83d\udc7b ' + esc(tn) + '\u2019s ghost is spun for at the end</b><small>' + esc(mates.join(' & ')) + (mates.length === 1 ? ' gets' : ' get') + ' one of these guys\u2019 rounds. ' + (g.spin && g.spin.state === 'ready' ? 'The wheel is about to spin!' : 'What each draw would mean right now:') + '</small>';
@@ -1993,7 +2018,7 @@ function teamAllHtml(td, o) {
   var low = tdLow(td.game, td.scoring), stab = td.scoring === 'Stableford';
   var short = function (n) { var sn = ((data && data.shortNames) || {})[n]; return sn || (n.length > 6 ? n.slice(0, 5) + '…' : n); };
   // Dec 5 (Ty): a ghost still to be spun for shows as "👻 ?" here too
-  var gq = function (t) { var g = data && data.roundType === 'Casual' && data.night && data.night.ghost; return !!(g && g.when === 'end' && !g.name && (td.teams || [])[g.team] === t); };
+  var gq = function (t) { var g = ghostOf(data); return !!(g && g.when === 'end' && !g.name && (td.teams || [])[g.team] === t); };
   var lab = function (t) { return ((t.players || []).length ? t.players.map(function (p) { return (p.ghost ? '\ud83d\udc7b' : '') + short(p.name); }).join(' · ') : t.name) + (gq(t) ? ' · \ud83d\udc7b?' : ''); };
   var oneBall = !!(data && data.night && data.roundType === 'Casual' && td === data.teamDetail && oneBallFmt(data.night.fmt));
   var hasPl = function (t) { return !oneBall && (t.players || []).some(function (p) { return (p.scores || []).some(function (v) { return tdNum(v) !== null; }); }); };
@@ -2264,7 +2289,7 @@ function renderTeams(d) {
   var meN = you();
   var nmList = function (t) {
     var ns = (t.players || []).map(function (p) { return p.name === meN && !p.ghost ? '<span class="me">' + esc(p.name) + '</span>' : esc(gName(p)); });
-    var gq = d.night && d.roundType === 'Casual' && d.night.ghost && d.night.ghost.when === 'end' && !d.night.ghost.name && (td.teams || [])[d.night.ghost.team] === t;
+    var gq0 = ghostOf(d), gq = gq0 && gq0.when === 'end' && !gq0.name && (td.teams || [])[gq0.team] === t;
     if (gq) ns.push('\ud83d\udc7b ?');
     return ns.length > 1 ? ns.slice(0, -1).join(', ') + ' &amp; ' + ns[ns.length - 1] : (ns[0] || esc(tLabel(t)));
   };
@@ -2924,10 +2949,10 @@ function renderField() {
         '<p>Ties: a tied six carries its pot to the next six, which is then worth double. A tie on holes 13\u201318 is a push: everyone gets his share back.</p></div>';
     }
     // Dec 4 (Ty): ghost player night: say who was drawn and how it works.
-    var gh = d.roundType === 'Casual' && d.night && d.night.ghost;
+    var gh = ghostOf(d);
     if (gh && g.game) {
       var ghTeam = ((tdx.teams || [])[gh.team] || {}).name || ('Team ' + (gh.team + 1));
-      var ghWho = gh.name ? '<b>' + esc(gh.name) + '</b> was ' + (gh.when === 'end' ? 'picked by the wheel' : 'drawn') + ' from the other teams: his round counts for his own team and again as the ghost.' : 'The ghost is spun for on the TV wheel after the round, from the players on the other teams. Whoever comes up, his round counts for his own team and again as the ghost.';
+      var ghWho = gh.name ? '<b>' + esc(gh.name) + '</b> was ' + (gh.hand ? 'picked' : gh.when === 'end' ? 'picked by the wheel' : 'drawn') + ' from the other teams: his round counts for his own team and again as the ghost.' : 'The ghost is spun for on the TV wheel after the round, from the players on the other teams. Whoever comes up, his round counts for his own team and again as the ghost.';
       gSub = (gSub ? gSub + ' · ' : '') + (gh.name ? '\ud83d\udc7b ' + gh.name + ' is the ghost for ' + ghTeam : '\ud83d\udc7b ' + ghTeam + '\u2019s ghost is spun for at the end');
       gPre += '<div class="rl-sec"><p><b>\ud83d\udc7b Ghost player</b></p>' +
         '<p>' + esc(ghTeam) + ' is one man short, so it plays with a ghost. ' + ghWho + '</p>' +
@@ -3031,25 +3056,25 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=224"></script>
-<script src="settings.js?v=224"></script>
-<script src="admin.js?v=224"></script>
-<script src="flip.js?v=224"></script>
-<script src="match.js?v=224"></script>
-<script src="msg.js?v=224"></script>
-<script src="puttstand.js?v=224"></script>
-<script src="stats.js?v=224"></script>
-<script src="bios.js?v=224"></script>
-<script src="ctp.js?v=224"></script>
-<script src="fine.js?v=224"></script>
-<script src="tonight.js?v=224"></script>
-<script src="scorebar.js?v=224"></script>
-<script src="anim.js?v=224"></script>
-<script src="bbb.js?v=224"></script>
-<script src="hio.js?v=224"></script>
-<script src="setup.js?v=224"></script>
-<script src="earnings.js?v=224"></script>
-<script src="notif.js?v=224"></script>
+<script src="tee.js?v=225"></script>
+<script src="settings.js?v=225"></script>
+<script src="admin.js?v=225"></script>
+<script src="flip.js?v=225"></script>
+<script src="match.js?v=225"></script>
+<script src="msg.js?v=225"></script>
+<script src="puttstand.js?v=225"></script>
+<script src="stats.js?v=225"></script>
+<script src="bios.js?v=225"></script>
+<script src="ctp.js?v=225"></script>
+<script src="fine.js?v=225"></script>
+<script src="tonight.js?v=225"></script>
+<script src="scorebar.js?v=225"></script>
+<script src="anim.js?v=225"></script>
+<script src="bbb.js?v=225"></script>
+<script src="hio.js?v=225"></script>
+<script src="setup.js?v=225"></script>
+<script src="earnings.js?v=225"></script>
+<script src="notif.js?v=225"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

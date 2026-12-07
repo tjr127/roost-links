@@ -368,15 +368,37 @@
   // Dec 5: the board feed can lag a minute behind a ghost tap (cached copy), which put the Spin button back to disabled
   // right after "Get the booth ready". Trust our own last ghost answer from the server for a few minutes.
   var gLocal = null, gLocalAt = 0;
-  function ghostPanel(cfg) {
+  function ghostPanel(cfg, league) {
     var g = cfg && cfg.ghost; if (!g || g.when !== 'end') return '';
-    if (gLocal && Date.now() - gLocalAt < 300000 && gLocal.team === g.team) g = gLocal;
-    var tv = '<div class="su-fine">TV wheel: add <b>tjr127.github.io/roost-links/wheel.html</b> as a browser source in OBS (1920 \u00d7 1080).</div>';
+    if (!league && gLocal && Date.now() - gLocalAt < 300000 && gLocal.team === g.team) g = gLocal;
+    var tv = league ? '<div class="su-fine">The wheel shows on the TV through OBS, and the booth calls it while Start Commentary is running.</div>' : '<div class="su-fine">TV wheel: add <b>tjr127.github.io/roost-links/wheel.html</b> as a browser source in OBS (1920 \u00d7 1080).</div>';
     if (g.name) return '<div class="card su-ghost"><b>\ud83d\udc7b The wheel picked ' + e(g.name) + '</b><button type="button" class="su-link" data-su="gundo"' + (busy ? ' disabled' : '') + '>Undo the spin</button></div>' + tv;
     var ready = g.spin && g.spin.state === 'ready';
     return '<div class="card su-ghost"><b>\ud83d\udc7b Spin for the ghost</b><small>' + (ready ? 'The booth and the TV know it\u2019s coming. Give the commentators a moment, then spin.' : 'When everyone has finished: get the booth ready first, then spin.') + '</small>' +
       '<div class="su-row2"><button type="button" class="su-btn2" data-su="gready"' + (busy ? ' disabled' : '') + '>' + (ready ? 'Update the booth' : '1. Get the booth ready') + '</button>' +
       '<button type="button" class="en-save" data-su="gspin"' + (busy || !ready ? ' disabled' : '') + '>2. Spin!</button></div></div>' + tv;
+  }
+  // Dec 7 (Ty): ghost on a LEAGUE night. Ty sets the teams on the Team Game tab as usual and leaves one team a man
+  // short; here he gives that team a ghost, and after the late round gets the booth ready and spins, same as a casual night.
+  var lgLocal = null, lgLocalAt = 0;   // our own last answer from the server ({ v: night or null }); the board can lag a minute
+  function lgNight() { return lgLocal && Date.now() - lgLocalAt < 300000 ? lgLocal.v : D().lg; }
+  function lgPanel() {
+    var d = D(); if (d.roundType === 'Casual') return '';
+    var lg = lgNight(), g = lg && lg.ghost, teams = ((d.teamDetail || {}).teams || []).filter(function (t) { return (t.players || []).length; });
+    var names = function (t) { return (t.players || []).filter(function (p) { return !p.ghost; }).map(function (p) { return p.name; }); };
+    var head = '<div class="su-head"><b>\ud83d\udc7b Ghost player</b><span>League night</span></div>';
+    if (g) {
+      var mates = (g.mates || []).join(' & ');
+      var top = '<div class="card su-rev"><div><span>Ghost<small>' + (g.name ? (g.hand ? 'Typed in on the Team Game tab' : 'Picked by the wheel') + '; his round counts for both teams' : 'Spun for on the TV wheel after the late round, from everyone not on that team') + '</small></span><b>' + e(mates) + ' + \ud83d\udc7b ' + e(g.name || '?') + '</b></div></div>';
+      var off = '<button type="button" class="su-link" data-su="goff"' + (busy ? ' disabled' : '') + '>Take the ghost off</button>';
+      if (g.hand) return head + top + off;
+      return head + top + ghostPanel(lg, true) + (g.name ? '' : off);
+    }
+    if (!teams.length) return head + '<div class="card su-rev"><div><span>Set tonight\u2019s teams on the Team Game tab first. Leave one team a man short, then come back here to give it a ghost.</span></div></div>';
+    var max = Math.max.apply(null, teams.map(function (t) { return names(t).length; })), short = teams.filter(function (t) { return names(t).length < max; });
+    if (teams.length < 2 || !short.length) return head + '<div class="card su-rev"><div><span>' + (teams.length < 2 ? 'The ghost needs at least 2 teams.' : 'Every team has the same number of players, so nobody needs a ghost.') + '</span></div></div>';
+    return head + '<div class="su-fine">The ghost fills the empty spot on a team that\u2019s a man short. He\u2019s spun for on the TV wheel after the late round, from everyone not on that team. Whoever comes up, his round counts for both teams.</div>' +
+      short.map(function (t) { var ns = names(t); return '<button type="button" class="en-save" data-su="gon:' + e(ns[0]) + '"' + (busy ? ' disabled' : '') + '>\ud83d\udc7b Give ' + e(ns.join(' & ')) + ' a ghost</button>'; }).join('');
   }
   function home() {
     var d = D(), cfg = d.night, casual = d.roundType === 'Casual';
@@ -402,6 +424,7 @@
       out += '<div class="card su-rev"><div><span>' + (casual ? 'Tonight is a casual round with no setup saved yet.' : 'Tonight is on the sheet as a league night. Setting it up here makes it a casual night.') + '</span></div></div>' +
         '<button type="button" class="en-save" data-su="start">Set up a casual night</button>';
     }
+    if (!cfg) out = out.replace(/^(<div class="ah-sub">[\s\S]*?<\/div>)/, function (m) { return m + lgPanel(); });   // Dec 7: league-night ghost, above the casual setup
     if (note) out += '<div class="hio-msg' + (noteErr ? ' err' : '') + '">' + e(note) + '</div>';
     return out;
   }
@@ -430,7 +453,9 @@
   window.setupRefresh = function () { var sec = document.getElementById('adminsetup'); if (sec && !sec.classList.contains('hide') && view !== 'wiz' && !busy) renderSetup(); };
   window.setupStatus = function () {
     var cfg = D().night;
-    if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Set up a casual night';
+    var lgs = D().roundType !== 'Casual' && lgNight(), lgg = lgs && lgs.ghost;
+    if (lgg) return '\ud83d\udc7b Ghost with ' + (lgg.mates || []).join(' & ') + (lgg.name ? ' · ' + lgg.name : ' · spin after the late round');
+    if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Ghost player · casual night setup';
     return (FMT[cfg.fmt] || '') + (cfg.game && !oneBallFmt(cfg.fmt) ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '') + (cfg.pots.lputt ? ' · $' + cfg.pots.lputt + ' low putts' : '') + (cfg.pots.hputt ? ' · $' + cfg.pots.hputt + ' high putts' : '');
   };
 
@@ -473,15 +498,26 @@
     note = '';
     if (k === 'start') { fresh(); view = 'wiz'; renderSetup(); window.scrollTo(0, 0); return; }
     if (k === 'forget') { if (!window.confirm || window.confirm('Forget tonight’s setup? Handicaps go back to 100%. Players, teams and scores stay.')) post({ op: 'clear' }, function (err) { if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = null; note = 'Setup forgotten.'; noteErr = false; } renderSetup(); if (window.renderAdminHome) renderAdminHome(); reload(); }); return; }
+    if (k === 'gon' || k === 'goff') {   // Dec 7: league-night ghost on / off
+      if (k === 'goff' && window.confirm && !window.confirm('Take the ghost off tonight\u2019s team game? The teams on the sheet stay as they are.')) return;
+      post(k === 'gon' ? { op: 'ghostOn', player: v } : { op: 'ghostOff' }, function (err, j) {
+        if (err) { note = err.message; noteErr = true; } else { lgLocal = { v: j.night || null }; lgLocalAt = Date.now(); if (window.data) window.data.lg = j.night || null; note = k === 'gon' ? 'The ghost is on. Spin for him after the late round.' : 'The ghost is off.'; noteErr = false; reload(); }
+        renderSetup();
+      });
+      return;
+    }
     if (k === 'gready' || k === 'gspin' || k === 'gundo') {
       if (k === 'gundo' && window.confirm && !window.confirm('Undo the spin? The ghost slot goes back to empty and you can spin again.')) return;
       // Dec 5: right after an Undo the board feed can still hold the old draw (ghostOdds then returns nothing), so work
-      // the odds out on a copy with the ghost not drawn yet
-      var od = null;
-      if (k === 'gready') { var d0 = D(); od = {}; for (var dk in d0) od[dk] = d0[dk]; od.night = JSON.parse(JSON.stringify(d0.night || {})); if (od.night.ghost) { od.night.ghost.name = ''; od.night.ghost.spin = null; } }
+      // the odds out on a copy with the ghost not drawn yet. Dec 7: on a league night the ghost's setup is d.lg.
+      var od = null, nk = D().roundType === 'Casual' ? 'night' : 'lg';
+      if (k === 'gready') { var d0 = D(); od = {}; for (var dk in d0) od[dk] = d0[dk]; od[nk] = JSON.parse(JSON.stringify((nk === 'lg' ? lgNight() : d0.night) || {})); if (od[nk].ghost) { od[nk].ghost.name = ''; od[nk].ghost.spin = null; } if (nk === 'lg' && window.ghostMark) ghostMark(od); }
       var o = k === 'gready' && window.ghostOdds ? window.ghostOdds(od) : null;
       post({ op: k === 'gready' ? 'ghostReady' : k === 'gspin' ? 'ghostSpin' : 'ghostUndo', odds: o ? o.list : [] }, function (err, j) {
-        if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = j.night; gLocal = j.night && j.night.ghost; gLocalAt = Date.now(); note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload();
+        if (err) { note = err.message; noteErr = true; } else {
+          if (nk === 'lg') { lgLocal = { v: j.night || null }; lgLocalAt = Date.now(); if (window.data) window.data.lg = j.night; }
+          else { if (window.data) window.data.night = j.night; gLocal = j.night && j.night.ghost; gLocalAt = Date.now(); }
+          note = k === 'gspin' ? '\ud83d\udc7b ' + j.night.ghost.name + ' it is!' : k === 'gready' ? 'The booth and the TV wheel are ready.' : 'Spin undone.'; noteErr = false; reload();
           // Dec 5: the first reload after a spin can get the board built just before it; look again so the drawn name shows
           if (k !== 'gready') { setTimeout(reload, 15000); setTimeout(reload, 35000); } }
         renderSetup();

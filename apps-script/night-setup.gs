@@ -13,6 +13,7 @@
 // Wired in live Web.gs:
 //   doPost:       if (isAction && b.action === 'night') return ...apiNight_(b)...;   (board is busted by doPost)
 //   getBoardData: try { d.night = nightCfgNow_(); } catch (x) { console.error(x); }
+//                 try { d.lg = lgNow_(); } catch (x) { console.error(x); }   (Dec 7: league-night ghost)
 //   League.gs:    postTonight: team-format rounds are posted with Counts = FALSE; clearTonight also clears B8.
 // ===================================================================
 var NIGHT_KEY_ = 'NIGHT_CFG';
@@ -60,7 +61,7 @@ function apiNight_(b) {
         scrClearHcps_(t);
         return { ok: true, night: null };
       }
-      if (b.op === 'ghostReady' || b.op === 'ghostSpin' || b.op === 'ghostUndo') return ghostOp_(ss, b, user);
+      if (/^ghost(Ready|Spin|Undo|On|Off)$/.test(String(b.op))) return ghostOp_(ss, b, user);   // Dec 7: On / Off = league-night ghost
       if (b.op !== 'save') return { ok: false, error: 'Unknown night request' };
       var c = b.cfg || {};
       var players = (b.players || []).map(function (x) { return String(x).trim(); }).filter(String);
@@ -240,12 +241,15 @@ function nightPost_(ss, countsOk) {
 // GET ?api=ghost -> { night } (cheap, no board build) for the TV wheel page and the booth.
 // ===================================================================
 function ghostOp_(ss, b, user) {
-  var cfg = nightCfgNow_(ss);
-  if (!cfg || !cfg.ghost) return { ok: false, error: 'There is no ghost tonight.' };
-  var g = cfg.ghost;
+  if (b.op === 'ghostOn' || b.op === 'ghostOff') return lgSet_(ss, b, user);
+  // Dec 7 (Ty): the same spin works on a league night (lgNow_ below); a casual night's saved setup comes first.
+  var cfg = nightCfgNow_(ss), lg = cfg ? null : lgNow_(ss), N = cfg || lg;
+  if (!N || !N.ghost) return { ok: false, error: 'There is no ghost tonight.' };
+  var g = N.ghost;
   if (g.when !== 'end') return { ok: false, error: 'Tonight\'s ghost was drawn at the start.' };
   var t = ss.getSheetByName('Tonight'), tg = ss.getSheetByName('Team Game');
   var slotRow = function () {
+    if (lg) return g.row;
     var tm = (cfg.teams || [])[g.team] || [], j = tm.indexOf(GHOST_);
     return j < 0 ? 0 : NIGHT_TEAM_ROWS_[g.team] + j;
   };
@@ -259,7 +263,7 @@ function ghostOp_(ss, b, user) {
   } else if (b.op === 'ghostSpin') {
     if (g.name) return { ok: false, error: 'The ghost has already been drawn.' };
     var players = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
-    var mine = (cfg.teams || [])[g.team] || [];
+    var mine = (N.teams || [])[g.team] || [];
     var elig = players.filter(function (x) { return mine.indexOf(x) < 0; });
     if (!elig.length) return { ok: false, error: 'Nobody can be drawn.' };
     g.name = elig[Math.floor(Math.random() * elig.length)];
@@ -269,10 +273,96 @@ function ghostOp_(ss, b, user) {
     var r2 = slotRow(); if (r2) tg.getRange(r2, 2).clearContent();
     g.name = ''; g.spin = null;
   }
-  cfg.ghost = g;
-  apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
+  if (lg) {
+    var raw = lgRaw_(); raw.ghost.name = g.name; raw.ghost.spin = g.spin;
+    apiProps_().setProperty(LGHOST_KEY_, JSON.stringify(raw));
+  } else {
+    cfg.ghost = g;
+    apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
+  }
   SpreadsheetApp.flush();
   try { boardBust_(); } catch (e) {}
-  return { ok: true, night: cfg };
+  return { ok: true, league: !!lg, night: lg ? lgNow_(ss) : cfg };
 }
-function apiGhost_() { return { ok: true, night: nightCfgNow_() }; }
+function apiGhost_() { return { ok: true, night: nightCfgNow_() || lgNow_() }; }
+
+// ===================================================================
+// Ghost player on a LEAGUE night (Dec 7, 2026, Ty). Until now Ty left one man without a partner on the Team Game tab
+// and picked the partner by hand after the round. Now: Ty sets the teams on the tab as usual, then turns the ghost on
+// for the short team in the app (Admin > Night setup). The spin, the TV wheel and the booth are the casual-night ones.
+//   Script Property LGHOST = { night, ghost: { block (0-4), row (the empty Team Game row the drawn name goes in),
+//                              when: 'end', name, spin }, by, at }
+//   op 'ghostOn' { player (anyone on the short team) or block }: put the ghost on that team (its first empty row).   op 'ghostOff': no ghost.
+// lgNow_ returns it in the same shape as a casual setup (teams with the 'Ghost' token, ghost.team = index into teams),
+// read fresh from the Team Game tab, so the wheel page and the booth need no changes. If Ty types a name into the
+// ghost's row by hand, that name is the ghost (ghost.hand = true) and the spin is off.
+// Board feed: d.lg (d.night stays null on a league night).  Team alert: held until the wheel has landed (notifyFinal_).
+// ===================================================================
+var LGHOST_KEY_ = 'LGHOST';
+function lgRaw_() { try { return JSON.parse(apiProps_().getProperty(LGHOST_KEY_) || 'null'); } catch (e) { return null; } }
+
+/** The five Team Game blocks as they are now: [{ k, cells: [{ row, name }] x 4 }]. */
+function lgBlocks_(tg) {
+  var first = NIGHT_TEAM_ROWS_[0], last = NIGHT_TEAM_ROWS_[NIGHT_TEAM_ROWS_.length - 1] + 3;
+  var v = tg.getRange(first, 2, last - first + 1, 1).getDisplayValues();
+  return NIGHT_TEAM_ROWS_.map(function (row, k) {
+    var cells = [];
+    for (var j = 0; j < 4; j++) cells.push({ row: row + j, name: String(v[row - first + j][0]).trim() });
+    return { k: k, cells: cells };
+  });
+}
+
+/** Tonight's league-night ghost, or null (none, another night, or a casual night). */
+function lgNow_(ss) {
+  var c = lgRaw_(); if (!c || !c.night || !c.ghost) return null;
+  ss = ss || SpreadsheetApp.getActive() || SpreadsheetApp.openById(LEAGUE_SHEET_ID);
+  var t = ss.getSheetByName('Tonight');
+  if (c.night !== agentNight_(t)) return null;
+  if (String(t.getRange('B7').getDisplayValue()) === 'Casual') return null;
+  var tg = ss.getSheetByName('Team Game'), g = c.ghost, bl = lgBlocks_(tg), top = tg.getRange('B1:B3').getDisplayValues();
+  var blk = bl[g.block]; if (!blk) return null;
+  var cell = blk.cells.filter(function (x) { return x.row === g.row; })[0]; if (!cell) return null;
+  var name = g.name || '', hand = false;
+  if (cell.name !== name) { name = cell.name; hand = !!name; }   // typed in (or cleared) on the sheet by hand
+  var teams = [], team = -1, mates = [];
+  bl.forEach(function (b) {
+    var tm = [];
+    b.cells.forEach(function (x) {
+      if (b.k === g.block && x.row === g.row) tm.push(GHOST_);
+      else if (x.name) { tm.push(x.name); if (b.k === g.block) mates.push(x.name); }
+    });
+    if (b.k === g.block) team = teams.length;
+    if (tm.length) teams.push(tm);
+  });
+  if (!mates.length) return null;   // nobody is on the ghost's team any more
+  return { night: c.night, league: true, fmt: 'own', hcp: 'net', allow: 1, sides: 'fixed',
+    game: String(top[2][0] || ''), count: String(top[0][0]) === 'Stableford' ? 'stable' : 'net',
+    pots: { team: 5, low: 5, lputt: 0, hputt: 0 }, tie: { team: 'tb', low: 'split' }, tb: ['net', 'putts'],
+    teams: teams, ghost: { team: team, block: g.block, row: g.row, when: 'end', name: name, hand: hand, mates: mates,
+      spin: hand || name !== (g.name || '') ? null : (g.spin || null) },
+    by: c.by, at: c.at };
+}
+
+function lgSet_(ss, b, user) {
+  var t = ss.getSheetByName('Tonight'), tg = ss.getSheetByName('Team Game');
+  if (b.op === 'ghostOff') {
+    apiProps_().deleteProperty(LGHOST_KEY_);
+    try { boardBust_(); } catch (e) {}
+    return { ok: true, league: true, night: null };
+  }
+  if (String(t.getRange('B7').getDisplayValue()) === 'Casual') return { ok: false, error: 'On a casual night the ghost is picked in the night setup.' };
+  if (!(t.getRange('B1').getValue() instanceof Date)) return { ok: false, error: 'Tonight has no date yet.' };
+  var bl = lgBlocks_(tg), k = b.block === undefined || b.block === null ? -1 : Number(b.block);
+  var named = function (x) { return x.cells.filter(function (c) { return c.name; }); };
+  // the app sends one player on the short team (b.player); his block with an empty row is the one
+  if (k < 0 && b.player) bl.forEach(function (x) { if (k < 0 && x.cells.some(function (c) { return c.name === String(b.player); }) && x.cells.some(function (c) { return !c.name; })) k = x.k; });
+  var blk = bl[k];
+  if (!blk || !named(blk).length) return { ok: false, error: 'That team has nobody on it yet. Set the teams on the Team Game tab first.' };
+  if (bl.filter(function (x) { return named(x).length; }).length < 2) return { ok: false, error: 'The ghost needs at least 2 teams.' };
+  var free = blk.cells.filter(function (c) { return !c.name; })[0];
+  if (!free) return { ok: false, error: 'That team is already full.' };
+  var c = { night: agentNight_(t), ghost: { block: k, row: free.row, when: 'end', name: '', spin: null }, by: user.name, at: new Date().toISOString() };
+  apiProps_().setProperty(LGHOST_KEY_, JSON.stringify(c));
+  try { boardBust_(); } catch (e) {}
+  return { ok: true, league: true, night: lgNow_(ss) };
+}

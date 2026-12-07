@@ -42,7 +42,16 @@ function notifyFinal_(ss) {
   }
   // Team results: 10 minutes after the end, built then so team fixes are included.
   if (props.getProperty('ntf:final3:' + c.key) || now < at) return;
+  // Dec 7 (Ty): a league-night ghost still to be spun for: hold the team results until the wheel has landed
+  // (90 seconds after the spin, so the alert can't beat the TV), for up to 3 hours after they were due.
+  var lgG = null;
+  try { var lgN = lgNow_(ss); lgG = lgN && lgN.ghost; } catch (e) { console.error(e); }
+  if (lgG && now < at + 3 * 3600000) {
+    if (!lgG.name) return;
+    if (lgG.spin && lgG.spin.spunAt && now - new Date(lgG.spin.spunAt).getTime() < 90000) return;
+  }
   var tm = faTeams_();
+  if (tm && lgG && lgG.name) tm.snap.ghost = { name: lgG.name, mates: lgG.mates || [] };
   if (tm) { try { teamSnapSave_(ss, c.key, tm.snap); } catch (e) { console.error(e); } notifyOnce_('final3:' + c.key, tm.heading, tm.body, to); }
 }
 
