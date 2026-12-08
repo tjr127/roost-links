@@ -47,6 +47,7 @@
   function boardAgain() {
     if (window.renderBoardPast) try { window.renderBoardPast(); } catch (z) { console.error(z); }
     if (window.data && window.data.posted && window.renderField) try { window.renderField(); } catch (z) { console.error(z); }   // Dec 6: the posted night's $ marks
+    if (window.data && window.data.posted && window.renderTonightCard) try { window.renderTonightCard(window.data); } catch (z) { console.error(z); }   // Dec 8: Money tile = the night's Earnings total
   }   // Dec 6: Nightly summaries use this money too
   // Dec 6 (Ty): show the last totals this phone worked out straight away, with when, while it checks for changes.
   function hydrate() {
@@ -247,9 +248,10 @@
   window.nightMoney = function (night) {
     if (!st.nights) { load(); return null; }
     var c = compute(), r = c.NM[night]; if (!r) return null;
-    var y = me(), v = 0, any = false;
-    c.L.forEach(function (x) { if (x.n === night && x.p === y) { v += x.won - x.paid; any = true; } });
+    var y = me(), v = 0, any = false, w = 0, pd = 0, g = [];
+    c.L.forEach(function (x) { if (x.n === night && x.p === y) { v += x.won - x.paid; w += x.won; pd += x.paid; any = true; if (g.indexOf(x.g) < 0) g.push(x.g); } });
     var out = {}; for (var k in r) out[k] = r[k]; out.mine = any ? v : null;
+    out.mineWon = any ? w : null; out.minePaid = any ? pd : null; out.mineGames = g;   // Dec 8: the Tonight card's Money tile uses these
     return out;
   };
   // Dec 6 (Ty): Head2Head summary: each player's record and place through a night (W 3 pts, T 1, like the standings).

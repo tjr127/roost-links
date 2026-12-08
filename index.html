@@ -2622,7 +2622,7 @@ function renderField() {
     });
     return '<div class="card tbasic"><div class="sc-lbl">' + esc(tm.game === 'Min' ? 'Best ball' : tm.game) + ' · ' + esc(tm.scoring) + '</div><table class="bp-tbl">' + teams.map(function (x, i) {
       var sc = x.score === '' || x.score == null;
-      return '<tr' + (i === 0 && !sc ? ' class="bp-win"' : '') + '><td class="n">' + (sc ? '' : (i + 1)) + '</td><td>' + esc(x.players) + '</td><td class="n b">' + (sc ? '<span class="muted">no score</span>' : esc(tdVal(tm.game, x.score))) + '</td></tr>';
+      return '<tr' + (i === 0 && !sc ? ' class="bp-win"' : '') + '><td class="n">' + (sc ? '' : (i + 1)) + '</td><td>' + (function () { var ps = String(x.players).split('/').map(function (p) { return p.trim(); }), gt = ghostTeam(ps, tm.ghost); return ps.map(function (p) { return (gt && p === tm.ghost.name ? '👻 ' : '') + esc(p); }).join('/'); })() + '</td><td class="n b">' + (sc ? '<span class="muted">no score</span>' : esc(tdVal(tm.game, x.score))) + '</td></tr>';
     }).join('') + '</table><div class="paykey">' + (/^Team Skins/.test(tm.game) ? 'Most skins wins.' : tm.game === 'Low Ball/Low Total' ? 'Most points wins.' : (low ? 'Lowest' : 'Highest') + ' total wins.') + '</div></div>';
   }
   // Nov 23: night over and posted. If the Tonight tab's team totals no longer match what was saved on the night
@@ -2652,7 +2652,9 @@ function renderField() {
   // "Your night" (won minus paid in, every game that night). Money comes from earnings.js (nightMoney), the same math
   // as Season > Earnings, so the two always agree.
   function sumUsd(v) { v = Math.abs(v); return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
-  function sumNames(a) { a = (a || []).map(nm); return a.length > 2 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(' and '); }
+  function sumNames(a, g) { var gt = ghostTeam(a, g); a = (a || []).map(function (p) { return (gt && p === g.name ? '👻 ' : '') + nm(p); }); return a.length > 2 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(' and '); }
+  // Dec 8 (Ty): mark the ghost on the team he filled in for (the saved team has his name plus every one of his mates).
+  function ghostTeam(names, g) { return !!(g && g.name && names && names.indexOf(g.name) >= 0 && (g.mates || []).length && g.mates.every(function (m) { return names.indexOf(m) >= 0; })); }
   function sumHead(M) {
     var v = M && M.mine !== null && M.mine !== undefined ? M.mine : null;
     return '<div class="nsum-h"><span>Final</span>' + (v === null ? '' : '<span class="nsum-you">Your night <b class="' + (v > 0.004 ? 'up' : v < -0.004 ? 'dn' : '') + '">' + (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + sumUsd(v) + '</b></span>') + '</div>';
@@ -2701,7 +2703,7 @@ function renderField() {
     if (T && T.teams.length) {
       var unit = /Skins/.test(T.game) ? (T.score === 1 ? ' skin' : ' skins') : T.game === 'Low Ball/Low Total' ? (T.score === 1 ? ' point' : ' points') : '';
       var eachT = T.teams[0] && T.share ? T.share[T.teams[0][0]] : 0;
-      bT.innerHTML = '<div class="card nsum-c">' + head + sumRow('<b>' + T.teams.map(sumNames).join(' · ') + '</b> ' + (T.teams.length > 1 ? 'split it' : 'won') + '<small>' + esc(T.game) + (T.score !== null && T.score !== undefined ? ' · ' + esc(T.score) + unit : '') + '</small>', eachT ? sumUsd(eachT) + ' each' : '') + '</div>';
+      bT.innerHTML = '<div class="card nsum-c">' + head + sumRow('<b>' + T.teams.map(function (t) { return sumNames(t, d.team && d.team.ghost); }).join(' · ') + '</b> ' + (T.teams.length > 1 ? 'split it' : 'won') + '<small>' + esc(T.game) + (T.score !== null && T.score !== undefined ? ' · ' + esc(T.score) + unit : '') + '</small>', eachT ? sumUsd(eachT) + ' each' : '') + '</div>';
     } else bT.innerHTML = d.team && !M ? '<div class="card nsum-c">' + head + wait + '</div>' : '';
     // Individual: low net and the putting pot
     if (!M) { bF.innerHTML = (d.field || []).length ? '<div class="card nsum-c">' + head + wait + '</div>' : ''; return; }
@@ -3067,13 +3069,13 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=241"></script>
+<script src="tonight.js?v=242"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=228"></script>
 <script src="bbb.js?v=228"></script>
 <script src="hio.js?v=228"></script>
 <script src="setup.js?v=228"></script>
-<script src="earnings.js?v=228"></script>
+<script src="earnings.js?v=242"></script>
 <script src="notif.js?v=228"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

@@ -169,8 +169,16 @@
     }
     return paid || won ? { won: won, paid: paid, net: won - paid, parts: parts } : null;
   }
+  // Dec 8 (Ty): once the night is posted, the Money tile is the night's total from Season > Earnings (every game that
+  // evening, CTP and Garbage included), so it matches the Final summary and the Earnings page.
+  var GLBL = { net: 'low net', team: 'team', putt: 'putts', sputt: 'putting side bets', garb: 'Garbage', ctp: 'CTP' };
+  function ernNight(d, y) {
+    var M = d.posted && window.nightMoney ? window.nightMoney(d.posted) : null;
+    if (!M || M.mine === null || M.mine === undefined || M.mineWon === undefined) return null;
+    return { won: M.mineWon, paid: M.minePaid, net: M.mine, parts: (M.mineGames || []).map(function (k) { return GLBL[k] || k; }) };
+  }
   function nightTile(d, y) {
-    var m = nightMoney(d, y); if (!m) return '';
+    var m = ernNight(d, y) || nightMoney(d, y); if (!m) return '';
     var big = (m.net > 0.004 ? '+' : m.net < -0.004 ? '−' : '') + money(Math.abs(m.net));
     return tile('night', 'Money', big, 'Won ' + money(m.won) + ' · paid in ' + money(m.paid) + ' (' + m.parts.join(', ') + ')', m.net > 0.004 ? 'win' : m.net < -0.004 ? 'loss' : '');
   }
