@@ -87,6 +87,28 @@
       });
   }
 
+  // Dec 8: Supabase-first score saves. Supabase records the score (every phone sees it at once), passes the same request
+  // to Apps Script, and returns Apps Script's answer, or "saved" if Apps Script is slow (Supabase keeps passing it on).
+  // On/off for every phone: Supabase app_config key sb_save (true/false). One phone: localStorage roostSbSave = '1' / '0'.
+  // If Supabase doesn't answer, the save goes to Apps Script directly, as before.
+  var sbSaveFlag = null;   // { on, at }
+  function sbSaveOn() {
+    var mine = ls('roostSbSave');
+    if (mine === '1' || mine === '0') return Promise.resolve(mine === '1');
+    if (sbSaveFlag && Date.now() - sbSaveFlag.at < 300000) return Promise.resolve(sbSaveFlag.on);
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 2500) : null;
+    return fetch('https://mrnoxorwnhudckkipuzj.supabase.co/rest/v1/app_config?key=eq.sb_save&select=value', {
+      headers: { apikey: 'sb_publishable_RjEOU1CRWGx2p8wyZW4z_g_-o-crpD0', Authorization: 'Bearer sb_publishable_RjEOU1CRWGx2p8wyZW4z_g_-o-crpD0' },
+      cache: 'no-store', signal: ctl ? ctl.signal : undefined
+    }).then(function (r) { return r.json(); }).then(function (rows) {
+      clearTimeout(t); sbSaveFlag = { on: !!(rows && rows[0] && rows[0].value === true), at: Date.now() }; return sbSaveFlag.on;
+    }, function () { clearTimeout(t); return false; });
+  }
+  function sbSave(body) {
+    return timedJson(SB_API + 'save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }, 20000)
+      .then(function (j) { return check(j); }, function () { return apiPost(body); });
+  }
+
   // ---- google.script.run stand-in (only the two calls the page makes) ----
   var memo = {};
   function runner(ok, fail) {
@@ -111,7 +133,8 @@
       },
       saveScore: function (name, hole, gross, putts) {
         var a = getAuth();
-        apiPost({ action: 'save', token: a && a.token, name: name, hole: hole, gross: gross, putts: putts })
+        var body = { action: 'save', token: a && a.token, name: name, hole: hole, gross: gross, putts: putts };
+        sbSaveOn().then(function (on) { return on ? sbSave(body) : apiPost(body); })
           .then(function (j) { done(ok)(j.result); }, function (e) {
             if (e.code === 'auth') { setAuth(null); updateWho(); showLogin(); }
             done(fail)(e);
