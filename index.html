@@ -991,7 +991,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     // Dec 6 (Ty): until somebody posts a score tonight, open on the last played round, unless he picked a night himself.
     var tonightLive = tonight.some(function (c) { return (c.holes || []).some(function (h) { return h.g !== '' && h.g != null; }); });
     if (!cardNight && !cardNightPicked && !tonightLive && nights.length) useNight = nights[0].night;
-    var opts = (tonight.length || !nights.length ? [{ v: '', t: (!data || data.live !== false ? 'Tonight' : ((data.field || []).length ? 'Latest' : 'Next')) + (title ? ' · ' + title : '') }] : [])
+    var opts = (tonight.length || !nights.length ? [{ v: '', t: (!data || (data.live !== false && !data.posted) ? 'Tonight' : ((data.field || []).length ? 'Latest' : 'Next')) + (title ? ' · ' + title : '') }] : [])
       .concat(nights.map(function (x) { return { v: x.night, t: x.label }; }));
     var okey = opts.map(function (o) { return o.v + o.t; }).join('|');
     if (nsel.dataset.opts !== okey) {
@@ -2732,7 +2732,7 @@ function renderField() {
     var sel = document.getElementById('bnsel');
     var title = (data && data.title) || '';
     var list = (bp.list || []).filter(function (x) { return !(title && title.indexOf(x.label.split(' · ')[0]) >= 0 && data && (data.field || []).length); });
-    var nowLbl = !data || data.live !== false ? 'Tonight' : ((data.field || []).length ? 'Latest' : 'Next');
+    var nowLbl = !data || (data.live !== false && !data.posted) ? 'Tonight' : ((data.field || []).length ? 'Latest' : 'Next');
     var opts = [{ v: '', t: nowLbl + (title ? ' · ' + title : '') }].concat(list.map(function (x) { return { v: x.night, t: x.label }; }));
     var okey = opts.map(function (o) { return o.v + o.t; }).join('|');
     if (sel.dataset.opts !== okey) { sel.innerHTML = opts.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join(''); sel.dataset.opts = okey; }
@@ -2784,11 +2784,21 @@ function renderField() {
 
   // Nov 23: once a night is over (Tonight's date isn't today) and posted, the Board shows the posted Round Log numbers.
   // The Tonight tab keeps recalculating with each player's current index, so a guest's net could change days later.
+  // Dec 8 (Ty): a night counts as over as soon as it's posted, not only once the date changes. On the night itself
+  // (feed still live) that means every card is finished and every player on tonight's card is in the Round Log.
+  function allCardsDone(d) {
+    var cs = d.cards || [];
+    return cs.length > 0 && !!window.tpCard && cs.every(function (c) { var q = tpCard(c); return q.holes > 0 && q.played >= q.holes; });
+  }
   function postedNight(d) {
-    if (!d || d.live !== false || !(d.field || []).length) return '';
+    if (!d || !(d.field || []).length) return '';
+    var live = d.live !== false;
+    if (live && !allCardsDone(d)) return '';
     bpList();
     var t = d.title || '', hit = (bp.list || []).filter(function (x) { return t.indexOf(x.label.split(' · ')[0]) >= 0; })[0];
-    return hit ? hit.night : '';
+    if (!hit) return '';
+    if (live && !(d.cards || []).every(function (c) { return (hit.players || []).indexOf(c.name) >= 0; })) return '';
+    return hit.night;
   }
   function cp(x) { var y = {}; for (var k in x) y[k] = x[k]; return y; }
   function postedFix(d) {
