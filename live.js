@@ -112,8 +112,67 @@
         m[k[1]] = L.pts; m[k[2]] = L.thru;
       });
     });
+    liveVegas(d, by);
     d.liveSource = 'supabase';
     return d;
+  }
+
+  // Dec 8: Team tab live for the Vegas games (Vegas, Reverse Vegas, Vegas Bird Flip), same math as the Team Game tab's
+  // "Team score" formula: each player's net score (Scoring = Net) or Stableford points (otherwise) per hole; a hole
+  // counts only when every listed player has a number and the team has its minimum players; Vegas = low*10+high,
+  // Reverse = high*10+low; Bird Flip: a team is "Birdie" on a hole when every player (2+) is at net birdie or better
+  // (Net) / 3+ points (Stableford), and every team without a birdie there flips to high*10+low. Total = sum of the
+  // counted holes. Other games keep the sheet's numbers. Players not on Supabase's card keep the sheet's scores.
+  var VEGAS = { 'Vegas': 1, 'Reverse Vegas': 1, 'Vegas Bird Flip': 1 };
+  function liveVegas(d, by) {
+    var td = d.teamDetail;
+    if (!td || !VEGAS[td.game] || !td.holes || !td.teams) return;
+    var net = String(td.scoring) === 'Net', min = Number(td.minPlayers) || 1;
+    var holes = td.holes;
+    var val = function (r) {
+      if (!r || r.gross === null || r.gross === undefined) return '';
+      var v = net ? r.net : r.points;
+      return v === null || v === undefined ? '' : String(v);
+    };
+    td.teams.forEach(function (t) {
+      (t.players || []).forEach(function (p) {
+        var mine = by[p.name];
+        if (!mine) return;
+        p.scores = holes.map(function (h) { return val(mine[h.hole]); });
+      });
+    });
+    var num = function (s) { return s === '' || s === null || s === undefined || isNaN(Number(s)) ? null : Number(s); };
+    var vals = td.teams.map(function (t) {
+      var ps = t.players || [];
+      return holes.map(function (h, i) {
+        if (ps.length < min) return null;
+        var sc = ps.map(function (p) { return num((p.scores || [])[i]); });
+        return sc.some(function (x) { return x === null; }) || !sc.length ? null : sc;
+      });
+    });
+    var birdie = td.teams.map(function (t, k) {
+      return holes.map(function (h, i) {
+        var sc = vals[k][i], par = num(h.par);
+        if (td.game !== 'Vegas Bird Flip' || !sc || sc.length < 2) return false;
+        return sc.every(function (x) { return net ? (par !== null && x <= par - 1) : x >= 3; });
+      });
+    });
+    td.teams.forEach(function (t, k) {
+      var total = 0, any = false;
+      t.birdie = birdie[k];
+      t.team = holes.map(function (h, i) {
+        var sc = vals[k][i];
+        if (!sc) return '';
+        var lo = Math.min.apply(null, sc), hi = Math.max.apply(null, sc);
+        var flip = td.game === 'Reverse Vegas' ||
+          (td.game === 'Vegas Bird Flip' && !birdie[k][i] && birdie.some(function (b, j) { return j !== k && b[i]; }));
+        var v = flip ? hi * 10 + lo : lo * 10 + hi;
+        if (h.counted) { total += v; any = true; }
+        return String(v);
+      });
+      t.total = any ? String(total) : '';
+    });
+    td.liveSource = 'supabase';
   }
 
   function badge(on) {
