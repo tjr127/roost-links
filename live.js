@@ -90,6 +90,28 @@
       var anyPutts = hs.some(function (r) { return r.putts !== null && r.putts !== undefined; });
       return { player: name, thru: String(hs.length), net: String(sum('net')), pts: String(sum('points')), putts: anyPutts ? String(sum('putts')) : '' };
     }).filter(Boolean);
+    // Dec 8: Head2Head live. Pairings, one-way flags and strokes come from the sheet feed (fixed for the night); each
+    // side's Stableford total and Thru come from Supabase. A side is only replaced when the sheet's number is blank or
+    // equals that player's own total on tonight's sheet card, so a makeup side scored from another night keeps the sheet's number.
+    var sheetPts = {};
+    (d0.field || []).forEach(function (f) { sheetPts[f.player] = str(f.pts); });
+    var live = {};
+    order.forEach(function (name) {
+      var all = Object.keys(by[name]).map(function (k) { return by[name][k]; });
+      var hs = all.filter(function (r) { return r.gross !== null && r.gross !== undefined; });
+      if (!hs.length) return;
+      var pts = hs.reduce(function (a, r) { return a + (Number(r.points) || 0); }, 0);
+      live[name] = { pts: String(pts), thru: hs.length >= all.length ? 'F' : 'Thru ' + hs.length };
+    });
+    (d.matches || []).forEach(function (m) {
+      [['a', 'ap', 'aThru'], ['b', 'bp', 'bThru']].forEach(function (k) {
+        var n = m[k[0]], L = live[n];
+        if (!L) return;
+        var cur = str(m[k[1]]);
+        if (cur !== '' && cur !== (sheetPts[n] === undefined ? cur : sheetPts[n])) return;   // scored from another night
+        m[k[1]] = L.pts; m[k[2]] = L.thru;
+      });
+    });
     d.liveSource = 'supabase';
     return d;
   }
