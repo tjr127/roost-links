@@ -224,7 +224,7 @@
     return tile('tee', 'Strokes this six', hc.sha.map(function (x) { return e(x.p) + ' ' + x.h6; }).join(' \u00b7 '), 'Shamble ' + Math.round(r.sha * 100) + '% \u00b7 a third each six');
   }
   function nightCfg(d) { return d && d.roundType === 'Casual' && d.night ? d.night : null; }
-  function potOf(d, k) { var c = nightCfg(d); if (c) return Number((c.pots || {})[k]) || 0; return d.roundType === 'Casual' ? 0 : BUYIN; }
+  function potOf(d, k) { var c = nightCfg(d); if (c) return Number((c.pots || {})[k]) || 0; if (k === 'lputt' || k === 'hputt') return 0; return d.roundType === 'Casual' ? 0 : BUYIN; }   // Dec 7: low/high putts side bets are casual-night only (league nights have the $1 putting pot)
   function teamOnly(d) { var c = nightCfg(d); return !!(c && c.fmt && c.fmt !== 'own'); }
   function money(v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
   function fieldOf(d, n) { return (d.field || []).filter(function (x) { return x.player === n; })[0] || {}; }
