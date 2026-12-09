@@ -117,18 +117,32 @@
     return d;
   }
 
-  // Dec 8: Team tab live for the Vegas games (Vegas, Reverse Vegas, Vegas Bird Flip), same math as the Team Game tab's
-  // "Team score" formula: each player's net score (Scoring = Net) or Stableford points (otherwise) per hole; a hole
-  // counts only when every listed player has a number and the team has its minimum players; Vegas = low*10+high,
-  // Reverse = high*10+low; Bird Flip: a team is "Birdie" on a hole when every player (2+) is at net birdie or better
-  // (Net) / 3+ points (Stableford), and every team without a birdie there flips to high*10+low. Total = sum of the
-  // counted holes. Other games keep the sheet's numbers. Players not on Supabase's card keep the sheet's scores.
-  var VEGAS = { 'Vegas': 1, 'Reverse Vegas': 1, 'Vegas Bird Flip': 1 };
+  // Dec 8: Team tab live from Supabase, every Team Game format. Same math as the Team Game tab (row 12 "Team score",
+  // row 13 Bird Flip flags, rows 44-59 helpers for Team Skins and Low Ball/Low Total, W12 total):
+  //  - each player's value per hole = net (Scoring = Net; Tonight E50:V65) or Stableford points (else; E70:V85);
+  //  - a hole scores only when every listed player has a value and the team has the game's minimum players;
+  //  - Min/Max/Sum/Avg, Vegas lo*10+hi, Reverse hi*10+lo, Bird Flip (team birdie: every player, 2+, at net <= par-1 or
+  //    3+ points; teams without one flip where another team has one), 3 Man Vegas lo*100+2nd-highest*10+hi,
+  //    Alt-Min-Max (even hole lo, odd hi), Min-Max (even hi, odd lo), Daytona (Net: lo<=par, else hi>=2 → lo*10+hi,
+  //    otherwise hi*10+lo), Money Ball (rotating player counts double + best of the rest), Team Skins (best ball or
+  //    combined, carry-overs; only once every team has finished the hole, and holes in a row), Low Ball/Low Total
+  //    (1 point low ball + 1 point low total, split on ties);
+  //  - total = sum of the counted holes (Low Ball/Low Total rounded to 2 places).
+  // Players not on Supabase's card (the ghost placeholder before the spin) keep the sheet's values. Unknown games keep
+  // the sheet's numbers.
+  // Switched on: checked against posted nights (Vegas Dec 7, Alt-Min-Max Nov 19, Team Skins - Best Ball Nov 28) and the
+  // simple variants that share their math. The rest are written below but stay on the sheet's numbers until one has
+  // been played and compared: add them here then.
+  var GAMES = { 'Min': 1, 'Max': 1, 'Sum': 1, 'Vegas': 1, 'Reverse Vegas': 1, 'Vegas Bird Flip': 1, '3 Man Vegas': 1,
+    'Alt-Min-Max': 1, 'Min-Max': 1, 'Team Skins - Best Ball': 1 };
+  // Not yet compared: 'Avg', 'Daytona', 'Money Ball', 'Team Skins - Combined Score', 'Low Ball/Low Total'.
+  function rnd(v, p) { var m = Math.pow(10, p); return Math.round(v * m) / m; }
   function liveVegas(d, by) {
     var td = d.teamDetail;
-    if (!td || !VEGAS[td.game] || !td.holes || !td.teams) return;
-    var net = String(td.scoring) === 'Net', min = Number(td.minPlayers) || 1;
-    var holes = td.holes;
+    if (!td || !GAMES[td.game] || !td.holes || !td.teams || !td.teams.length) return;
+    var game = String(td.game), net = String(td.scoring) === 'Net', min = Number(td.minPlayers) || 1;
+    var holes = td.holes, nH = holes.length, nT = td.teams.length;
+    var num = function (s) { return s === '' || s === null || s === undefined || isNaN(Number(s)) ? null : Number(s); };
     var val = function (r) {
       if (!r || r.gross === null || r.gross === undefined) return '';
       var v = net ? r.net : r.points;
@@ -137,40 +151,86 @@
     td.teams.forEach(function (t) {
       (t.players || []).forEach(function (p) {
         var mine = by[p.name];
-        if (!mine) return;
-        p.scores = holes.map(function (h) { return val(mine[h.hole]); });
+        if (mine) p.scores = holes.map(function (h) { return val(mine[h.hole]); });
       });
     });
-    var num = function (s) { return s === '' || s === null || s === undefined || isNaN(Number(s)) ? null : Number(s); };
-    var vals = td.teams.map(function (t) {
+    // Range of "Holes counted" (rows 55/57, Money Ball start).
+    var m = /(\d+)-(\d+)/.exec(String(td.counted || '')), lo0 = m ? +m[1] : 1, hi0 = m ? +m[2] : 99;
+    var inRange = holes.map(function (h) { return h.hole >= lo0 && h.hole <= hi0; });
+    var elig = td.teams.map(function (t) { var n = (t.players || []).length; return n > 0 && n >= min; });
+    var sc = td.teams.map(function (t, k) {   // per hole: the team's values in player order, or null
       var ps = t.players || [];
       return holes.map(function (h, i) {
-        if (ps.length < min) return null;
-        var sc = ps.map(function (p) { return num((p.scores || [])[i]); });
-        return sc.some(function (x) { return x === null; }) || !sc.length ? null : sc;
+        if (!elig[k]) return null;
+        var v = ps.map(function (p) { return num((p.scores || [])[i]); });
+        return v.some(function (x) { return x === null; }) ? null : v;
       });
     });
+    var MIN = function (a) { return Math.min.apply(null, a); }, MAX = function (a) { return Math.max.apply(null, a); };
+    var SUM = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
+    // Bird Flip flags (row 13).
     var birdie = td.teams.map(function (t, k) {
       return holes.map(function (h, i) {
-        var sc = vals[k][i], par = num(h.par);
-        if (td.game !== 'Vegas Bird Flip' || !sc || sc.length < 2) return false;
-        return sc.every(function (x) { return net ? (par !== null && x <= par - 1) : x >= 3; });
+        var v = sc[k][i], par = num(h.par);
+        if (game !== 'Vegas Bird Flip' || !v || v.length < 2) return false;
+        return v.every(function (x) { return net ? (par !== null && x <= par - 1) : x >= 3; });
       });
     });
+    // Helper rows 44-59 (Team Skins, Low Ball/Low Total).
+    var teamsIn = elig.filter(Boolean).length;
+    var lowB = td.teams.map(function (t, k) { return holes.map(function (h, i) { var v = sc[k][i]; return !inRange[i] || !v ? null : (net ? MIN(v) : -MAX(v)); }); });
+    var totB = td.teams.map(function (t, k) { return holes.map(function (h, i) { var v = sc[k][i]; return !inRange[i] || !v ? null : rnd(net ? SUM(v) / v.length : -SUM(v) / v.length, 6); }); });
+    var done = holes.map(function (h, i) { return inRange[i] && teamsIn >= 2 && lowB.filter(function (r) { return r[i] !== null; }).length === teamsIn; });
+    var chain = [], win = [], ride = [];
+    holes.forEach(function (h, i) {
+      chain[i] = done[i] && (i === 0 || !inRange[i - 1] || chain[i - 1]);
+      if (!chain[i]) { win[i] = null; ride[i] = null; return; }
+      var r = (game === 'Team Skins - Combined Score' ? totB : lowB).map(function (row) { return row[i]; });
+      var nums = r.filter(function (x) { return x !== null; }), mn = MIN(nums);
+      win[i] = nums.filter(function (x) { return x === mn; }).length === 1 ? r.indexOf(mn) + 1 : 0;
+      ride[i] = 1 + (i > 0 && win[i - 1] === 0 && ride[i - 1] !== null ? ride[i - 1] : 0);
+    });
+    var first = holes.length ? holes[0].hole : 1;
     td.teams.forEach(function (t, k) {
-      var total = 0, any = false;
+      var total = 0, any = false, ps = t.players || [];
       t.birdie = birdie[k];
       t.team = holes.map(function (h, i) {
-        var sc = vals[k][i];
-        if (!sc) return '';
-        var lo = Math.min.apply(null, sc), hi = Math.max.apply(null, sc);
-        var flip = td.game === 'Reverse Vegas' ||
-          (td.game === 'Vegas Bird Flip' && !birdie[k][i] && birdie.some(function (b, j) { return j !== k && b[i]; }));
-        var v = flip ? hi * 10 + lo : lo * 10 + hi;
-        if (h.counted) { total += v; any = true; }
-        return String(v);
+        var v = sc[k][i];
+        if (!v || !v.length) return '';
+        var lo = MIN(v), hi = MAX(v), x = null;
+        switch (game) {
+          case 'Min': x = lo; break;
+          case 'Max': x = hi; break;
+          case 'Sum': x = SUM(v); break;
+          case 'Avg': x = rnd(SUM(v) / v.length, 6); break;
+          case 'Vegas': x = lo * 10 + hi; break;
+          case 'Reverse Vegas': x = hi * 10 + lo; break;
+          case 'Vegas Bird Flip':
+            x = !birdie[k][i] && birdie.some(function (b, j) { return j !== k && b[i]; }) ? hi * 10 + lo : lo * 10 + hi; break;
+          case '3 Man Vegas': var s2 = v.slice().sort(function (a, b) { return b - a; }); x = lo * 100 + s2[1] * 10 + hi; break;
+          case 'Alt-Min-Max': x = h.hole % 2 === 0 ? lo : hi; break;
+          case 'Min-Max': x = h.hole % 2 === 0 ? hi : lo; break;
+          case 'Daytona': var par = num(h.par); x = (net ? lo <= par : hi >= 2) ? lo * 10 + hi : hi * 10 + lo; break;
+          case 'Money Ball':
+            var n = ps.length; if (n < 2) return '';
+            var st = Math.max(first, lo0 > 1 ? lo0 : 1), ix = (((h.hole - st) % n) + n) % n;
+            var rest = v.filter(function (q, j) { return j !== ix; });
+            x = v[ix] * 2 + (net ? MIN(rest) : MAX(rest)); break;
+          case 'Team Skins - Best Ball': case 'Team Skins - Combined Score':
+            x = chain[i] ? (win[i] === k + 1 ? ride[i] : 0) : null; break;
+          case 'Low Ball/Low Total':
+            if (!done[i]) { x = null; break; }
+            var L = lowB.map(function (r) { return r[i]; }).filter(function (q) { return q !== null; }), G = totB.map(function (r) { return r[i]; }).filter(function (q) { return q !== null; });
+            var lm = MIN(L), gm = MIN(G);
+            x = (lowB[k][i] === lm ? 1 / L.filter(function (q) { return q === lm; }).length : 0) +
+                (totB[k][i] === gm ? 1 / G.filter(function (q) { return q === gm; }).length : 0);
+            x = rnd(x, 6); break;
+        }
+        if (x === null) return '';
+        if (h.counted) { total += x; any = true; }
+        return String(x);
       });
-      t.total = any ? String(total) : '';
+      t.total = !elig[k] ? '' : any ? String(game === 'Low Ball/Low Total' ? rnd(total, 2) : rnd(total, 6)) : '';
     });
     td.liveSource = 'supabase';
   }
