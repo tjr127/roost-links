@@ -230,7 +230,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=228">
-<link rel="stylesheet" href="theme.css?v=228">
+<link rel="stylesheet" href="theme.css?v=248">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
@@ -749,6 +749,19 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       if (!was) { row.classList.add('open'); row.querySelector('.sm-chev').setAttribute('aria-expanded', 'true'); }
     }
   });
+  // Dec 15: the match a bye player is filling that night: someone else's one-way against him. The sheet's Schedule grid
+  // leaves one-ways out for Player B, and an automatic fill-in opponent always has his own match, so bye + one-way = open spot.
+  function filledSpot(list, name, night) {
+    var hit = null;
+    if (night) list.forEach(function (q) {
+      if (!hit && q.name !== name) (q.weeks || []).forEach(function (y) {
+        if (y.night !== night || y.opp !== name + ' (One Way)') return;
+        var sc = /^\s*(\d+)\s*[–-]\s*(\d+)\s*$/.exec(y.score || '');
+        hit = { opp: q.name, upcoming: y.status === 'upcoming', score: sc ? sc[2] + '–' + sc[1] : '' };   // score from his side
+      });
+    });
+    return hit;
+  }
   function renderSchedule() {
     document.querySelectorAll('[data-sv]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sv') === schedView); });
     document.getElementById('svnight').classList.toggle('hide', schedView !== 'night');
@@ -788,6 +801,21 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       var parts = x.date.split(' '), dow = it ? it.dow : '';
       var dcol = '<div class="sm-date"><span class="dow' + (it && it.off ? ' off' : '') + '">' + esc(dow) + '</span><b>' + esc(parts[1] || '') + '</b></div>';
       var o = { mon: parts[0], x: x, night: night, opp: opp };
+      // Dec 15 (Ty): a bye player Ty added to an open spot sees the match he's filling (it counts for the other player only).
+      var fs = x.status === 'bye' ? filledSpot(list, p.name, night) : null;
+      if (fs) {
+        var fcal = null, ft = x.times || {};
+        if (fs.upcoming) fcal = { night: night, eh: ft.eh != null ? ft.eh : 18, em: ft.em || 0, lh: ft.lh != null ? ft.lh : 20, lm: ft.lm || 0, course: x.course, uid: p.name.replace(/\W+/g, ''),
+          title: 'Roost Golf: vs ' + fs.opp + ' (open spot) — ' + x.course };
+        o.html = '<div class="sm-row can' + (x.next ? ' next' : '') + '">' + dcol +
+          '<div class="sm-what"><span class="sm-opp">vs ' + esc(fs.opp) + '</span><span class="sm-sub spot">Filled an open spot</span>' +
+          '<span class="sm-sub">' + esc(x.course) + ' · counts for ' + esc(fs.opp) + ' only</span></div>' +
+          '<div class="sm-right">' + (fs.score ? '<span class="sm-pill">' + esc(fs.score) + '</span>' : '') + '</div>' +
+          '<button type="button" class="sm-chev" aria-expanded="false" aria-label="Details for ' + esc(x.date) + '">' + chev + '</button>' +
+          '<div class="sm-panel"><button type="button" class="sm-btn solid" data-see="' + esc(night) + '">' + (fs.upcoming ? 'See matchups' : 'See results') + '</button>' +
+          (fcal ? '<button type="button" class="sm-btn" data-cal="' + esc(JSON.stringify(fcal)) + '">Add to calendar</button>' : '') + '</div></div>';
+        return o;
+      }
       if (x.status === 'bye') { o.html = '<div class="sm-row bye">' + dcol + '<div class="sm-what"><span class="sm-sub">Bye · ' + esc(x.course) + '</span></div></div>'; return o; }
       if (x.status === 'makeup') {
         var to = extra ? extra.replace(/^[A-Za-z]{3}\s+(?=[A-Za-z]{3}\s)/, '') : '';
