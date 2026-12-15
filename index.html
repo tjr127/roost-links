@@ -230,13 +230,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=228">
-<link rel="stylesheet" href="theme.css?v=248">
+<link rel="stylesheet" href="theme.css?v=249">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
 <script src="app.js?v=244"></script>
-<script src="rules.js?v=228"></script>
+<script src="rules.js?v=249"></script>
 </head>
 <body>
 <header>
@@ -1930,6 +1930,22 @@ function tdMoneyIdx(td, hole, n) {
   var k = (Number(hole) - Math.max(first, seg)) % n;
   return k < 0 ? k + n : k;
 }
+// Dec 15 (Ty): Money Ball: who has the money ball on the hole a team is playing now (its first counted hole without a
+// team score). Returns { hole, name, p, i } or null (other games, a team short of players, or the round is done).
+// With who (a teammate's name), it's the next hole that player still has to post instead.
+function tdMoneyNow(td, t, who) {
+  var ps = (t && t.players) || [];
+  if (!td || td.game !== 'Money Ball' || !t || t.eligible === false || ps.length < 2) return null;
+  var mine = who ? ps.filter(function (p) { return p.name === who && !p.ghost; })[0] : null, vals = (mine ? mine.scores : t.team) || [];
+  for (var i = 0; i < td.holes.length; i++) {
+    var h = td.holes[i];
+    if (h.counted === false || tdNum(vals[i]) !== null) continue;
+    var p = ps[tdMoneyIdx(td, h.hole, ps.length)];
+    return p ? { hole: h.hole, name: p.name, p: p, i: i } : null;
+  }
+  return null;
+}
+window.tdMoneyNow = tdMoneyNow;
 // Rank a list of {key, val}; returns map key -> {place, tied, gap}
 function tdRank(list, lowWins) {
   var out = {};
@@ -2082,9 +2098,10 @@ function teamAllHtml(td, o) {
       }).join('') + '<td class="s">' + (any ? esc(tdVal(td.game, sum)) : '') + '</td></tr>';
       // Dec 4 (Ty): on a Shamble best ball, shade the player score that counted for the team (same as the player card)
       var shaC = data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min';
-      if (open) (t.players || []).forEach(function (p) {
+      if (open) (t.players || []).forEach(function (p, pi) {
         var ps = 0;
-        h += '<tr class="pl' + (p === t.players[t.players.length - 1] ? ' last' : '') + '"><td class="l">' + esc((p.ghost ? '\ud83d\udc7b' : '') + short(p.name)) + '</td>' + hs.map(function (x, k) { var v = tdNum(p.scores[st + k]); if (v === null) return '<td class="e">·</td>'; ps += v; return '<td' + (shaC && v === tdNum(t.team[st + k]) ? ' class="cnt"' : '') + '>' + mark(v, Number(x.par) || 0) + '</td>'; }).join('') + '<td class="s">' + ps + '</td></tr>';
+        var mbOn = function (x) { return td.game === 'Money Ball' && t.eligible !== false && t.players.length > 1 && x.counted !== false && tdMoneyIdx(td, x.hole, t.players.length) === pi; };
+        h += '<tr class="pl' + (p === t.players[t.players.length - 1] ? ' last' : '') + '"><td class="l">' + esc((p.ghost ? '\ud83d\udc7b' : '') + short(p.name)) + '</td>' + hs.map(function (x, k) { var v = tdNum(p.scores[st + k]); var mb = mbOn(x); if (v === null) return '<td class="e' + (mb ? ' mbc' : '') + '">' + (mb ? '<b class="mb">$</b>' : '·') + '</td>'; ps += v; return '<td class="' + (shaC && v === tdNum(t.team[st + k]) ? 'cnt' : '') + (mb ? ' mbc' : '') + '">' + mark(v, Number(x.par) || 0) + '</td>'; }).join('') + '<td class="s">' + ps + '</td></tr>';
       });
     });
     out += (nine ? '<div class="tall-9' + (st ? ' back' : '') + '"><span>' + (st === 0 ? 'Front 9' : 'Back 9') + '</span>' + (st === 0 ? '@@ALLBTN@@' : '') + '</div>' + (st === 0 ? '@@HINT@@' : '') : '') + '<table class="tall">' + h + '</table>';
@@ -2097,7 +2114,7 @@ function teamAllHtml(td, o) {
   var thruN = 0; td.teams.forEach(function (t) { var n = (t.team || []).filter(function (v) { return tdNum(v) !== null; }).length; if (n > thruN) thruN = n; });
   var stand = '<div class="tall-ts"><div class="tall-sh">Standings' + (thruN ? (thruN >= td.holes.length ? ' · final' : ' · thru ' + thruN) : '') + '</div>' + tots + '</div>';
   return '<div class="card tall-c">' + stand + out +
-    '<div class="tall-k">' + (teamMarks || td.teams.some(function (t) { return teamAll.exp[t.name]; }) ? '<span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span><span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span>' : '') + '<span><i class="k best"></i>best on hole</span>' + (anyPl && data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min' ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div></div>';
+    '<div class="tall-k">' + (teamMarks || td.teams.some(function (t) { return teamAll.exp[t.name]; }) ? '<span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span><span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span>' : '') + '<span><i class="k best"></i>best on hole</span>' + (td.game === 'Money Ball' && td.teams.some(function (t) { return teamAll.exp[t.name]; }) ? '<span><i class="mb-k"></i>money ball (counts double)</span>' : '') + (anyPl && data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min' ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div></div>';
 }
 // Dec 4 (Ty): where a Team Skins night stands: the next hole to be decided and what it's worth (used by the Tonight card).
 // A hole is decided once every team has a number on it; a skin won shows as the number of skins on the winner's row.
@@ -2339,6 +2356,8 @@ function renderTeams(d) {
   };
   var started = o.list.some(function (t) { return tThru(t) > 0; });
   var body = function (t, open) { return open ? '<div class="tacc-body' + (teamJust === t.name ? ' fx-in' : '') + '">' + teamDetailHtml(td, t, o, thru, 'table') + '</div>' : ''; };
+  // Dec 15 (Ty): Money Ball: who has it on the hole the team is playing now
+  var mbLine = function (t) { var m = tdMoneyNow(td, t); return m ? '<small class="mbl"><b class="mb">$</b> ' + esc(gName(m.p)) + ' has the money ball on ' + esc(m.hole) + '</small>' : ''; };
   var scoreOf = function (t) { return t.eligible ? teamTotHtml(td, t) : '<span class="inel">Needs ' + td.minPlayers + '</span>'; };
   var two = o.list.length === 2 && o.list.every(function (t) { return (t.players || []).length; });
   var html;
@@ -2349,7 +2368,7 @@ function renderTeams(d) {
       var h = tHcp(t), open = !!teamOpen[t.name]; if (open) anyOpen = true;
       return '<div class="tvs-side' + (right ? ' r' : '') + (open ? ' open' : '') + ' tap" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '" aria-label="' + esc(t.name) + ': show hole by hole">' +
         '<span class="tvs-lab">' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + '</span>' +
-        (t.players || []).map(function (p) { return '<span class="tvs-nm' + (p.name === meN && !p.ghost ? ' me' : '') + '">' + chip(p.name) + '<span>' + esc(gName(p)) + '</span></span>'; }).join('') + '</div>';
+        (t.players || []).map(function (p) { return '<span class="tvs-nm' + (p.name === meN && !p.ghost ? ' me' : '') + '">' + chip(p.name) + '<span>' + esc(gName(p)) + '</span></span>'; }).join('') + mbLine(t) + '</div>';
     };
     var rA = o.rank[L[0].name], rB = o.rank[L[1].name], lead = null, gap = '';
     if (rA && rB && started) { if (rA.place < rB.place) lead = 0; else if (rB.place < rA.place) lead = 1; var gr = lead === null ? null : (lead === 0 ? rA : rB); gap = lead === null ? 'All square' : esc(L[lead].name) + ' ' + (tdLow(td.game, td.scoring) ? 'up ' : 'ahead by ') + esc(tdPts(gr.lead)); }
@@ -2368,7 +2387,7 @@ function renderTeams(d) {
         : '<small>Not started</small>';
       return '<div class="tlb-row tap' + (r && r.place === 1 && th ? ' first' : '') + (open ? ' open' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         '<span class="tlb-pl">' + (r && th ? esc(tdPlaceText(r).replace(/(st|nd|rd|th)$/, '')) : '<i></i>') + '</span>' +
-        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? 'tied for the lead' : /^by /.test(g) ? 'leads ' + g : g) : '') + '</small></span>' +
+        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? 'tied for the lead' : /^by /.test(g) ? 'leads ' + g : g) : '') + '</small>' + mbLine(t) + '</span>' +
         '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
     }).join('') + '</div>';
   }
@@ -2473,15 +2492,16 @@ function teamDetailHtml(td, t, o, thru, inline) {
       }
     }
     var u = done && t.eligible ? tdHoleUse(game, h.hole, vals, flipped, t.birdie[x.i], cx) : null;
+    var mbI = game === 'Money Ball' && t.eligible && raw.length > 1 ? tdMoneyIdx(td, h.hole, raw.length) : -1;   // Dec 15: the $ shows before the hole is played too
     var cells = raw.map(function (s, i) {
-      var cls = '', mark = '';
+      var cls = '', mark = i === mbI ? '$' : '';
       if (u) {
         if (u.use[i]) cls = 'use';
         else if (/Vegas|Min|Max|Daytona|Money Ball|Team Skins|Low Ball/.test(game)) cls = 'out';
         if (i === u.lo) mark = 'L'; else if (i === u.hi) mark = 'H'; else if (i === u.mid) mark = 'M'; else if (i === u.mb) mark = '$';
       }
       var dots = shaN && s !== '' ? (tdNum(hcOf(t.players[i].name, h.hole).s) || 0) : 0;
-      return '<td class="n ' + cls + '">' + (s === '' ? '<span class="dash">·</span>' : esc(s)) + (mark ? '<sup>' + mark + '</sup>' : '') + (dots > 0 ? '<span class="tdots">' + new Array(dots + 1).join('•') + '</span>' : '') + '</td>';
+      return '<td class="n ' + cls + '">' + (s === '' ? (mark === '$' ? '' : '<span class="dash">·</span>') : esc(s)) + (mark ? '<sup>' + mark + '</sup>' : '') + (dots > 0 ? '<span class="tdots">' + new Array(dots + 1).join('•') + '</span>' : '') + '</td>';
     }).join('');
     var rr = run[x.i];
     var ptCell = '';
@@ -3107,7 +3127,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=242"></script>
+<script src="tonight.js?v=249"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=228"></script>
 <script src="bbb.js?v=228"></script>

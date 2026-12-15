@@ -2146,3 +2146,10 @@ main:has(#rl-pushbar) #rl-tip { display: none !important; }
 .su-ghost > b { display: block; font-size: 16px; }
 .su-ghost > small { display: block; color: var(--muted, #9aa); margin: 4px 0 12px; line-height: 1.35; font-size: 13.5px; }
 .su-ghost > .su-link { margin-top: 4px; }
+
+/* Dec 15 (Ty): Money Ball: who has the money ball, on the team rows, the hole-by-hole and the all-teams scorecard */
+.mb { color: var(--amber); font-weight: 700; }
+.tlb-mid small.mbl, .tvs-side small.mbl { display: block; font-size: 12.5px; color: var(--ink); }
+table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
+.tall-k .mb-k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: rgba(245,177,60,.34); vertical-align: -1px; margin-right: 6px; }
+.tall-k:has(.mb-k) { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }

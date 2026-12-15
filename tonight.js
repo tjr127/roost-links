@@ -398,6 +398,11 @@
           var sk = tdSkinsState(td), mySk = Number(mine.total) || 0;
           out.push(tile('team', 'Team skins', 'Hole ' + e(sk.next.hole) + ' · <span class="' + (sk.worth > 1 ? 'tn-hot' : '') + '">' + sk.worth + ' skin' + (sk.worth === 1 ? '' : 's') + '</span>',
             'Your team ' + mySk + ' skin' + (mySk === 1 ? '' : 's') + (r ? ', ' + e(tdPlaceText(r)) : '') + (sk.carry ? ' · ' + sk.carry + ' riding' : '') + ' · ' + sk.left + ' left', r && r.place === 1 && !r.tied ? 'win' : ''));
+        } else if (!done && window.tdMoneyNow && (tdMoneyNow(td, mine, y) || tdMoneyNow(td, mine))) {
+          // Dec 15 (Ty): Money Ball during the round: who on your team has it on the hole you're playing, then your place.
+          var mb = tdMoneyNow(td, mine, y) || tdMoneyNow(td, mine), mbMe = mb.name === y && !mb.p.ghost;
+          out.push(tile('team', 'Money ball · hole ' + e(mb.hole), mbMe ? '<span class="tn-hot">You have it</span>' : (mb.p.ghost ? '\ud83d\udc7b ' : '') + e(mb.name) + ' has it',
+            (r ? e(tdPlaceText(r)) + (gap ? ' · ' + e(gap) : '') + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game), r && r.place === 1 && !r.tied ? 'win' : ''));
         } else
         out.push(tile('team', 'Team game', (r ? e(tdPlaceText(r)) : '–') + (gap && !done ? ' · ' + e(gap) : done ? ' of ' + teams.length : ''), (done && ghostPending(d) ? 'Waiting on the \ud83d\udc7b spin · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') + ' · ' : '') + game, r && r.place === 1 && !(done && ghostPending(d)) ? 'win' : ''));
       } else out.push(tile('team', 'Team game', game || 'Team game', teams.length + ' teams'));
