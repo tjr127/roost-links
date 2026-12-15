@@ -64,7 +64,7 @@ function nightly_(want) {
     var id = [m[2], m[3]].sort().join('|');
     if (seen[id]) return;
     seen[id] = true;
-    pairs.push([String(m[2]), String(m[3]), makeup ? 'makeup' : /^one.?way$/i.test(String(m[1]).trim()) ? 'oneway' : '']);
+    pairs.push([String(m[2]), String(m[3]), makeup ? (/^one.?way$/i.test(String(m[1]).trim()) ? 'makeup' : 'makeup2') : /^one.?way$/i.test(String(m[1]).trim()) ? 'oneway' : '']);  // Nov 28: makeup2 = Regular makeup, both get a result
   });
   pairs.forEach(function (x) { playing[x[0]] = 1; playing[x[1]] = 1; });
   var out = {
