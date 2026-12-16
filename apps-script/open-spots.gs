@@ -123,7 +123,7 @@ function osView_(ss, key) {
   return {
     spots: s.spots.map(function (x) { return { id: x.id, o: x.o, p: x.p, x: x.x, by: x.by }; }),
     queue: s.queue.map(function (q, i) {
-      return { n: q.n, c: q.c, t: q.t || '', at: Utilities.formatDate(new Date(q.at), tz, 'h:mm a'), rank: i + 1, added: q.added || '' };
+      return { n: q.n, c: q.c, t: q.t || '', at: Utilities.formatDate(new Date(q.at), tz, 'EEE h:mm a'), rank: i + 1, added: q.added || '' };
     }),
     byes: osByes_(ss, rsRows_(ss, tz), key)
   };

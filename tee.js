@@ -319,7 +319,7 @@
         var q = waiting.filter(function (w) { return !used[w.n] && fits(w, sp); })[0] || waiting.filter(function (w) { return !used[w.n]; })[0];
         if (q) { used[q.n] = 1; pick[sp.id] = q; }
       });
-    var h = '<div class="card os-card"><div class="os-h"><b>Open spots · ' + open.length + '</b><span>' + waiting.length + ' in line</span></div>';
+    var h = '<div class="card os-card"><div class="os-h"><b>Open spots · ' + (open.length || (filled.length ? 'All filled' : 0)) + '</b>' + (waiting.length ? '<span>' + waiting.length + ' waiting</span>' : '') + '</div>';
     open.forEach(function (sp) {
       var q = pick[sp.id], oc = choiceOf(tt, sp.o);
       h += '<div class="os-mini"><h4>' + e(sp.o) + ' needs an opponent' + (oc && oc !== 'Out' ? ' · ' + LABEL[oc] : '') + '</h4>' +
@@ -330,11 +330,12 @@
           : '<p class="os-none">Nobody in line yet. Bye players got the alert.</p>') + '</div>';
     });
     filled.forEach(function (sp) {
-      h += '<div class="os-row"><span class="os-n"><b class="os-ok">✓</b> ' + e(sp.o) + ' vs ' + e(sp.by) + '<small>Spot from ' + e(sp.p) + ' · was vs ' + e(sp.x) + '</small></span><button type="button" class="os-add alt" data-osundo="' + e(sp.id) + '">Undo</button></div>';
+      h += '<div class="os-row"><span class="os-n"><b class="os-ok">✓</b> ' + e(sp.by) + ' is in, playing ' + e(sp.o) + '<small>' + e(sp.p) + ' rescheduled. ' + e(sp.by) + ' replaced ' + e(sp.x) + ' as ' + e(sp.o) + '\'s opponent.</small></span><button type="button" class="os-add alt" data-osundo="' + e(sp.id) + '">Undo</button></div>';
     });
-    if (O.queue.length) h += '<div class="os-q2">In line: ' + O.queue.map(function (q) {
-      return '<b>' + q.rank + ' ' + e(q.n) + '</b> ' + LABEL[q.c] + ' ' + e(q.at) + (q.added ? ' (in)' : '');
-    }).join(' · ') + '</div>';
+    // Dec 16 (Ty): only people still waiting; the time is when they joined the line, not a tee time.
+    if (waiting.length) h += '<div class="os-q2">Still waiting:' + waiting.map(function (q) {
+      return '<div><b>#' + q.rank + ' ' + e(q.n) + '</b> · ' + (q.c === 'Either' ? 'Either time' : LABEL[q.c]) + ' · joined ' + e(q.at) + '</div>';
+    }).join('') + '</div>';
     return h + '</div>';
   }
 
