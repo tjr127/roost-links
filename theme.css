@@ -2153,3 +2153,22 @@ main:has(#rl-pushbar) #rl-tip { display: none !important; }
 table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
 .tall-k .mb-k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: rgba(245,177,60,.34); vertical-align: -1px; margin-right: 6px; }
 .tall-k:has(.mb-k) { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }
+
+/* ---- Admin > Producer (Dec 16) ---- */
+.prod-live { font-size: 13px; color: var(--muted); }
+.prod-live.on { color: #8FD6A3; font-weight: 600; }
+.prod-live.on::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
+.prod-who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card.prod-list { margin-top: 12px; padding: 14px 16px 6px; }
+.prod-n { padding: 12px 0; border-top: 1px solid var(--line2); }
+.prod-n:first-child { border-top: 0; }
+.prod-h { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.prod-h b { color: var(--ink); font-size: 15px; }
+.prod-h span { text-align: right; }
+.prod-n.waiting .prod-h span, .prod-n.taken .prod-h span { color: var(--amber); }
+.prod-t { margin-top: 3px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.prod-n.cancelled .prod-t, .prod-n.expired .prod-t, .prod-n.passed .prod-t { color: var(--muted); }
+.prod-n summary { min-height: 44px; display: flex; align-items: center; color: var(--amber); font-size: 14px; cursor: pointer; }
+.prod-n details p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; color: #C9CFC9; }
+.prod-x { all: unset; box-sizing: border-box; min-height: 44px; padding: 0 16px 0 0; line-height: 44px; color: var(--amber); font-size: 14px; cursor: pointer; }
+.prod-x:focus-visible, .prod-n summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
