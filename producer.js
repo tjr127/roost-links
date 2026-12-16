@@ -7,7 +7,7 @@
 (function () {
   var URL_ = 'https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/producer/', MAX = 400;
   var WHO = [['gordon', 'Gordon'], ['rusty', 'Rusty'], ['scarlett', 'Scarlett']];
-  var st = { who: 'rusty', note: '', late: false, num: '5', unit: 'min', busy: false, msg: '', err: false }, L = null, timer = null, loading = false, loadErr = '', seq = 0, got = 0;
+  var st = { who: 'rusty', note: '', when: 'asap', num: '5', unit: 'min', cue: 'tee', player: '', busy: false, msg: '', err: false }, L = null, timer = null, loading = false, loadErr = '', seq = 0, got = 0;
   function e(s) { return esc(s); }
   function box() { return document.getElementById('prodbody'); }
   function shown() { var s = document.getElementById('adminproducer'); return !!s && !s.classList.contains('hide') && !document.hidden; }
@@ -21,13 +21,13 @@
     var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
     return fetch(URL_ + route, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: ctl ? ctl.signal : undefined })
       .then(function (r) { return r.json(); }, function () { throw new Error('Couldn\'t reach the booth\'s mailbox. Check your signal and try again.'); })
-      .then(function (j) { clearTimeout(t); if (j && j.notes) { L = j; got = Date.now(); } if (!j || !j.ok) throw new Error((j && j.error) || 'That didn\'t work. Try again.'); return j; },
+      .then(function (j) { clearTimeout(t); if (j && j.notes) { L = j; got = Date.now(); drawForm(); } if (!j || !j.ok) throw new Error((j && j.error) || 'That didn\'t work. Try again.'); return j; },
         function (x) { clearTimeout(t); throw x; });
   }
 
   // The delay in seconds: 0 = as soon as possible, -1 = the number isn't usable.
   function delay() {
-    if (!st.late) return 0;
+    if (st.when !== 'late') return 0;
     var n = Number(String(st.num).trim()); if (!String(st.num).trim() || !isFinite(n) || n <= 0) return -1;
     n = Math.round(n * (st.unit === 'min' ? 60 : 1));
     return n >= 1 && n <= 10800 ? n : -1;
@@ -40,9 +40,20 @@
   }
   function status(n) {
     if (n.state === 'aired') return 'Aired ' + at(n.done_at);
+    if (n.state === 'waiting' && n.cue) return n.cue === 'tee' ? 'Waiting for ' + n.cue_player + ' on the tee' : 'Waiting for ' + n.cue_player + '\u2019s next shot';
     if (n.state === 'waiting' && n.in_s > 0) return 'Goes out in ' + span(Math.max(1, n.in_s - Math.round((Date.now() - got) / 1000)));
     return STATE[n.state] || n.state;
   }
+  // Tonight's card; the whole league when there is no card.
+  function names() {
+    var t = window.pkTonight ? pkTonight() : []; if (t.length) return t;
+    var en = window.data && window.data.entry; return ((en && en.players) || []).map(function (p) { return p.name; });
+  }
+  function pickHtml() {
+    return window.pkHtml ? pkHtml({ items: names().map(function (x) { return { name: x }; }), on: function (x) { return x === st.player; },
+      attr: function (x) { return 'data-prod="player" data-v="' + e(x) + '"'; } }) : '';
+  }
+  function oldBooth() { return !!(L && L.booth && (L.boothVer || 1) < 2); }
   var STATE = { waiting: 'Waiting for a quiet moment', taken: 'Going on air', cancelled: 'Cancelled', passed: 'Didn\'t air', expired: 'Never aired: the booth wasn\'t free within 3 hours' };
   function listHtml() {
     if (!L) return '<div class="empty">' + e(loadErr || 'Loading…') + '</div>';
@@ -65,13 +76,16 @@
   function drawForm() {
     document.querySelectorAll('[data-prod="who"]').forEach(function (b) { var on = b.getAttribute('data-v') === st.who; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     var g = document.getElementById('prodgo'), m = document.getElementById('prodmsg'), c = document.getElementById('prodcount');
-    document.querySelectorAll('[data-prod="when"],[data-prod="unit"]').forEach(function (b) {
-      var v = b.getAttribute('data-v'), on = b.getAttribute('data-prod') === 'unit' ? v === st.unit : (v === 'late') === st.late;
+    document.querySelectorAll('[data-prod="when"],[data-prod="unit"],[data-prod="cue"]').forEach(function (b) {
+      var v = b.getAttribute('data-v'), on = b.getAttribute('data-prod') === 'unit' ? v === st.unit : v === (b.getAttribute('data-prod') === 'cue' ? st.cue : st.when);
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
-    var dl = document.getElementById('proddelay'), d = delay(), h = document.getElementById('proddh'); if (dl) dl.classList.toggle('hide', !st.late);
+    var dl = document.getElementById('proddelay'), d = delay(), h = document.getElementById('proddh'); if (dl) dl.classList.toggle('hide', st.when !== 'late');
+    var cb = document.getElementById('prodcue'), pk = document.getElementById('prodpk'), ch = document.getElementById('prodch'), cued = st.when === 'cue'; if (cb) cb.classList.toggle('hide', !cued);
+    if (pk && cued) { var ph = pickHtml(); if (pk._h !== ph) { pk._h = ph; pk.innerHTML = ph; } }
+    if (ch) ch.textContent = !st.player ? 'Pick a player.' : oldBooth() ? 'The booth needs a restart before it can do this.' : st.cue === 'tee' ? 'They bring it up when ' + st.player + ' steps onto his next tee.' : 'They bring it up right after ' + st.player + '\u2019s next shot is called.';
     if (h) { h.textContent = d < 0 ? 'Enter a delay from 1 second to 180 minutes.' : 'Airs at the first quiet moment after that.'; h.classList.toggle('err', d < 0); }
-    if (g) { g.disabled = st.busy || !st.note.trim() || d < 0; g.textContent = st.busy ? 'Sending…' : 'Send to ' + nm(st.who) + (d > 0 ? ' in ' + span(d) : ''); }
+    if (g) { g.disabled = st.busy || !st.note.trim() || d < 0 || (cued && !st.player); g.textContent = st.busy ? 'Sending…' : 'Send to ' + nm(st.who) + (d > 0 ? ' in ' + span(d) : '') + (cued && st.player ? (st.cue === 'tee' ? ' for ' + st.player + '\u2019s next tee' : ' after ' + st.player + '\u2019s next shot') : ''); }
     if (c) c.textContent = st.note.length + ' / ' + MAX;
     if (m) { m.textContent = st.msg; m.classList.toggle('err', st.err); }
   }
@@ -83,9 +97,10 @@
       '<label class="msg-k" for="prodnote">What should they talk about?</label>' +
       '<textarea id="prodnote" class="msg-in" rows="4" maxlength="' + MAX + '" placeholder="e.g. Clint bought a new driver this week and still can\'t find a fairway.">' + e(st.note) + '</textarea>' +
       '<div class="msg-count" id="prodcount"></div>' +
-      '<div class="msg-k">When</div><div class="esw-all prod-when"><button type="button" class="tog" data-prod="when" data-v="asap">ASAP</button><button type="button" class="tog" data-prod="when" data-v="late">After a delay</button></div>' +
+      '<div class="msg-k">When</div><div class="esw-all prod-when"><button type="button" class="tog" data-prod="when" data-v="asap">ASAP</button><button type="button" class="tog" data-prod="when" data-v="late">Delay</button><button type="button" class="tog" data-prod="when" data-v="cue">Player</button></div>' +
       '<div id="proddelay" class="esw-all prod-delay"><input id="prodnum" class="msg-in" inputmode="decimal" autocomplete="off" maxlength="5" aria-label="Delay" aria-describedby="proddh" value="' + e(st.num) + '">' +
       '<button type="button" class="tog" data-prod="unit" data-v="sec">Seconds</button><button type="button" class="tog" data-prod="unit" data-v="min">Minutes</button><div class="prod-dh" id="proddh"></div></div>' +
+      '<div id="prodcue"><div id="prodpk"></div><div class="esw-all prod-when2"><button type="button" class="tog" data-prod="cue" data-v="tee">On his next tee</button><button type="button" class="tog" data-prod="cue" data-v="shot">After his next shot</button></div><div class="prod-dh" id="prodch"></div></div>' +
       '<button type="button" class="en-save msg-go" id="prodgo" data-prod="send"></button>' +
       '<div class="pin-hint">They put it in their own words, and the other two join in. Only you can see this page, but everyone in the room hears it.</div>' +
       '<div class="esw-msg" id="prodmsg" role="status"></div></div>' +
@@ -108,14 +123,16 @@
     var b = ev.target.closest && ev.target.closest('[data-prod]'); if (!b || b.disabled) return;
     var k = b.getAttribute('data-prod'), v = b.getAttribute('data-v');
     if (k === 'who') { st.who = v; st.msg = ''; drawForm(); }
-    else if (k === 'when') { st.late = v === 'late'; st.msg = ''; drawForm(); }
+    else if (k === 'when') { st.when = v; st.msg = ''; drawForm(); }
+    else if (k === 'player') { st.player = v; st.msg = ''; drawForm(); }
+    else if (k === 'cue') { st.cue = v; st.msg = ''; drawForm(); }
     else if (k === 'unit') { st.unit = v; st.msg = ''; drawForm(); }
     else if (k === 'cancel') { b.disabled = true; act(post('cancel', { id: Number(v) })).then(function (j) { st.msg = j.error || ''; st.err = !!j.error; }, function (x) { st.msg = x.message; st.err = true; }).then(function () { var l = document.getElementById('prodlist'); if (l) l._h = ''; drawForm(); drawList(); }); }
-    else if (k === 'send' && !st.busy && st.note.trim() && delay() >= 0) {
-      var d = delay(); st.busy = true; st.msg = ''; drawForm();
-      act(post('add', { who: st.who, note: st.note, delay: d })).then(function (j) {
-        st.note = ''; st.err = false; st.late = false;   // back to ASAP for the next one
-        st.msg = (d ? 'Sent. ' + nm(st.who) + ' will bring it up in about ' + span(d) + '.' : j.booth ? 'Sent. ' + nm(st.who) + ' will bring it up at the next quiet moment.' : 'Sent.') + (j.booth ? '' : ' The booth has to be running for it to air.');
+    else if (k === 'send' && !st.busy && st.note.trim() && delay() >= 0 && (st.when !== 'cue' || st.player)) {
+      var d = delay(), q = st.when === 'cue' ? { cue: st.cue, player: st.player } : null; st.busy = true; st.msg = ''; drawForm();
+      act(post('add', { who: st.who, note: st.note, delay: d, cue: q && q.cue, player: q && q.player })).then(function (j) {
+        st.note = ''; st.err = false; st.when = 'asap';   // back to ASAP for the next one
+        st.msg = (q ? 'Sent. It waits for ' + q.player + (q.cue === 'tee' ? ' to step onto a tee.' : '\u2019s next shot.') : d ? 'Sent. ' + nm(st.who) + ' will bring it up in about ' + span(d) + '.' : j.booth ? 'Sent. ' + nm(st.who) + ' will bring it up at the next quiet moment.' : 'Sent.') + (!j.booth ? ' The booth has to be running for it to air.' : q && (j.boothVer || 1) < 2 ? ' Restart the booth first: the one running can\u2019t do this yet.' : '');
         var t = document.getElementById('prodnote'); if (t) t.value = '';
       }, function (x) { st.err = true; st.msg = x.message; }).then(function () { st.busy = false; drawForm(); drawList(); });
     }
