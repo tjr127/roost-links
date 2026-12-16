@@ -2159,6 +2159,12 @@ table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
 .prod-live.on { color: #8FD6A3; font-weight: 600; }
 .prod-live.on::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
 .prod-who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.esw-all.prod-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.esw-all.prod-delay { display: grid; grid-template-columns: 84px repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 6px; }
+.esw-all.prod-delay.hide { display: none; }
+.prod-delay .msg-in { text-align: center; min-height: 44px; }
+.prod-dh { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.prod-dh.err { color: #FF9C8A; }
 .card.prod-list { margin-top: 12px; padding: 14px 16px 6px; }
 .prod-n { padding: 12px 0; border-top: 1px solid var(--line2); }
 .prod-n:first-child { border-top: 0; }
