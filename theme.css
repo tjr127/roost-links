@@ -2181,3 +2181,28 @@ table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
 .prod-n details p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; color: #C9CFC9; }
 .prod-x { all: unset; box-sizing: border-box; min-height: 44px; padding: 0 16px 0 0; line-height: 44px; color: var(--amber); font-size: 14px; cursor: pointer; }
 .prod-x:focus-visible, .prod-n summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* ---- Admin > Interview (Dec 17) ---- */
+.esw-all.iv-n { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 14px; }
+.iv-who { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 22px; font-weight: 700; color: var(--ink); }
+.iv-who span { font-size: 13px; font-weight: 400; color: var(--muted); }
+.iv-ph { margin: 12px 0; padding: 14px; border-radius: 12px; background: var(--card2); }
+.iv-ph b { display: block; font-size: 19px; color: var(--ink); }
+.iv-ph small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.iv-ph.listening { box-shadow: inset 0 0 0 2px #8FD6A3; }
+.iv-ph.listening b { color: #8FD6A3; }
+.iv-q { margin: 0 0 14px; font-size: 16px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.iv-done, .iv-two button { all: unset; box-sizing: border-box; text-align: center; border-radius: 12px; cursor: pointer; font-weight: 700; }
+.iv-done { width: 100%; min-height: 64px; line-height: 64px; font-size: 19px; background: var(--amber); color: var(--amber-ink); }
+.iv-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.iv-two button { min-height: 48px; line-height: 48px; font-size: 15px; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line2); }
+#ivcut { color: #FF9C8A; }
+.iv-done:disabled, .iv-two button:disabled { opacity: .4; cursor: default; }
+.iv-done:focus-visible, .iv-two button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.card.iv-last { margin-top: 12px; padding: 14px 16px; }
+.iv-last p { margin: 10px 0 0; font-size: 15px; line-height: 1.45; color: #C9CFC9; overflow-wrap: anywhere; }
+.iv-last p b { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.iv-last p.him { color: var(--ink); }
+.iv-last p.him b { color: var(--amber); }
+.iv-end { margin-top: 4px; font-size: 14px; color: var(--muted); }
+.iv-end.failed { color: #FF9C8A; }
