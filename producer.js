@@ -4,7 +4,7 @@
  * Notes live in Supabase (producer_notes; players can't read them). Edge Function "producer": list / add / cancel need an
  * admin's sign-in; the booth on the sim PC takes the notes and reports back what was said.
  *
- * Co-producer (Dec 18): Ty lends the page to one player, for some minutes or some prompts (card on Admin > Producer). That player
+ * Co-producer (Dec 18): Ty lends the page to one player, for some minutes, some prompts or both, whichever ends first (card on Admin > Producer). That player
  * gets a push (the same "message" Ty sends from Admin > Message) and a Producer tab under Press with this same page, where he sees
  * only his own notes. One page is drawn at a time; isCo() says which.
  */
@@ -86,14 +86,20 @@
     drawCo();
   }
   // ---- Co-producer ----
-  var C = { open: false, player: '', kind: 'min', min: '30', prompts: '3', busy: false, msg: '', err: false }, gone = false;
+  var C = { open: false, player: '', min: '30', prompts: '3', busy: false, msg: '', err: false }, gone = false;
   function secs() { var c = L && L.co; return c && c.secs !== null ? Math.max(0, c.secs - Math.round((Date.now() - got) / 1000)) : 0; }
   function coOn() { var c = L && L.co; return !!c && c.on && (c.minutes === null || secs() > 0); }
-  function left() {   // "23 min left" / "2 of 3 prompts left"
-    var c = L.co; if (c.minutes !== null) return secs() > 0 ? (secs() < 60 ? 'Less than a minute' : span(secs())) + ' left' : 'Time is up';
-    return c.left > 0 ? c.left + ' of ' + c.prompts + (c.prompts === 1 ? ' prompt' : ' prompts') + ' left' : (c.prompts === 1 ? 'Prompt used' : 'All prompts used');
+  function left() {   // "23 min left \u00b7 2 of 3 prompts left"; once one runs out, just that one
+    var c = L.co, o = [];
+    if (c.prompts !== null && c.left <= 0) return c.prompts === 1 ? 'Prompt used' : 'All prompts used';
+    if (c.minutes !== null) { if (secs() <= 0) return 'Time is up'; o.push((secs() < 60 ? 'Under a minute' : span(secs())) + ' left'); }
+    if (c.prompts !== null) o.push(c.left + ' of ' + c.prompts + (c.prompts === 1 ? ' prompt' : ' prompts') + ' left');
+    return o.join(' \u00b7 ');
   }
-  function coNum() { var n = Number(String(C.kind === 'min' ? C.min : C.prompts).trim()); return n === Math.round(n) && n >= 1 && n <= (C.kind === 'min' ? 300 : 50) ? n : 0; }
+  // What's typed in a box: null = left blank (no limit), 0 = not usable.
+  function coVal(k) { var t = String(C[k]).trim(), n = Number(t); return !t ? null : n === Math.round(n) && n >= 1 && n <= (k === 'min' ? 300 : 50) ? n : 0; }
+  function coOk() { var m = coVal('min'), p = coVal('prompts'); return m !== 0 && p !== 0 && (m !== null || p !== null); }
+  function coWords() { var m = coVal('min'), p = coVal('prompts'); return [m ? m + (m === 1 ? ' minute' : ' minutes') : '', p ? p + (p === 1 ? ' prompt' : ' prompts') : ''].filter(Boolean); }
   function coNames() {   // tonight's players first, then the rest of the league
     var t = names(), en = window.data && window.data.entry, all = ((en && en.players) || []), ad = {}; all.forEach(function (p) { if (p.admin) ad[p.name] = 1; });
     var me = window.RL && RL.user(); if (me) ad[me.name] = 1;
@@ -108,33 +114,36 @@
         : '<div class="pin-hint co-hint">Let one player send prompts too. He gets a Producer tab under Press.</div><div class="co-two one"><button type="button" data-prod="coopen">Assign a co-producer</button></div>';
     } else {
       h += '<div class="msg-k">Who</div>' + (window.pkHtml ? pkHtml({ items: coNames().map(function (x) { return { name: x }; }), on: function (x) { return x === C.player; }, attr: function (x) { return 'data-prod="coplayer" data-v="' + e(x) + '"'; } }) : '') +
-        '<div class="msg-k">For how long</div><div class="esw-all prod-delay"><input id="conum" class="msg-in" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="' + (C.kind === 'min' ? 'Minutes' : 'Prompts') + '" value="' + e(C.kind === 'min' ? C.min : C.prompts) + '">' +
-        [['min', 'Minutes'], ['prompts', 'Prompts']].map(function (k) { return '<button type="button" class="tog' + (C.kind === k[0] ? ' on' : '') + '" aria-pressed="' + (C.kind === k[0]) + '" data-prod="cokind" data-v="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="co-lim">' + [['min', 'Minutes'], ['prompts', 'Prompts']].map(function (k) {
+          return '<label class="msg-k" for="co' + k[0] + '">' + k[1] + '</label><input id="co' + k[0] + '" data-colim="' + k[0] + '" class="msg-in" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="No limit" aria-describedby="codh" value="' + e(C[k[0]]) + '">';
+        }).join('') + '</div>' +
         '<div class="prod-dh" id="codh">' + e(coHint()) + '</div>' +
         '<button type="button" class="en-save msg-go" id="cogo" data-prod="costart"' + (coReady() ? '' : ' disabled') + '>' + e(coBtn()) + '</button>' +
         '<div class="co-two one"><button type="button" data-prod="coclose">Never mind</button></div>';
     }
     return h + '<div class="esw-msg' + (C.err ? ' err' : '') + '" role="status">' + e(C.msg) + '</div>';
   }
-  function coReady() { return !C.busy && !!C.player && !!coNum(); }
-  function coBtn() { var n = coNum(); return C.busy ? 'Assigning…' : !C.player ? 'Pick a player' : 'Make ' + C.player + ' co-producer' + (n ? ' for ' + n + (C.kind === 'min' ? ' min' : n === 1 ? ' prompt' : ' prompts') : ''); }
+  function coReady() { return !C.busy && !!C.player && coOk(); }
+  function coBtn() { return C.busy ? 'Assigning\u2026' : !C.player ? 'Pick a player' : 'Make ' + C.player + ' co-producer'; }
   function coHint() {
-    if (!coNum()) return C.kind === 'min' ? 'Enter 1 to 300 minutes.' : 'Enter 1 to 50 prompts.';
-    var c = L && L.co; return (C.kind === 'min' ? 'The clock starts when you tap the button.' : 'No time limit. It ends when he has used them.') + (c && coOn() && c.player !== C.player ? ' ' + c.player + ' loses the role.' : '');
+    var m = coVal('min'), p = coVal('prompts');
+    if (m === 0) return 'Enter 1 to 300 minutes, or leave it blank.'; if (p === 0) return 'Enter 1 to 50 prompts, or leave it blank.';
+    if (m === null && p === null) return 'Fill in at least one.';
+    var c = L && L.co; return (m && p ? 'It ends at whichever comes first. The clock starts when you tap the button.' : m ? 'As many prompts as he likes until time runs out. The clock starts when you tap the button.' : 'No time limit. It ends when he has used them.') + (c && coOn() && c.player !== C.player ? ' ' + c.player + ' loses the role.' : '');
   }
   function drawCo() {
     var k = document.getElementById('prodco'); if (!k || !L) return;
-    var a = document.activeElement, typing = a && a.id === 'conum', pos = typing ? a.selectionStart : 0, h = coHtml();
+    var a = document.activeElement, typing = a && a.getAttribute && a.getAttribute('data-colim') ? a.id : '', pos = typing ? a.selectionStart : 0, h = coHtml();
     if (k._h === h) return; k._h = h; k.innerHTML = h;
-    if (typing) { var i = document.getElementById('conum'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }
+    if (typing) { var i = document.getElementById(typing); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }
   }
   function coStart() {
-    var nmx = C.player, n = coNum(), u = C.kind === 'min' ? (n === 1 ? 'minute' : 'minutes') : (n === 1 ? 'prompt' : 'prompts'), kind = C.kind, a = user();
+    var nmx = C.player, m = coVal('min'), p = coVal('prompts'), w = coWords(), a = user();
     C.busy = true; C.msg = ''; drawCo();
-    act(post('costart', { player: nmx, kind: kind, n: n })).then(function () {
+    act(post('costart', { player: nmx, minutes: m, prompts: p })).then(function () {
       C.open = false; C.player = ''; C.err = false; C.msg = nmx + ' is co-producer. Sending the alert…'; drawCo();
       return RL.post({ action: 'message', token: a.token, title: 'You\u2019re the co-producer', to: [nmx],
-        body: (kind === 'min' ? 'Ty made you co-producer for the next ' + n + ' ' + u + '.' : 'Ty made you co-producer. You get ' + n + ' ' + u + '.') + ' Open the app, tap Press, then Producer, and tell the commentators what to talk about.' })
+        body: 'Sssshhhh, don\u2019t tell anyone. ' + (m && p ? 'Ty made you co-producer. You get ' + w[1] + ' or ' + w[0] + ', whichever runs out first.' : m ? 'Ty made you co-producer for the next ' + w[0] + '.' : 'Ty made you co-producer. You get ' + w[0] + '.') + ' Open the app, tap Press, then Producer, and tell the commentators what to talk about.' })
         .then(function (q) {
           var miss = (q.missing || []).concat(q.pushOff || []).indexOf(nmx) >= 0, mail = (q.emailed || []).indexOf(nmx) >= 0;
           C.err = miss && !mail; C.msg = !miss ? nmx + ' got the alert \u2713' : mail ? nmx + '\u2019s alerts are off, so he got an email.' : nmx + ' has the role, but his alerts are off. Tell him to open Press > Producer.';
@@ -178,7 +187,7 @@
     if (h) { h.textContent = d < 0 ? 'Enter a delay from 1 second to 180 minutes.' : 'Airs at the first quiet moment after that.'; h.classList.toggle('err', d < 0); }
     var over = isCo() && L && !coOn();
     if (g) { g.disabled = over || st.busy || !st.note.trim() || d < 0 || (cued && !st.player); g.textContent = st.busy ? 'Sending…' : 'Send to ' + nm(st.who) + (d > 0 ? ' in ' + span(d) : '') + (cued && st.player ? (st.cue === 'tee' ? ' for ' + st.player + '\u2019s next tee' : ' after ' + st.player + '\u2019s next shot') : ''); if (over) g.textContent = L.co ? left() : 'You\u2019re not the co-producer anymore'; }
-    var cl = document.getElementById('coleft'); if (cl && L && L.co) { cl.textContent = left(); cl.classList.toggle('over', !coOn()); }
+    var cl = document.getElementById('coleft'); if (cl && L && L.co) { cl.textContent = left().replace(' \u00b7 ', '\n'); cl.classList.toggle('over', !coOn()); }
     if (c) c.textContent = st.note.length + ' / ' + MAX;
     if (m) { m.textContent = st.msg; m.classList.toggle('err', st.err); }
   }
@@ -218,7 +227,8 @@
   document.addEventListener('visibilitychange', function () { if (shown()) tick(true); });
   document.addEventListener('toggle', function (ev) { var d = ev.target, id = d.getAttribute && d.getAttribute('data-prod-d'); if (id) open[id] = d.open; }, true);
   document.addEventListener('input', function (ev) {
-    if (ev.target.id === 'conum') { C[C.kind === 'min' ? 'min' : 'prompts'] = ev.target.value; C.msg = ''; var g = document.getElementById('cogo'), q = document.getElementById('codh'); if (g) { g.disabled = !coReady(); g.textContent = coBtn(); } if (q) q.textContent = coHint(); return; }
+    var lim = ev.target.getAttribute && ev.target.getAttribute('data-colim');
+    if (lim) { C[lim] = ev.target.value; C.msg = ''; var g = document.getElementById('cogo'), q = document.getElementById('codh'); if (g) { g.disabled = !coReady(); g.textContent = coBtn(); } if (q) q.textContent = coHint(); return; }
     if (ev.target.id === 'prodnum') st.num = ev.target.value; else if (ev.target.id === 'prodnote') st.note = ev.target.value; else return; st.msg = ''; drawForm(); });
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-prod]'); if (!b || b.disabled) return;
@@ -231,7 +241,6 @@
     else if (k === 'coopen') { C.open = true; C.msg = ''; drawCo(); }
     else if (k === 'coclose') { C.open = false; C.msg = ''; drawCo(); }
     else if (k === 'coplayer') { C.player = v; C.msg = ''; drawCo(); }
-    else if (k === 'cokind') { C.kind = v; C.msg = ''; drawCo(); }
     else if (k === 'costart' && coReady()) coStart();
     else if (k === 'costop') { C.busy = true; C.msg = ''; drawCo(); act(post('costop', { id: Number(v) })).then(function () { C.err = false; }, function (x) { C.err = true; C.msg = x.message; }).then(function () { C.busy = false; drawCo(); }); }
     else if (k === 'cancel') { b.disabled = true; act(post('cancel', { id: Number(v) })).then(function (j) { st.msg = j.error || ''; st.err = !!j.error; }, function (x) { st.msg = x.message; st.err = true; }).then(function () { var l = document.getElementById('prodlist'); if (l) l._h = ''; drawForm(); drawList(); }); }
