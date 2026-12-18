@@ -2182,6 +2182,27 @@ table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
 .prod-x { all: unset; box-sizing: border-box; min-height: 44px; padding: 0 16px 0 0; line-height: 44px; color: var(--amber); font-size: 14px; cursor: pointer; }
 .prod-x:focus-visible, .prod-n summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
+/* Co-producer (Dec 18): the card on Admin > Producer, and the top of the player's page (Press > Producer) */
+.prod-by { font-style: normal; font-weight: 400; font-size: 13px; color: var(--muted); }
+.card.co-card { margin-top: 12px; padding: 14px 16px; }
+.co-now { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0 12px; }
+.co-now b { font-size: 20px; color: var(--ink); overflow-wrap: anywhere; }
+.co-now span { font-size: 14px; color: var(--muted); text-align: right; }
+.co-now.on span { color: var(--amber); font-weight: 600; }
+.pin-hint.co-hint { margin: 4px 0 12px; text-align: left; }
+.co-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.co-two.one { grid-template-columns: minmax(0, 1fr); }
+.co-two button { all: unset; box-sizing: border-box; min-height: 48px; line-height: 48px; text-align: center; border-radius: 12px; font-size: 15px; font-weight: 700; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line2); cursor: pointer; }
+.co-two button:disabled { opacity: .4; cursor: default; }
+.co-two button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.co-card .msg-go { margin: 12px 0 8px; }
+.co-card .esw-msg:empty { display: none; }
+.card.co-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 12px; }
+.co-top b { display: block; font-size: 17px; color: var(--ink); }
+.co-top small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.co-top span { flex: none; max-width: 45%; font-size: 14px; font-weight: 700; color: var(--amber); text-align: right; }
+.co-top span.over { color: var(--muted); }
+
 /* ---- Admin > Interview (Dec 17) ---- */
 .esw-all.iv-n { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 14px; }
 .iv-who { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 22px; font-weight: 700; color: var(--ink); }
