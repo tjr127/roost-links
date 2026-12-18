@@ -36,9 +36,9 @@
     var i = iv();
     return '<div class="card esw msg"><div id="ivlive" aria-live="polite"></div><div class="msg-k">Who is on the mic</div><div id="ivpk"></div>' +
       '<label class="msg-k" for="ivtopic">What should she ask about? (optional)</label><input id="ivtopic" class="msg-in" maxlength="300" autocomplete="off" placeholder="e.g. the 8 on the 11th" value="' + e(st.topic) + '">' +
-      '<div class="msg-k">Questions</div><div class="esw-all iv-n">' + [2, 3, 4, 5].map(function (n) { return '<button type="button" class="tog" data-iv="n" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div>' +
+      '<div class="msg-k">Questions</div><div class="esw-all iv-n">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="tog" data-iv="n" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="en-save msg-go" id="ivgo" data-iv="start"></button>' +
-      '<div class="pin-hint">Clip on one lapel mic and switch it on. Everyone else stays quiet while he answers. The booth saves his words, not the recording.</div><div class="esw-msg" id="ivmsg" role="status"></div></div>' +
+      '<div class="pin-hint">During a round, pick 1 or 2 and a man who isn\'t up soon: the next shot ends the interview. Clip on one lapel mic and switch it on. Everyone else stays quiet while he answers. The booth saves his words, not the recording.</div><div class="esw-msg" id="ivmsg" role="status"></div></div>' +
       (i ? '<div class="card iv-last"><div class="bbb-sh">Last interview: ' + e(i.player) + '</div><div class="iv-end ' + e(i.state) + '">' + e((END[i.state] || i.state) + (i.note ? '. ' + i.note : '')) + '</div>' + turns(i) + '</div>' : '');
   }
   function liveHtml() {

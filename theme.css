@@ -2183,7 +2183,7 @@ table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
 .prod-x:focus-visible, .prod-n summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
 /* ---- Admin > Interview (Dec 17) ---- */
-.esw-all.iv-n { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 14px; }
+.esw-all.iv-n { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 14px; }
 .iv-who { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 22px; font-weight: 700; color: var(--ink); }
 .iv-who span { font-size: 13px; font-weight: 400; color: var(--muted); }
 .iv-ph { margin: 12px 0; padding: 14px; border-radius: 12px; background: var(--card2); }
