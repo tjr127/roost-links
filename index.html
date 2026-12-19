@@ -230,7 +230,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=228">
-<link rel="stylesheet" href="theme.css?v=258">
+<link rel="stylesheet" href="theme.css?v=259">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
@@ -1073,7 +1073,8 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
 
   // One player's full scorecard: Stats > Scorecards, and the drawer under a name on Nightly > Individual (Dec 19).
   // useNight = '' for tonight's live card, else the posted night it came from. scrC = the night, when one card is a whole team's.
-  function scorecardHtml(p, useNight, scrC) {
+  // inRow = the drawer: the row above already shows the totals, and the table has the penalty and mulligan totals (Ty, Dec 19).
+  function scorecardHtml(p, useNight, scrC, inRow) {
     var front = p.holes.filter(function (h) { return h.hole <= 9; });
     var back = p.holes.filter(function (h) { return h.hole >= 10; });
     var played = p.holes.filter(function (h) { return h.g !== ''; }).length;
@@ -1092,13 +1093,13 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (putts === '' && p.puttsTotal !== undefined) putts = p.puttsTotal;
     var ty = useNight ? p.tee : teeOf(p.tees), yv = ty && ty.holes ? ty.holes : null;
 
-    var html = '<div class="card sc-sum">' +
+    var html = (inRow ? '' : '<div class="card sc-sum">' +
       '<div><div class="v">' + tpHtml(tq.played ? tq.sg - tq.pg : null, sum(p.holes, 'g'), tq.played >= tq.holes) + '</div><div class="k">Gross</div></div>' +
       '<div><div class="v">' + tpHtml(tq.nn ? tq.sn - tq.pn : null, sum(p.holes, 'n'), tq.played >= tq.holes) + '</div><div class="k">Net</div></div>' +
       (noStbf ? '' : '<div><div class="v">' + esc(sum(p.holes, 'p')) + '</div><div class="k">Stableford</div></div>') +
       '<div><div class="v">' + esc(putts) + '</div><div class="k">Putts</div></div>' +
-      '<div><div class="v">' + status + '</div><div class="k">Thru</div></div></div>' +
-      (scrC ? '<div class="sc-meta">Team handicap ' + esc(p.thc !== undefined ? p.thc : p.hcp) + ' · one ball per team</div>' : '<div class="sc-meta">' + (p.tees ? esc(p.tees) + ' tees' + (ty ? (ty.color ? ' (' + esc(ty.color) + ')' : '') + (ty.yards ? ' · ' + yds(ty.yards) + ' yds' : '') : '') : '') + (p.hcp !== '' ? ' · Course handicap ' + esc(p.hcp) + (ncf && ncf.hcp !== 'gross' && ncf.allow && ncf.allow < 1 ? ' (' + Math.round(ncf.allow * 100) + '%)' : '') : '') + (sum(p.holes, 'pen') ? ' · Penalties ' + esc(sum(p.holes, 'pen')) : '') + (sum(p.holes, 'm') ? ' · Mulligans ' + esc(sum(p.holes, 'm')) : '') + '</div>');
+      '<div><div class="v">' + status + '</div><div class="k">Thru</div></div></div>') +
+      (scrC ? '<div class="sc-meta">Team handicap ' + esc(p.thc !== undefined ? p.thc : p.hcp) + ' · one ball per team</div>' : '<div class="sc-meta">' + (p.tees ? esc(p.tees) + ' tees' + (ty ? (ty.color ? ' (' + esc(ty.color) + ')' : '') + (ty.yards ? ' · ' + yds(ty.yards) + ' yds' : '') : '') : '') + (p.hcp !== '' ? ' · Course handicap ' + esc(p.hcp) + (ncf && ncf.hcp !== 'gross' && ncf.allow && ncf.allow < 1 ? ' (' + Math.round(ncf.allow * 100) + '%)' : '') : '') + (!inRow && sum(p.holes, 'pen') ? ' · Penalties ' + esc(sum(p.holes, 'pen')) : '') + (!inRow && sum(p.holes, 'm') ? ' · Mulligans ' + esc(sum(p.holes, 'm')) : '') + '</div>');
     if (scrC) yv = null;   // partners can be on different tees
 
     if (front.length && back.length) {
@@ -1126,7 +1127,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     // A posted night shows the saved card (same as Stats > Scorecards); tonight shows the live one.
     var from = night || (data && data.posted) || '', list = from ? pastCards(from) : (data && data.cards) || [], c = find(list);
     if (!c && !night && list) { from = ''; c = find(data && data.cards); }
-    var inner = c && (c.holes || []).length ? scorecardHtml(c, from, null) : '<div class="fld-w">' + (list ? (from && past.cards[from] && past.cards[from].err ? 'Couldn\'t load the scorecard. Try again in a moment.' : 'No scorecard for ' + esc(name)) : 'Loading the scorecard…') + '</div>';
+    var inner = c && (c.holes || []).length ? scorecardHtml(c, from, null, true) : '<div class="fld-w">' + (list ? (from && past.cards[from] && past.cards[from].err ? 'Couldn\'t load the scorecard. Try again in a moment.' : 'No scorecard for ' + esc(name)) : 'Loading the scorecard…') + '</div>';
     return '<tr class="fld-d' + (fldJust === fldKey(night, name) ? ' fx-just' : '') + '"><td colspan="' + cols + '"><div class="fld-dw"><div class="fld-di">' + inner + '</div></div></td></tr>';
   }
   function fldTap(ev) {

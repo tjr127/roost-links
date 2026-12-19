@@ -2249,11 +2249,11 @@ table.fld tr.fld-d > td { padding: 0 !important; border-top: 0; background: rgba
 table.fld .fld-d table.sc td:nth-child(n) { padding: 6px 0; }
 table.fld .fld-d table.sc td.rl:nth-child(n) { padding-left: 8px; }
 table.fld + .tleg { margin: 8px 12px 12px; }
-.fld-d .sc-sum { padding: 10px 6px; gap: 4px; }
-.fld-d .sc-sum div { min-width: 0; }
-.fld-d .sc-sum > div { flex: 1 1 auto; }
-.fld-d .sc-sum .v { font-size: 20px; line-height: 1.15; }
-.fld-d .sc-sum .k { letter-spacing: 0; }
-.fld-d .sc-sum .tpt { display: block; font-size: 13px; line-height: 1.2; margin: 0; }
-.fld-d .sc-meta { margin: 0 14px 8px; }
+.sc-sum { padding: 10px 6px; gap: 4px; }
+.sc-sum div { min-width: 0; }
+.sc-sum > div { flex: 1 1 auto; }
+.sc-sum .v { font-size: 20px; line-height: 1.15; }
+.sc-sum .k { letter-spacing: 0; }
+.sc-sum .tpt { display: block; font-size: 13px; line-height: 1.2; margin: 0; }
+.fld-d .sc-meta { margin: 2px 14px 8px; }
 .fld-d .legend.tall-k { margin: 6px 14px 14px; justify-content: flex-start; row-gap: 6px; }
