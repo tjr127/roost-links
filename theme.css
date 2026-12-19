@@ -2278,3 +2278,12 @@ table.fld th { font-size: 12px !important; letter-spacing: -.35px !important; pa
 .gb-bc > .gb-k { letter-spacing: 0; white-space: nowrap; }
 .gs-r .gb-n { width: 40%; }
 table.ern-t th { padding-top: 0; padding-bottom: 0; }
+.en-clear { min-height: 44px; padding: 0 12px; }
+table.ern-t td, table.ern-t td button { height: 44px; }
+.bbba-p select, #enter select, .hio-quick button { min-height: 44px; }
+.bbb-sw::before { content: ''; position: absolute; inset: -7px 0; }
+@media (max-width: 375px) {
+  #matches .match:not(.open) .ow { letter-spacing: 0; white-space: normal; }
+  .gs-r .gb-n small, .ern-gdp small { font-size: 12px; }
+  .ps-t th, .sx-t th, table.stt th { letter-spacing: -.35px !important; }
+}
