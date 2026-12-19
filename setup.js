@@ -72,16 +72,20 @@
   function num(v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); }
   function roster() { var en = D().entry; return (en && en.players ? en.players : []).map(function (p) { return { name: p.name, guest: !!p.guest }; }); }
   function scoresIn() { return (D().cards || []).some(function (c) { return (c.holes || []).some(function (h) { return String(h.g) !== ''; }); }); }
+  // Dec 19: the feed's course handicaps are for the holes on Tonight now. Picking other holes here scales them (an estimate;
+  // the sheet works out the real ones on save).
+  function holesOf(n) { return n === '18' ? 18 : isSixHole(n) ? 6 : 9; }
+  function holeScale() { var was = String((D().handicaps || {}).nine || ''); return !S || !was || was === S.nine ? 1 : holesOf(S.nine) / holesOf(was); }
   function chOf(p) {
     var hp = ((D().handicaps || {}).players || []).filter(function (x) { return x.name === p; })[0];
-    if (hp && num(hp.ch) !== null) return num(hp.ch);
+    if (hp && num(hp.ch) !== null) return Math.round(num(hp.ch) * holeScale());
     return null;
   }
 
   // Dec 4 (Ty), built Dec 19: quick six-hole rounds. They never count toward handicaps (the sheet needs 9 holes).
   // The server has to know the sixes first (it would quietly keep the old holes), so they stay "Coming soon" until
   // the board feed says sixHoles: true.
-  var SIXES = [['Front 6', 'Holes 1\u20136'], ['Middle 6', 'Holes 7\u201312'], ['Back 6', 'Holes 13\u201318']];
+  var SIXES = [['Front 6', '1\u20136'], ['Middle 6', '7\u201312'], ['Back 6', '13\u201318']];
   var NINES = ['Front', 'Back', '18'].concat(SIXES.map(function (x) { return x[0]; }));
   function sixReady() { return D().sixHoles === true; }
   function fresh() {
@@ -179,7 +183,7 @@
   }
   // Dec 5: ASS lineup header: the pair's alt shot and scramble handicaps and each man's shamble strokes (18-hole numbers).
   // ASS plays off the scorecard's course handicap (Tonight column D), same as ass.js.
-  function cardCh(p) { var c = (D().cards || []).filter(function (x) { return x.name === p; })[0]; return c && num(c.hcp) !== null ? num(c.hcp) : chOf(p); }
+  function cardCh(p) { var c = (D().cards || []).filter(function (x) { return x.name === p; })[0]; return c && num(c.hcp) !== null ? Math.round(num(c.hcp) * holeScale()) : chOf(p); }
   function assHcLine(ps) {
     if (ps.length !== 2) return '';
     var a = cardCh(ps[0]) || 0, b = cardCh(ps[1]) || 0, lo = Math.min(a, b), hi = Math.max(a, b);
@@ -368,6 +372,7 @@
       }).join('') +
       '<div class="su-row2"><button type="button" class="su-btn2" data-su="shuffle">Shuffle</button><button type="button" class="su-btn2" data-su="balance">Balance for me</button></div>' +
       (S.ghost ? '<div class="su-fine">\ud83d\udc7b The ghost is ' + (S.ghostWhen === 'end' ? 'spun for after the round' : 'drawn when you save') + ', from the players who aren\u2019t on his team. His number here (?) is counted as the field\u2019s average for balancing.</div>' : '') +
+      (holeScale() !== 1 ? '<div class="su-fine">You changed the number of holes, so these handicaps are estimates. The sheet works out the real ones when you save.</div>' : '') +
       '<div class="su-fine">Tap a player to move him to the next team. ' + (c.fmt === 'ass' ? 'Each man’s number is his own course handicap. The card shows the pair’s 18-hole handicaps; each six gets a third.' : oneBallFmt(c.fmt) ? 'Each man’s number is his own course handicap; the team plays off the HDCP on its card.' : 'Handicaps shown are the strokes he gets tonight.') + '</div>';
   }
 
