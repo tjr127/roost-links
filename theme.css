@@ -2293,3 +2293,21 @@ table.fld.bbb th { letter-spacing: -.6px !important; } table.fld.bbb th:last-chi
 @media (max-width: 375px) { table.fld.bbb th { font-size: 11px !important; } }
 table.sc tr.yds td { font-size: 11px; } table.sc td.rl, table.sc .rl { letter-spacing: 0; }
 .gb-ch { flex-wrap: wrap; }
+
+/* Dec 19: polish. One look for a selected switch (amber outline on a tint); solid amber stays for the bottom bar, main buttons and tee time picks. */
+.sx-tabs button.on, #schedule .sd-seg button.on, .ass-tabs button.on, .sx-chips button.on { background: rgba(245,177,60,.16); color: var(--amber); border-color: transparent; box-shadow: inset 0 0 0 1px rgba(245,177,60,.5); font-weight: 700; }
+.seg2 button.on, .esw-all .tog.on { color: var(--amber); box-shadow: inset 0 0 0 1px rgba(245,177,60,.5); }
+.sx-tabs button[data-sxcat="sg"]:not(.on) { color: var(--ink); }
+.ass-tabs button { box-sizing: border-box; min-height: 44px; line-height: 32px; }
+/* Info notes: a full 44px row to tap, closed or open */
+.fine:not(.open) { display: block; height: 44px; line-height: 44px; white-space: nowrap; text-overflow: ellipsis; margin-top: 0; margin-bottom: 0 !important; padding-top: 0; padding-bottom: 0 !important; }
+.fine.open { padding-top: 12px; padding-bottom: 12px !important; }
+.fine::before { content: "\24D8"; margin-right: 6px; }
+.fine-t { min-height: 44px; }
+/* Admin button: "!" when something needs you */
+.adm-btn i { top: -4px; right: -4px; width: 18px; height: 18px; box-sizing: border-box; color: #101412; font: 700 12px/14px Inter, sans-serif; text-align: center; }
+.ah-ask { padding: 14px; margin-top: 8px; border: 1px solid rgba(245,177,60,.5); }
+.ah-ask b { display: block; font: 700 16px var(--num), sans-serif; } .ah-ask small { display: block; font-size: 13px; color: var(--muted); margin: 3px 0 12px; line-height: 1.4; }
+.ah-ask > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ah-ask button { min-height: 48px; border-radius: 12px; border: 1px solid var(--line2); background: var(--card2); color: var(--ink); font: 600 15px Inter, sans-serif; cursor: pointer; }
+.ah-ask button.go { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); font-weight: 700; }

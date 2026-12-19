@@ -9,7 +9,7 @@
   function isAdmin() { var a = window.RL && RL.user(); return !!(a && a.admin); }
   function ic(d) { return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
   var TITLES = { adminenter: 'Enter scores', adminsched: 'Tee times', adminmsg: 'Message', adminctp: 'Closest to the Pin', adminbbb: 'Garbage', adminhio: 'Hole in One Fund', adminsetup: 'Night setup', adminproducer: 'Producer', admininterview: 'Interview' };
-  var SLIDERS = '<path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>';
+  var CLIP = '<rect x="5" y="4.500" width="14" height="16.500" rx="2"/><path d="M9 4.500V3h6v1.500a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/><path d="M9 11h6"/><path d="M9 15.500h4"/>';   // Dec 19: was sliders, which read as "filters"
   var ICON = {
     adminsched: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     adminenter: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
@@ -46,7 +46,7 @@
     try { ti = window.teeAdminInfo && teeAdminInfo(); } catch (x) {}
     if (ti && !ti.confirmed && !ti.casual && ti.state !== 'before' && ti.early + ti.late > 0) {
       out.push({ k: 'Groups aren\'t confirmed yet',
-        s: 'Early ' + ti.early + ' · Late ' + ti.late + '.' + (ti.state === 'open' && ti.auto ? ' Confirms on its own at ' + ti.auto + '.' : ''),
+        s: 'Early ' + ti.early + ' · Late ' + ti.late + (ti.none && ti.early + ti.late > ti.inn ? ', counting ' + (ti.early + ti.late - ti.inn) + ' with no answer yet' : '') + '.' + (ti.state === 'open' && ti.auto ? ' Confirms on its own at ' + ti.auto + '.' : ''),
         btn: 'Review groups', attr: 'data-gotab="adminsched" data-ttview="groups"' });
     }
     return out;
@@ -60,7 +60,7 @@
         if (!ti) return 'No upcoming league night';
         if (ti.confirmed) return 'Groups confirmed · Early ' + ti.early + ' · Late ' + ti.late;
         if (ti.state === 'before') return 'Sign-up opens ' + ti.opens;
-        return ti.inn + ' in · ' + ti.out + ' can\'t play · ' + (ti.none ? ti.none + ' waiting' : 'nobody waiting');
+        return ti.inn + ' playing' + (ti.out ? ' · ' + ti.out + ' can\'t play' : '') + ' · ' + (ti.none ? ti.none + (ti.none === 1 ? ' hasn\'t' : ' haven\'t') + ' answered' : 'everyone answered');
       }
       if (tab === 'adminenter') {
         var en = d.entry, pl = en && en.players ? en.players.filter(function (p) { return !p.admin; }) : [];
@@ -105,16 +105,25 @@
 
   // ---- Cursed putts switch (Dec 4, 2026): a GSPro auto-putt 3-putt can secretly become a 4- or 5-putt while this is on. ----
   // Stays how Ty leaves it. The server adds the strokes; the sim PC's score agent and the booth read this same switch.
-  var cz = { pend: null, err: '', busy: false };
+  var cz = { pend: null, err: '', busy: false, ask: false };   // ask = Dec 19: one more tap to confirm, so a stray thumb can't change it
   function cursedOn(d) { return cz.pend !== null ? cz.pend : !!(d.cursed && d.cursed.on); }
   function cursedRow(d) {
     var on = cursedOn(d);
+    if (cz.ask) return '<div class="card ah-ask" role="group" aria-label="Cursed putts"><b>Turn cursed putts ' + (on ? 'off' : 'on') + '?</b>' +
+      '<small>' + (on ? 'Putts will count as GSPro shows them.' : 'An auto-putt 3-putt can become a 4- or 5-putt, for scores and money.') + '</small>' +
+      '<div><button type="button" data-cz="no">Leave it ' + (on ? 'on' : 'off') + '</button><button type="button" class="go" data-cz="yes">Turn ' + (on ? 'off' : 'on') + '</button></div></div>';
     return '<div class="ah-row ah-cz"><span class="ah-ic" aria-hidden="true">\uD83D\uDC80</span>' +
       '<span class="ah-t"><b>Cursed putts</b><small>' + e(cz.err || (on ? 'On · an auto-putt 3-putt can become a 4- or 5-putt' : 'Off · putts count as GSPro shows them')) + '</small></span>' +
       '<button type="button" class="bbb-sw' + (on ? ' on' : '') + '" id="czsw" role="switch" aria-checked="' + on + '" aria-label="Cursed putts"' + (cz.busy ? ' disabled' : '') + '><span></span></button></div>';
   }
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest && ev.target.closest('#czsw'); if (!b || cz.busy || !isAdmin()) return;
+    var b = ev.target.closest && ev.target.closest('#czsw, [data-cz]'); if (!b || cz.busy || !isAdmin()) return;
+    if (b.id === 'czsw' || b.getAttribute('data-cz') === 'no') {
+      cz.ask = b.id === 'czsw'; cz.err = ''; renderAdminHome();
+      var f = document.querySelector(cz.ask ? '[data-cz="no"]' : '#czsw'); if (f) f.focus({ preventScroll: true });
+      return;
+    }
+    cz.ask = false;
     var a = RL.user(), want = !cursedOn(window.data || {});
     cz.pend = want; cz.err = ''; cz.busy = true; renderAdminHome();
     RL.post({ action: 'cursed', token: a && a.token, on: want }, { ms: 20000, tries: 1 }).then(function (j) {
@@ -132,7 +141,7 @@
     if (!b) {
       b = document.createElement('button');
       b.type = 'button'; b.id = 'admbtn'; b.className = 'adm-btn hide'; b.setAttribute('data-gotab', 'admin');
-      b.innerHTML = ic(SLIDERS) + '<i></i>';
+      b.innerHTML = ic(CLIP) + '<i>!</i>';
       hdr.appendChild(b);
     }
     var adm = isAdmin(), n = adm ? needs().length : 0;
@@ -146,7 +155,7 @@
 
   // Called by showTab on every tab change.
   window.adminShown = function (tab, grp) {
-    cur = grp === 'admin' ? tab : '';
+    cur = grp === 'admin' ? tab : ''; cz.ask = false;
     document.body.classList.toggle('adm', !!cur);
     var bar = document.getElementById('admbar'), sub = !!cur && tab !== 'adminhome';
     if (bar) { bar.classList.toggle('hide', !sub); if (sub) document.getElementById('admbart').textContent = TITLES[tab] || 'Admin'; }

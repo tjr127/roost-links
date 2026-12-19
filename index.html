@@ -230,7 +230,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=261">
+<link rel="stylesheet" href="theme.css?v=262">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
@@ -387,7 +387,7 @@ function ghostMark(d) {
 function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name : ''); }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function thr(t, who) { return t ? '<div class="thr' + (t === 'F' ? ' f' : '') + '"' + (who ? ' data-fxstate="fin|' + esc(who) + '" data-v="' + (t === 'F' ? 1 : 0) + '"' : '') + '>' + esc(t === 'F' ? 'Finished' : /^(Thru )?0$/.test(String(t)) ? 'Not started' : t) + '</div>' : ''; }
+  function thr(t, who, won) { return t ? '<div class="thr' + (t === 'F' ? ' f' : '') + '"' + (who ? ' data-fxstate="fin|' + esc(who) + '" data-v="' + (t === 'F' ? 1 : 0) + '"' : '') + '>' + esc(won ? 'Won' : t === 'F' ? 'Finished' : /^(Thru )?0$/.test(String(t)) ? 'Not started' : t) + '</div>' : ''; }
   function num(s) { var n = parseFloat(s); return isNaN(n) ? null : n; }
   // Payouts (Ty, Nov 14). Regular season: by standings place; players tied on points share the combined pot of the places they cover.
   var SEASON_PAY = [180, 130, 80], PLAYOFF_PAY = [210, 150, 90];
@@ -457,6 +457,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     document.querySelectorAll('nav.tabbar button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === tab || x.dataset.tab === grp); });
     document.querySelectorAll('nav.subnav').forEach(function (n) { n.classList.toggle('hide', n.dataset.for !== grp); });
     document.querySelectorAll('nav.subnav button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === tab); });
+    document.querySelectorAll('nav.tabbar button, nav.subnav button').forEach(function (x) { if (x.classList.contains('on')) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     document.querySelectorAll('main section').forEach(function (s) { s.classList.toggle('hide', show.indexOf(s.id) < 0); });
     // Nov 24: the page name sits under "Roost Golf" in the header (Ty's names).
     var pgn = { board: 'Nightly Leaderboard', stand: 'Season Standings', schedule: 'Schedule', scores: 'Scores & Stats', news: 'Press Box', admin: 'Admin' }[grp || tab] || '';
@@ -468,7 +469,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (grp === 'board' && !auto && data) store('boardPick', JSON.stringify({ n: data.title, t: tab }));
     if (grp === 'scores') store('scoresTab', tab);
     if (grp === 'admin') store('adminTab', tab);
-    if (grp === 'news') { store('newsTab', tab); if (window.bellPressSeen) bellPressSeen(); }   // Nov 27: opening Press clears the bell
+    if (grp === 'news') { store('newsTab', tab); if (window.bellPressSeen) bellPressSeen(tab); }   // Nov 27: opening Press clears the bell
     if (grp === 'stand') store('standTab', tab);
     var tbOn = document.querySelector('nav.tabbar button.on'); if (tbOn && tbOn.scrollIntoView) try { tbOn.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
     var wasAdminEnter = window.ADMIN_ENTER, wasTeeAdmin = window.TEE_ADMIN;
@@ -697,7 +698,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       };
       var lab = function (n) { var w = where(n), c = G.choice(n); return w === 'E' ? 'Early' : w === 'L' ? 'Late' : c === 'Out' ? 'can\'t play' : G.final ? 'not playing' : 'no answer'; };
       html += block('Early', G.times.Early, G.early, inE) + block('Late', G.times.Late, G.late, inL);
-      if (rest.length) html += '<div class="sd-gh"><b>' + (rest.every(function (m) { return where(m.a.name) && where(m.b.name); }) ? 'Split across groups' : 'Not placed yet') + '</b><span class="tt-n">' + rest.length + '</span></div>' +
+      if (rest.length) html += '<div class="sd-gh"><b>' + (rest.every(function (m) { return where(m.a.name) && where(m.b.name); }) ? 'One early, one late' : 'Not placed yet') + '</b><span class="tt-n">' + rest.length + '</span></div>' +
         mineFirst(rest).map(function (m) { return row(m, [lab(m.a.name), lab(m.b.name)]); }).join('');
       capR = G.final ? '<span class="sd-st ok">Groups set</span>' : '<span class="sd-st">Not final yet</span>';
     } else {
@@ -1706,7 +1707,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   }
   function renderHcp() {
     var h = (data && data.handicaps) || { players: [] };
-    document.querySelectorAll('[data-hv]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-hv') === hcView); });
+    document.querySelectorAll('[data-hv]').forEach(function (b) { var on = b.getAttribute('data-hv') === hcView; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     document.getElementById('hcppick').classList.toggle('hide', hcView === 'all');
     if (hcView === 'all') { renderHcpAll(h); return; }
     var list = h.players || [];
@@ -2927,13 +2928,13 @@ function renderField() {
       var la = a !== null && b !== null && a > b, lb = a !== null && b !== null && b > a;
       var fin = x.aThru === 'F' && x.bThru === 'F', mk = x.a + '|' + x.b;
       return '<div class="card match' + (w.mine ? '' : ' mine') + (fin ? ' done' : '') + (h2hOpen[mk] ? ' open' : '') + '" data-mk="' + esc(mk) + '" data-fxstate="done|' + esc(mk) + '" data-v="' + (fin ? 1 : 0) + '" role="button" tabindex="0" aria-expanded="' + !!h2hOpen[mk] + '">' +
-        '<div class="name' + (fin && la ? ' won' : '') + '">' + pn(x.a) + thr(x.aThru, x.a) + (x.aStrokes ? '<div class="stk">' + esc(x.aStrokes) + '</div>' : '') + '</div>' +
+        '<div class="name' + (fin && la ? ' won' : '') + '">' + pn(x.a) + thr(x.aThru, x.a, fin && la) + (x.aStrokes ? '<div class="stk">' + esc(x.aStrokes) + '</div>' : '') + '</div>' +
         '<div class="mid"><div class="scores">' +
         '<div class="pts' + (la ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|a">' + esc(x.ap || '–') + '</div>' +
         '<div class="vs">vs</div>' +
         '<div class="pts' + (lb ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|b">' + esc(x.bp || '–') + '</div>' +
         '</div>' + (x.oneWay ? '<div class="ow">Counts for ' + esc(x.a) + ' only</div>' : '') + '</div>' +
-        '<div class="name r' + (fin && lb ? ' won' : '') + '">' + pn(x.b, true) + thr(x.bThru, x.b) + (x.bStrokes ? '<div class="stk">' + esc(x.bStrokes) + '</div>' : '') + '</div>' +
+        '<div class="name r' + (fin && lb ? ' won' : '') + '">' + pn(x.b, true) + thr(x.bThru, x.b, fin && lb) + (x.bStrokes ? '<div class="stk">' + esc(x.bStrokes) + '</div>' : '') + '</div>' +
         (x.even ? '<div class="thru">Even: no strokes</div>' : '') +
         (window.matchStory ? window.matchStory(x) : '') +
         '</div>';
@@ -3156,7 +3157,7 @@ function renderField() {
 </script>
 <script src="tee.js?v=229"></script>
 <script src="settings.js?v=228"></script>
-<script src="admin.js?v=251"></script>
+<script src="admin.js?v=262"></script>
 <script src="flip.js?v=228"></script>
 <script src="match.js?v=228"></script>
 <script src="msg.js?v=228"></script>
@@ -3174,7 +3175,7 @@ function renderField() {
 <script src="interview.js?v=255"></script>
 <script src="setup.js?v=228"></script>
 <script src="earnings.js?v=242"></script>
-<script src="notif.js?v=228"></script>
+<script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.
   (function () {

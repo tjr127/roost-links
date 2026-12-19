@@ -2,7 +2,7 @@
  * Notification bell (Nov 27, 2026): a bell in the header just right of the sign-in chip, signed-in players only.
  * - The list is the same alerts and messages the Press tab shows (d.news): the latest night's results plus the last
  *   3 days of announcements, filtered to the ones meant for you. Newest first.
- * - Unread = sent after you last opened the bell or the Press tab (localStorage 'bellSeen:<name>', a timestamp).
+ * - Unread = sent after you last opened the bell (localStorage 'bellSeen:<name>', a timestamp) or that Press page.
  *   A phone that has never opened it counts everything currently in the list.
  * - Badge: coral count, "9+" above 9, hidden at 0. Opening the bell clears the count; the unread ones keep their
  *   amber dot until the panel closes or "Mark all read". Tapping an item opens it on the Press tab.
@@ -26,7 +26,9 @@
     var ann = (n.announce || []).filter(function (m) { return !m.to || m.to.indexOf(who) >= 0; }).map(function (m) { return { m: m, tab: 'newsann' }; });
     return res.concat(ann).sort(function (a, b) { return tsOf(b.m) - tsOf(a.m); });
   }
-  function unread() { var s = seen(); return items().filter(function (x) { return tsOf(x.m) > s; }).length; }
+  function unread() { var s = seen(); return items().filter(function (x) { return tsOf(x.m) > Math.max(s, tabSeen(x.tab)); }).length; }
+  // Dec 19: opening Press > Results only clears the results, Announcements only the messages, Bios nothing.
+  function tabSeen(tab) { try { return Number(localStorage.getItem(key() + ':' + tab) || 0); } catch (x) { return 0; } }
 
   function ago(t) {
     if (!t) return '';
@@ -93,7 +95,7 @@
   function show() {
     build(); if (!me()) return;
     var s = seen(), list = items(); fresh = {};
-    list.forEach(function (x) { if (tsOf(x.m) > s) fresh[idOf(x.m)] = 1; });
+    list.forEach(function (x) { if (tsOf(x.m) > Math.max(s, tabSeen(x.tab))) fresh[idOf(x.m)] = 1; });
     markSeen(list);
     draw(); place();
     panel.classList.remove('hide'); dim.classList.remove('hide');
@@ -129,6 +131,11 @@
     if (open) draw();
     if (was === on && window.updateHeaderChip) updateHeaderChip();   // bell appeared or went away: re-place the chip
   };
-  window.bellPressSeen = function () { if (me()) markSeen(); };
+  window.bellPressSeen = function (tab) {
+    if (!me()) return;
+    var top = 0; items().forEach(function (x) { if (x.tab === tab) top = Math.max(top, tsOf(x.m)); });
+    if (top > tabSeen(tab)) try { localStorage.setItem(key() + ':' + tab, String(top)); } catch (x) {}
+    badge();
+  };
   window.addEventListener('resize', function () { if (open) place(); });
 })();
