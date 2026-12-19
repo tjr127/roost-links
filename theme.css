@@ -2311,3 +2311,4 @@ table.sc tr.yds td { font-size: 11px; } table.sc td.rl, table.sc .rl { letter-sp
 .ah-ask > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ah-ask button { min-height: 48px; border-radius: 12px; border: 1px solid var(--line2); background: var(--card2); color: var(--ink); font: 600 15px Inter, sans-serif; cursor: pointer; }
 .ah-ask button.go { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); font-weight: 700; }
+#matches .match.done .name:not(.won) .thr { color: var(--muted); }
