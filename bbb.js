@@ -353,7 +353,7 @@
         '<span class="gs-w"><b>' + e(nm.day) + '</b>' + (nm.course ? '<em>' + e(nm.course) + '</em>' : '') + '<small>' + sub + '</small></span>' +
         '<span class="gs-pay">' + (win ? '<b>' + e((win)) + '</b><span>+$' + x.pot + '</span>' : '<b>Tie</b><span>$' + x.pot + ' carried</span>') + '</span></button>' + (isOpen ? nightHoles(x) : '');
     }).join('');
-    el.innerHTML = lead + '<div class="card gb-c"><div class="gb-ch"><span class="bbb-sh">Season points</span><span class="gb-leg"><i class="gd fo"></i>F-Out <i class="gd ct"></i>CTP <i class="gd lp"></i>L-Putt</span></div>' + list + '</div>' +
+    el.innerHTML = lead + '<div class="card gb-c"><div class="gb-ch"><span class="bbb-sh">Season points</span><span class="gb-leg"><i class="gd fo"></i>F-Out <i class="gd ct"></i>CTP <i class="gd lp"></i>L-Putt' + (/class="nb"/.test(list) ? ' <i class="gd nb"></i>Bonus' : '') + '</span></div>' + list + '</div>' +
       (carry ? '<div class="gb-st"><span>Pot carried to the next Garbage night</span><span><b>$' + carry + '</b></span></div>' : '') +
       '<div class="gb-h">Nights</div>' + nights + '<div class="ern-note">Money under each name is winnings minus $1 for every night played. Tap a night to see who won each hole.</div>' + RULES;
   }

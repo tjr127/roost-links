@@ -2292,3 +2292,4 @@ table.fld.bbb th { letter-spacing: -.6px !important; } table.fld.bbb th:last-chi
 #hcp .fhead { margin-bottom: 8px; }
 @media (max-width: 375px) { table.fld.bbb th { font-size: 11px !important; } }
 table.sc tr.yds td { font-size: 11px; } table.sc td.rl, table.sc .rl { letter-spacing: 0; }
+.gb-ch { flex-wrap: wrap; }
