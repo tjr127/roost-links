@@ -78,12 +78,18 @@
     return null;
   }
 
+  // Dec 4 (Ty), built Dec 19: quick six-hole rounds. They never count toward handicaps (the sheet needs 9 holes).
+  // The server has to know the sixes first (it would quietly keep the old holes), so they stay "Coming soon" until
+  // the board feed says sixHoles: true.
+  var SIXES = [['Front 6', 'Holes 1\u20136'], ['Middle 6', 'Holes 7\u201312'], ['Back 6', 'Holes 13\u201318']];
+  var NINES = ['Front', 'Back', '18'].concat(SIXES.map(function (x) { return x[0]; }));
+  function sixReady() { return D().sixHoles === true; }
   function fresh() {
     var d = D(), cfg = d.night || null, sel = {};
     (d.cards || []).forEach(function (c) { sel[c.name] = 1; });
     var nine = String((d.handicaps || {}).nine || '18');
     S = {
-      step: 0, sel: sel, nine: ['Front', 'Back', '18'].indexOf(nine) >= 0 ? nine : '18',
+      step: 0, sel: sel, nine: NINES.indexOf(nine) >= 0 ? nine : '18',
       fmt: cfg ? cfg.fmt : 'own', hcp: cfg ? cfg.hcp : 'net',
       allow: { own: 100, sha: 85, scr: 100, alt: 50, ass: 85 },   // ass = its shamble %
       sides: cfg ? cfg.sides : 'fixed', split: 0, game: cfg && cfg.game ? cfg.game : 'Min', more: false,
@@ -221,6 +227,8 @@
       (S.ghost ? '<div class="su-row2">' + opt('gwhen:start', 'Drawn at the start', 'Picked when you save', S.ghostWhen !== 'end') + opt('gwhen:end', 'Spun for at the end', 'Wheel on the TV after the round', S.ghostWhen === 'end') + '</div>' : '') +
       '<div class="su-fine">Fills an empty spot so an odd group can play teams (own ball or Shamble). When you save, one player from the other teams is drawn as the ghost: his round counts for his own team and for the ghost\u2019s team. The ghost doesn\u2019t pay in; if his team wins, the drawn player gets the ghost\u2019s share.</div>' +
       h('Holes') + '<div class="su-row3">' + [['18', '18 holes'], ['Front', 'Front 9'], ['Back', 'Back 9']].map(function (o) { return opt('nine:' + o[0], o[1], '', S.nine === o[0], locked && S.nine !== o[0]); }).join('') + '</div>' +
+      '<div class="su-row3 su-six">' + SIXES.map(function (o) { return opt('nine:' + o[0], o[0], sixReady() ? o[1] : 'Coming soon', S.nine === o[0], !sixReady() || (locked && S.nine !== o[0])); }).join('') + '</div>' +
+      (isSixHole(S.nine) ? '<div class="su-fine">A quick six. It doesn\u2019t count toward handicaps. Everyone gets about a third of his 18-hole strokes.</div>' : '') +
       '<div class="su-fine">' + e(D().title || '') + '. The date and course are set on the sheet’s Tonight tab.</div>';
   }
   function scrFormat(c) {
@@ -258,7 +266,7 @@
     }
     if (c.six) { out += '<div class="su-fine">Each six-hole match is scored on ' + e(c.word) + ' strokes and counted on its own.</div>'; return out; }
     if (c.fmt === 'ass') return out;
-    out += h('Over') + '<div class="su-row2">' + opt('x', 'Whole round', 'One bet', true) + opt('x', S.nine === '18' ? '6-6-6' : '3-3-3', 'Coming soon', false, true) + '</div>';
+    out += h('Over') + '<div class="su-row2">' + opt('x', 'Whole round', 'One bet', true) + (isSixHole(S.nine) ? '' : opt('x', S.nine === '18' ? '6-6-6' : '3-3-3', 'Coming soon', false, true)) + '</div>';
     return out;
   }
   function scrIndiv(c) {
@@ -323,7 +331,7 @@
     var cz = !!(D().cursed && D().cursed.on);
     return '<div class="card su-rev">' +
       '<div><span>Players</span><b>' + c.n + ' · ' + e(c.names.join(', ')) + '</b></div>' +
-      '<div><span>Holes</span><b>' + (S.nine === '18' ? '18' : S.nine + ' 9') + '</b></div>' +
+      '<div><span>Holes</span><b>' + (nineName(S.nine) || '18') + (isSixHole(S.nine) ? '<small>doesn\u2019t count toward handicaps</small>' : '') + '</b></div>' +
       '<div><span>Format</span><b>' + e(FMT[c.fmt]) + '</b></div>' +
       (S.ghost ? '<div><span>Ghost player<small>' + (S.ghostWhen === 'end' ? 'Spun for on the TV wheel after the round, from the other teams' : 'Drawn from the other teams when you save') + '; his round counts twice. Pays nothing.</small></span><b>\ud83d\udc7b ' + (S.ghostWhen === 'end' ? 'At the end' : 'At the start') + '</b></div>' : '') +
       '<div><span>Strokes</span><b>' + e(hc) + '</b></div></div>' +

@@ -6,6 +6,9 @@
  *   entering scores does (your own scores only, unless you're an admin).
  * - Install prompts (Android) and Add to Home Screen tip (iPhone).
  */
+// Dec 19: what a round's holes are called. Tonight's "Nine" is Front, Back, 18, or a six (Front 6, Middle 6, Back 6).
+window.nineName = function (n) { n = String(n === null || n === undefined ? '' : n); return n === 'Front' || n === 'Back' ? n + ' 9' : /^(Front|Middle|Back) 6$/.test(n) ? n : ''; };
+window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n)); };
 (function () {
   var API_URL = 'https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec';
   // Dec 3: sign-in and the player list go to Supabase first (fast); Apps Script is the fallback.

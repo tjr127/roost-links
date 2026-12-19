@@ -430,7 +430,7 @@
     var next = !live && !after && T && T.night;
     if (!live && !next && !after) { box.innerHTML = ''; return; }
     var kicker = after ? 'Your night · final' : live ? (had && lateOut(d) ? 'Tonight · late group out' : 'Tonight') : (T.casual ? 'Next round' : 'Next league night');
-    var title = live || after ? e(d.title || '') : e(String(T.label || '').replace(/^(\w{3})\w*day,/, '$1')) + (T.course ? ' · ' + e(T.course) + (T.tees && T.tees.nine ? ', ' + e(T.tees.nine) + ' 9' : '') : '');
+    var title = live || after ? e(d.title || '') : e(String(T.label || '').replace(/^(\w{3})\w*day,/, '$1')) + (T.course ? ' · ' + e(T.course) + (T.tees && nineName(T.tees.nine) ? ', ' + e(nineName(T.tees.nine)) : '') : '');
     var tiles = (live || after ? liveTiles(d, y, after) : nextTiles(d, y)).filter(Boolean);
     if (!y) tiles.unshift(tile('signin', 'Your night', 'Sign in', 'to see your match and tee time', 'amb'));
     var open = st('tnOpen') !== '0' && !autoClosed;

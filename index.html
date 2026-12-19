@@ -230,12 +230,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=262">
+<link rel="stylesheet" href="theme.css?v=263">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="app.js?v=244"></script>
+<script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
 </head>
 <body>
@@ -712,7 +712,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       var byes = (d.byes || []).filter(function (n) { return !inG(n) && G.out.indexOf(n) < 0; });
       if (byes.length) tail += '<div class="sd-line"><b>Bye:</b> ' + byes.map(esc).join(', ') + '</div>';
     } else if (d.byes && d.byes.length) tail += '<div class="sd-line"><b>Bye:</b> ' + d.byes.map(esc).join(', ') + '</div>';
-    var place = esc(d.course) + (d.nine === 'Front' || d.nine === 'Back' ? ' · ' + esc(d.nine) + ' 9' : d.nine === '18' ? ' · 18 holes' : '');
+    var place = esc(d.course) + (nineName(d.nine) ? ' · ' + esc(nineName(d.nine)) : d.nine === '18' ? ' · 18 holes' : '');
     body.innerHTML = '<div class="card sd-night"><div class="sd-cap"><span>' + place + '</span>' + capR + '</div>' + html +
       (tail ? '<div class="sd-tail">' + tail + '</div>' : '') +
       (d.posted ? '<div class="paykey">Final Stableford totals. Winner highlighted.</div>' : '<div class="paykey">Hcp = course handicap for this night\'s course and nine at the tees each player is playing (his pick for the night, else his usual tees).</div>') + '</div>';
@@ -1099,11 +1099,11 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       (scrC ? '<div class="sc-meta">Team handicap ' + esc(p.thc !== undefined ? p.thc : p.hcp) + ' · one ball per team</div>' : '<div class="sc-meta">' + (p.tees ? esc(p.tees) + ' tees' + (ty ? (ty.color ? ' (' + esc(ty.color) + ')' : '') + (ty.yards ? ' · ' + yds(ty.yards) + ' yds' : '') : '') : '') + (p.hcp !== '' ? ' · Course handicap ' + esc(p.hcp) + (ncf && ncf.hcp !== 'gross' && ncf.allow && ncf.allow < 1 ? ' (' + Math.round(ncf.allow * 100) + '%)' : '') : '') + (!inRow && sum(p.holes, 'pen') ? ' · Penalties ' + esc(sum(p.holes, 'pen')) : '') + (!inRow && sum(p.holes, 'm') ? ' · Mulligans ' + esc(sum(p.holes, 'm')) : '') + '</div>');
     if (scrC) yv = null;   // partners can be on different tees
 
-    if (front.length && back.length) {
+    if (front.length && back.length && p.holes.length > 9) {   // Dec 19: the Middle 6 (holes 7-12) is one table
       html += cardTable('Front 9', front, [{ label: 'Out', holes: front }], yv, noStbf, cnt) +
               cardTable('Back 9', back, [{ label: 'In', holes: back }, { label: 'Tot', holes: p.holes }], yv, noStbf, cnt);
     } else {
-      html += cardTable('', p.holes, [{ label: front.length ? 'Out' : 'In', holes: p.holes }], yv, noStbf, cnt);
+      html += cardTable('', p.holes, [{ label: p.holes.length < 9 ? 'Tot' : front.length ? 'Out' : 'In', holes: p.holes }], yv, noStbf, cnt);
     }
     html += '<div class="legend tall-k"><span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span>' +
       '<span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span>' + (p.holes.some(function (h) { return (n(h.s) || 0) > 0; }) ? '<span>• ' + (scrC ? 'team handicap stroke' : 'stroke received') + '</span>' : '') + (cnt ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div>';
@@ -1493,7 +1493,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     }
     var fr = p.holes.filter(function (x) { return x.hole <= 9; }), bk = p.holes.filter(function (x) { return x.hole >= 10; });
     document.getElementById('enholes').innerHTML = '<div class="sc-lbl">' + esc(p.name) + '\'s card · tap a hole</div>' +
-      (fr.length ? enBlock(fr, 'Out') : '') + (bk.length ? enBlock(bk, 'In') : '');
+      (p.holes.length < 9 ? enBlock(p.holes, 'Tot') : (fr.length ? enBlock(fr, 'Out') : '') + (bk.length ? enBlock(bk, 'In') : ''));
   }
 
   document.getElementById('hcpwho').addEventListener('change', function () {
@@ -1512,7 +1512,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var playing = pend || me0.pick || me0.def;
     var a = RL.user(), admin = !!(a && a.admin), mine = RL.canEdit(p.name);
     var can = mine && tp.casual && (!tp.teedOff || admin);
-    var nine = tp.nine === 'Front' || tp.nine === 'Back' ? tp.nine + ' 9' : tp.holes === 18 && tp.nine === '18' ? '18 holes' : '18 holes (front or back not set yet)';
+    var nine = nineName(tp.nine) ? nineName(tp.nine) : tp.holes === 18 && tp.nine === '18' ? '18 holes' : '18 holes (front or back not set yet)';
     var rows = tp.tees.filter(function (t) { return t.ok; }).map(function (t) {
       var ch = me0.chs[t.tee], on = t.tee === playing;
       var tag = on ? (pend ? 'saving…' : me0.pick ? 'playing' : 'playing · default') : '';
@@ -1578,7 +1578,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (!tp || !me0 || !tp.tbl || p.source === 'Manual' || num(p.index) === null) return null;
     var playing = tpPend[p.name] || me0.pick || me0.def;
     var tee = tp.tees.filter(function (t) { return t.tee === playing && t.ok; })[0];
-    if (!tee || !tp.par) return null;
+    if (!tee || !tp.par || tp.holes < 9) return null;   // a six-hole round never counts
     var ds = (p.diffs || []).map(function (x) { return Number(x.d); });
     var maxN = tp.maxN || 20, cur = hcIdx(ds, tp.tbl, maxN);
     if (cur === null) return null;
@@ -1601,7 +1601,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (!tp || !me0 || !tp.tbl || p.source === 'Manual' || num(p.index) === null) return '';
     var playing = tpPend[p.name] || me0.pick || me0.def;
     var tee = tp.tees.filter(function (t) { return t.tee === playing && t.ok; })[0];
-    if (!tee || !tp.par) return '';
+    if (!tee || !tp.par || tp.holes < 9) return '';
     var ds = (p.diffs || []).map(function (x) { return Number(x.d); });
     var maxN = tp.maxN || 20, cur = hcIdx(ds, tp.tbl, maxN);
     if (cur === null) return '';
@@ -1617,7 +1617,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var g = Math.floor(lim * tee.slope / 113 + tee.rating * h / 18 - extra * tee.slope / 113) + 2;
     while (g > 0 && diffOf(g) > lim) g--;
     if (g <= 0) return '';
-    var where = esc(tp.course) + (tp.nine === 'Front' || tp.nine === 'Back' ? ' ' + esc(tp.nine) + ' 9' : '');
+    var where = esc(tp.course) + (nineName(tp.nine) ? ' ' + esc(nineName(tp.nine)) : '');
     if (lim >= 59.9) return '<div class="hs-goal">Your next posted round lowers your index (an old round drops off).</div>';
     return '<div class="hs-goal">To lower your index: shoot <b>' + g + '</b> or better from ' + esc(playing) + ' on ' + where + '.<span>Adjusted score (net double bogey max); beats a differential of ' + lim.toFixed(1) + '.</span></div>';
   }
@@ -1688,8 +1688,8 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var act = data && data.entry && data.entry.players;
     if (act && act.length) { var on = {}; act.forEach(function (x) { on[x.name] = 1; }); list = list.filter(function (p) { return on[p.name]; }); }
     var tp = data && data.teePick;
-    var where = tp ? esc(tp.course) + (tp.nine === 'Front' || tp.nine === 'Back' ? ' · ' + esc(tp.nine) + ' 9' : tp.nine === '18' ? ' · 18 holes' : '') + (tp.label ? ' · ' + esc(tp.label.replace(/^(\w{3})\w*/, '$1')) : '')
-      : (h.course ? esc(h.course) + (h.nine ? ' · ' + esc(h.nine) + (h.nine === '18' ? ' holes' : ' 9') : '') : '');
+    var where = tp ? esc(tp.course) + (nineName(tp.nine) ? ' · ' + esc(nineName(tp.nine)) : tp.nine === '18' ? ' · 18 holes' : '') + (tp.label ? ' · ' + esc(tp.label.replace(/^(\w{3})\w*/, '$1')) : '')
+      : (h.course ? esc(h.course) + (h.nine ? ' · ' + esc(nineName(h.nine) || h.nine + ' holes') : '') : '');
     list.sort(function (a, b) { var x = num(a.index), y = num(b.index); if (x === null) return 1; if (y === null) return -1; return x - y || a.name.localeCompare(b.name); });
     var mine = me();
     var rows = list.map(function (p) {
@@ -1723,7 +1723,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var body = document.getElementById('hcpbody');
     if (!p) { body.innerHTML = '<div class="card empty">Pick a name to see their handicap</div>'; return; }
 
-    var where = h.course ? esc(h.course) + (h.nine ? ' ' + esc(h.nine) + (h.nine === '18' ? ' holes' : ' 9') : '') : 'Tonight\'s course';
+    var where = h.course ? esc(h.course) + (h.nine ? ' ' + esc(nineName(h.nine) || h.nine + ' holes') : '') : 'Tonight\'s course';
     // Dec 6 (Ty): headline first. One sentence (handicap for the next night, the score that lowers the index), the
     // index and its trend, a tees row, then "More detail" with the old tiles and the 20-round chart.
     var mine0 = p.name === you(), who0 = mine0 ? 'Your' : esc(p.name) + '’s', his = mine0 ? 'your' : 'his';
@@ -1803,7 +1803,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     }
     function detail(i) {
       var x = ds[i], n = ds.length - i;
-      var what = x.course ? esc(x.course) + (x.nine ? ' · ' + esc(x.nine) + (x.nine === '18' ? ' holes' : ' 9') : '') : 'Imported from the old sheet';
+      var what = x.course ? esc(x.course) + (x.nine ? ' · ' + esc(nineName(x.nine) || x.nine + ' holes') : '') : 'Imported from the old sheet';
       document.getElementById('hcdetail').innerHTML = '<b>' + Number(x.d).toFixed(1) + '</b> adjusted · ' + (x.counts ? 'counts toward the index' : 'doesn\'t count') + (showLine && x.ix !== '' && x.ix != null ? ' · index after: <b>' + esc(plus(x.ix)) + '</b>' : '') +
         '<div class="muted">' + (n === 1 ? 'Most recent round' : (n - 1) + (n === 2 ? ' round' : ' rounds') + ' before the latest') + (x.date ? ' · ' + esc(x.date) : '') + ' · ' + what +
         (x.gross !== '' && x.gross != null ? ' · Score ' + esc(x.gross) + (x.holes ? ' (' + esc(x.holes) + ' holes)' : '') : '') + '</div>';
@@ -3155,7 +3155,7 @@ function renderField() {
     if (!document.hidden && Date.now() - lastLoad > 15000) load();
   });
 </script>
-<script src="tee.js?v=229"></script>
+<script src="tee.js?v=263"></script>
 <script src="settings.js?v=228"></script>
 <script src="admin.js?v=262"></script>
 <script src="flip.js?v=228"></script>
@@ -3166,14 +3166,14 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=249"></script>
+<script src="tonight.js?v=263"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=261"></script>
 <script src="hio.js?v=228"></script>
 <script src="producer.js?v=257"></script>
 <script src="interview.js?v=255"></script>
-<script src="setup.js?v=228"></script>
+<script src="setup.js?v=263"></script>
 <script src="earnings.js?v=242"></script>
 <script src="notif.js?v=262"></script>
 <script>

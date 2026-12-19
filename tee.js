@@ -102,7 +102,7 @@
     var T = tt.tees, p = T && T.players && T.players[who];
     if (!T || !p) return '';
     var cur = teesOf(tt, who), isDef = !Object.prototype.hasOwnProperty.call(tpend, who) && !p.pick;
-    var nine = T.nine === 'Front' || T.nine === 'Back' ? T.nine + ' 9' : '18 holes';
+    var nine = nineName(T.nine) || '18 holes';
     return '<div class="tt-tees"><div class="tt-you">' + (can ? 'Tees' : tt.confirmed ? 'Tees (locked)' : tt.state === 'before' ? 'Tees (pick from ' + e(tt.opens) + ')' : 'Tees (sign-up closed)') + ' <span class="tt-tsub">' + e(T.course) + ' · ' + e(nine) + '</span></div><div class="tt-tbtns">' +
       T.tees.filter(function (x) { return x.ok; }).map(function (x) {
         var ch = p.chs[x.tee];
@@ -201,7 +201,7 @@
   }
   function heroHead(tt, me, sched, mn, noRs, titleOver) {
     var T = tt.tees, d = nightDate(tt.night), casual = !!tt.casual;
-    var course = (T && T.course) || tt.course || '', nine = T && (T.nine === 'Front' || T.nine === 'Back') ? T.nine + ' 9' : '';
+    var course = (T && T.course) || tt.course || '', nine = T ? nineName(T.nine) : '';
     var when = casual || !d ? e(tt.label) : '<b' + (d.getDay() !== 4 ? ' class="off"' : '') + '>' + DOW[d.getDay()] + '</b> ' + MON[d.getMonth()] + ' ' + d.getDate();
     var opps = mn.opps;
     var inLeague = me && tt.players.some(function (p) { return p.name === me; });
