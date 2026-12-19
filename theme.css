@@ -2274,3 +2274,7 @@ nav.subnav button, .statsw button, .statsw button[data-sxview], .seg button, .se
 .sm-chev { min-width: 44px; min-height: 44px; }
 .os-row .os-add, .os-add, .pk-btn, .su-link, .su-tie .su-pill { min-height: 44px; }
 table.gb-g th button, table.ern-t th button { min-height: 44px; }
+table.fld th { font-size: 12px !important; letter-spacing: -.35px !important; padding-left: 1px; padding-right: 1px; }
+.gb-bc > .gb-k { letter-spacing: 0; white-space: nowrap; }
+.gs-r .gb-n { width: 40%; }
+table.ern-t th { padding-top: 0; padding-bottom: 0; }
