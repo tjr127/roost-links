@@ -2291,3 +2291,4 @@ table.fld.bbb col.c-p { width: 7.5%; } table.fld.bbb col.c-m { width: 11.7%; } t
 table.fld.bbb th { letter-spacing: -.6px !important; } table.fld.bbb th:last-child { padding-right: 8px; }
 #hcp .fhead { margin-bottom: 8px; }
 @media (max-width: 375px) { table.fld.bbb th { font-size: 11px !important; } }
+table.sc tr.yds td { font-size: 11px; } table.sc td.rl, table.sc .rl { letter-spacing: 0; }
