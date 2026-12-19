@@ -230,7 +230,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=228">
-<link rel="stylesheet" href="theme.css?v=259">
+<link rel="stylesheet" href="theme.css?v=260">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
@@ -1077,9 +1077,6 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   function scorecardHtml(p, useNight, scrC, inRow) {
     var front = p.holes.filter(function (h) { return h.hole <= 9; });
     var back = p.holes.filter(function (h) { return h.hole >= 10; });
-    var played = p.holes.filter(function (h) { return h.g !== ''; }).length;
-    var done = p.holes.filter(function (h) { return h.g !== ''; });
-    var status = played >= p.holes.length && played > 0 ? 'F' : (done.length ? String(done[done.length - 1].hole) : '–');
     var putts = sum(p.holes, 'pt'), tq = tpCard(p);
     // Dec 4 (Ty): a casual night set up in the app has no matches or points, so no Stableford unless the night is
     // counted in Stableford. On a Shamble the card also says the handicap % and marks the holes where his net counted.
@@ -1097,8 +1094,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       '<div><div class="v">' + tpHtml(tq.played ? tq.sg - tq.pg : null, sum(p.holes, 'g'), tq.played >= tq.holes) + '</div><div class="k">Gross</div></div>' +
       '<div><div class="v">' + tpHtml(tq.nn ? tq.sn - tq.pn : null, sum(p.holes, 'n'), tq.played >= tq.holes) + '</div><div class="k">Net</div></div>' +
       (noStbf ? '' : '<div><div class="v">' + esc(sum(p.holes, 'p')) + '</div><div class="k">Stableford</div></div>') +
-      '<div><div class="v">' + esc(putts) + '</div><div class="k">Putts</div></div>' +
-      '<div><div class="v">' + status + '</div><div class="k">Thru</div></div></div>') +
+      '<div><div class="v">' + esc(putts) + '</div><div class="k">Putts</div></div></div>') +   // Dec 19 (Ty): no Thru here; Nightly > Individual has it
       (scrC ? '<div class="sc-meta">Team handicap ' + esc(p.thc !== undefined ? p.thc : p.hcp) + ' · one ball per team</div>' : '<div class="sc-meta">' + (p.tees ? esc(p.tees) + ' tees' + (ty ? (ty.color ? ' (' + esc(ty.color) + ')' : '') + (ty.yards ? ' · ' + yds(ty.yards) + ' yds' : '') : '') : '') + (p.hcp !== '' ? ' · Course handicap ' + esc(p.hcp) + (ncf && ncf.hcp !== 'gross' && ncf.allow && ncf.allow < 1 ? ' (' + Math.round(ncf.allow * 100) + '%)' : '') : '') + (!inRow && sum(p.holes, 'pen') ? ' · Penalties ' + esc(sum(p.holes, 'pen')) : '') + (!inRow && sum(p.holes, 'm') ? ' · Mulligans ' + esc(sum(p.holes, 'm')) : '') + '</div>');
     if (scrC) yv = null;   // partners can be on different tees
 
