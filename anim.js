@@ -68,7 +68,10 @@
     var now = {};
     document.querySelectorAll('tr[data-fxrow]').forEach(function (tr) {
       if (!visible(tr)) return;
-      var k = tr.getAttribute('data-fxrow'), y = tr.offsetTop; now[k] = y;
+      var k = tr.getAttribute('data-fxrow'), y = tr.offsetTop;
+      // Dec 19: an open scorecard above pushes the row down; that isn't a change of place.
+      for (var q = tr.previousElementSibling; q; q = q.previousElementSibling) if (q.classList.contains('fld-d')) y -= q.offsetHeight;
+      now[k] = y;
       var d = tops[k] === undefined ? 0 : tops[k] - y;
       if (play && d && tr.animate) Array.prototype.forEach.call(tr.cells, function (td) {
         td.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' });

@@ -93,7 +93,8 @@
     var L = leaders(s), sel = document.getElementById('fieldsort');
     if (sel && !sel.querySelector('option[value="bbb"]')) sel.insertAdjacentHTML('beforeend', '<option value="bbb">Garbage points</option>');
     var sorted = sel && sel.value === 'bbb';
-    [].forEach.call(t.querySelectorAll('tr'), function (tr, i) {
+    [].forEach.call(t.rows, function (tr, i) {   // t.rows: not the rows of a scorecard open inside the table
+      if (tr.classList.contains('fld-d')) { tr.cells[0].colSpan = 7; return; }
       if (i === 0) { var th = document.createElement('th'); th.className = 'n fs-h bbb-th' + (sorted ? ' sorted' : ''); th.setAttribute('data-fsort', 'bbb'); th.textContent = 'Garb'; th.title = 'Garbage points'; tr.appendChild(th); return; }
       var name = tr.getAttribute('data-fxrow'), td = document.createElement('td'); td.className = 'n' + (sorted ? ' b' : '');
       if (!name || !s.pts[name]) td.innerHTML = '<span class="bbb-out">–</span>';

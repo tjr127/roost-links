@@ -230,7 +230,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=228">
-<link rel="stylesheet" href="theme.css?v=257">
+<link rel="stylesheet" href="theme.css?v=258">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
@@ -1001,7 +1001,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       RL.get('rounds', '&night=' + encodeURIComponent(night)).then(function (j) {
         past.cards[night] = { cards: j.cards || [], at: Date.now() };
       }, function () { past.cards[night] = { cards: c ? c.cards : [], at: Date.now(), err: true }; })
-        .then(function () { past.busy[night] = false; renderCard(); if (window.renderBoardPast) renderBoardPast(); });
+        .then(function () { past.busy[night] = false; renderCard(); if (data && data.posted === night) renderField(); if (window.renderBoardPast) renderBoardPast(); });
     }
     return c ? c.cards : null;
   }
@@ -1068,7 +1068,12 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
         useNight ? 'No scorecards for that night' : 'No players on tonight\'s card yet') + '</div>';
       return;
     }
+    body.innerHTML = scorecardHtml(p, useNight, scrC);
+  }
 
+  // One player's full scorecard: Stats > Scorecards, and the drawer under a name on Nightly > Individual (Dec 19).
+  // useNight = '' for tonight's live card, else the posted night it came from. scrC = the night, when one card is a whole team's.
+  function scorecardHtml(p, useNight, scrC) {
     var front = p.holes.filter(function (h) { return h.hole <= 9; });
     var back = p.holes.filter(function (h) { return h.hole >= 10; });
     var played = p.holes.filter(function (h) { return h.g !== ''; }).length;
@@ -1104,8 +1109,38 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     }
     html += '<div class="legend tall-k"><span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span>' +
       '<span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span>' + (p.holes.some(function (h) { return (n(h.s) || 0) > 0; }) ? '<span>• ' + (scrC ? 'team handicap stroke' : 'stroke received') + '</span>' : '') + (cnt ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div>';
-    body.innerHTML = html;
+    return html;
   }
+
+  // Dec 19 (Ty): tap a row on Nightly > Individual (live or a past night) and that player's scorecard opens under the name.
+  // What's open is kept through refreshes; several can be open at once, like the Team tab.
+  var fldOpen = {}, fldJust = '';
+  function fldKey(night, name) { return (night || '') + '|' + name; }
+  function fldIsOpen(night, name) { return !!fldOpen[fldKey(night, name)]; }
+  function fldName(night, name, inner) {   // the name cell's button (keyboard and screen readers; a tap anywhere on the row works)
+    return '<button type="button" class="fld-b" aria-expanded="' + fldIsOpen(night, name) + '">' + inner + '<i class="fld-x" aria-hidden="true"></i><span class="bn-vh">scorecard</span></button>';
+  }
+  function fldDrawer(night, name, cols) {
+    if (!fldIsOpen(night, name)) return '';
+    var find = function (l) { return (l || []).filter(function (c) { return c.name === name; })[0]; };
+    // A posted night shows the saved card (same as Stats > Scorecards); tonight shows the live one.
+    var from = night || (data && data.posted) || '', list = from ? pastCards(from) : (data && data.cards) || [], c = find(list);
+    if (!c && !night && list) { from = ''; c = find(data && data.cards); }
+    var inner = c && (c.holes || []).length ? scorecardHtml(c, from, null) : '<div class="fld-w">' + (list ? (from && past.cards[from] && past.cards[from].err ? 'Couldn\'t load the scorecard. Try again in a moment.' : 'No scorecard for ' + esc(name)) : 'Loading the scorecard…') + '</div>';
+    return '<tr class="fld-d' + (fldJust === fldKey(night, name) ? ' fx-just' : '') + '"><td colspan="' + cols + '"><div class="fld-dw"><div class="fld-di">' + inner + '</div></div></td></tr>';
+  }
+  function fldTap(ev) {
+    var t = ev.target;
+    if (!t.closest || t.closest('.fld-d, [data-fsort], a')) return;
+    var tr = t.closest('tr[data-fcard]'); if (!tr) return;
+    var box = this, name = tr.getAttribute('data-fcard'), night = tr.getAttribute('data-fnight') || '', k = fldKey(night, name), foc = document.activeElement && tr.contains(document.activeElement);
+    fldOpen[k] = !fldOpen[k]; fldJust = fldOpen[k] ? k : '';
+    if (night) renderBoardPast(); else renderField();
+    fldJust = '';
+    if (foc) [].forEach.call(box.querySelectorAll('tr[data-fcard]'), function (r) { if (r.getAttribute('data-fcard') === name) r.querySelector('.fld-b').focus({ preventScroll: true }); });
+  }
+  document.getElementById('fieldcard').addEventListener('click', fldTap);
+  document.getElementById('pastField').addEventListener('click', fldTap);
 
   // ---- Enter Score tab ----
   var entry = { who: '', hole: null, val: null, putts: null };
@@ -2627,10 +2662,10 @@ function renderField() {
       rows.map(function (r, i) {
         var x = r.x, t = num(x.thru), st = t === null ? '' : (holesF && t >= holesF ? 'Finished' : t ? 'Thru ' + t : 'Not started');
         function fx(k) { return ' data-fx="f|' + esc(x.player) + '|' + k + '"'; }
-        return '<tr data-fxrow="' + esc(x.player) + '"><td class="fld-p">' + pos[i] + '</td><td class="fld-n">' + nm(x.player) + mwin(lpaid && lpaid[x.player]) + (st ? '<small data-fxstate="fin2|' + esc(x.player) + '" data-v="' + (st === 'Finished' ? 1 : 0) + '">' + st + '</small>' : '') + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '"' + fx('gross') + '>' + bv(x, 'gross', bestGross) +
+        return '<tr data-fxrow="' + esc(x.player) + '" data-fcard="' + esc(x.player) + '"' + (fldIsOpen('', x.player) ? ' class="open"' : '') + '><td class="fld-p">' + pos[i] + '</td><td class="fld-n">' + fldName('', x.player, nm(x.player) + mwin(lpaid && lpaid[x.player])) + (st ? '<small data-fxstate="fin2|' + esc(x.player) + '" data-v="' + (st === 'Finished' ? 1 : 0) + '">' + st + '</small>' : '') + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '"' + fx('gross') + '>' + bv(x, 'gross', bestGross) +
           '</td><td class="n' + (by === 'net' ? ' b' : '') + '"' + fx('net') + '>' + bv(x, 'net', bestNet) +
-          '</td><td class="n' + (by === 'pts' ? ' b' : '') + '"' + fx('pts') + '>' + bv(x, 'pts', bestPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '"' + fx('putts') + '>' + (win[x.player] && !lpaid ? '<span class="putw" title="Putting challenge leader">' + esc(x.putts) + '</span>' : esc(x.putts)) + '</td></tr>';
-      }).join('') + '</table>' : '<div class="empty">No scores yet</div>';
+          '</td><td class="n' + (by === 'pts' ? ' b' : '') + '"' + fx('pts') + '>' + bv(x, 'pts', bestPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '"' + fx('putts') + '>' + (win[x.player] && !lpaid ? '<span class="putw" title="Putting challenge leader">' + esc(x.putts) + '</span>' : esc(x.putts)) + '</td></tr>' + fldDrawer('', x.player, 6);
+      }).join('') + '</table><div class="tleg">Tap a player for the full scorecard.</div>' : '<div class="empty">No scores yet</div>';
     if (window.bbbAfterField) bbbAfterField();   // Nov 24: Bingo Bango Bongo card + column (bbb.js)
   }
   (function () {
@@ -2832,8 +2867,8 @@ function renderField() {
     }
     f.innerHTML = '<div class="card">' + (rows.length ?
       '<table class="fld"><colgroup><col class="c-p"><col><col class="c-m c-w"><col class="c-m c-w"><col class="c-m"><col class="c-m"></colgroup><tr><th>#</th><th>Player</th>' + th('gross', 'Gross') + th('net', 'Net') + th('pts', 'STBF') + th('putts', 'Putts') + '</tr>' + rows.map(function (x, i) {
-        return '<tr><td class="fld-p">' + ppos[i] + '</td><td class="fld-n">' + nm(x.player) + mwin(paid[x.player]) + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '">' + pv(x, 'gross', pGross) + '</td><td class="n' + (by === 'net' ? ' b' : '') + '">' + pv(x, 'net', pNet) + '</td><td class="n' + (by === 'pts' ? ' b' : '') + '">' + pv(x, 'pts', pPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '">' + esc(x.putts) + '</td></tr>';
-      }).join('') + '</table>' : '<div class="empty">No scores posted that night</div>') + '</div>';
+        return '<tr data-fcard="' + esc(x.player) + '" data-fnight="' + esc(bp.night) + '"' + (fldIsOpen(bp.night, x.player) ? ' class="open"' : '') + '><td class="fld-p">' + ppos[i] + '</td><td class="fld-n">' + fldName(bp.night, x.player, nm(x.player) + mwin(paid[x.player])) + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '">' + pv(x, 'gross', pGross) + '</td><td class="n' + (by === 'net' ? ' b' : '') + '">' + pv(x, 'net', pNet) + '</td><td class="n' + (by === 'pts' ? ' b' : '') + '">' + pv(x, 'pts', pPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '">' + esc(x.putts) + '</td></tr>' + fldDrawer(bp.night, x.player, 6);
+      }).join('') + '</table><div class="tleg">Tap a player for the full scorecard.</div>' : '<div class="empty">No scores posted that night</div>') + '</div>';
   };
 
   // Nov 23: once a night is over (Tonight's date isn't today) and posted, the Board shows the posted Round Log numbers.
@@ -3135,8 +3170,8 @@ function renderField() {
 <script src="fine.js?v=228"></script>
 <script src="tonight.js?v=249"></script>
 <script src="scorebar.js?v=228"></script>
-<script src="anim.js?v=228"></script>
-<script src="bbb.js?v=228"></script>
+<script src="anim.js?v=258"></script>
+<script src="bbb.js?v=258"></script>
 <script src="hio.js?v=228"></script>
 <script src="producer.js?v=257"></script>
 <script src="interview.js?v=255"></script>

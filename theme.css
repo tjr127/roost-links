@@ -2230,3 +2230,30 @@ table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
 .iv-last p.him b { color: var(--amber); }
 .iv-end { margin-top: 4px; font-size: 14px; color: var(--muted); }
 .iv-end.failed { color: #FF9C8A; }
+
+/* Dec 19: tap a row on Nightly > Individual and the player's scorecard opens under the name. */
+table.fld tr[data-fcard] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+table.fld tr.open > td { background: rgba(245,177,60,.07); }
+.fld-b { display: flex; align-items: center; gap: 5px; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.fld-b:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+.fld-x { flex: none; width: 6px; height: 6px; margin: -3px 3px 0 2px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+tr.open .fld-x { margin-top: 3px; border-color: var(--amber); transform: rotate(225deg); }
+table.fld tr.fld-d > td { padding: 0 !important; border-top: 0; background: rgba(245,177,60,.07); white-space: normal; }
+.fld-dw { display: grid; grid-template-rows: 1fr; }
+.fld-di { min-width: 0; min-height: 0; overflow: hidden; }
+.fld-w { padding: 14px; text-align: center; color: var(--muted); font-size: 14px; }
+.fld-d .card { margin: 0 6px 8px; border-radius: 14px; }
+.fx-just > td > .fld-dw { animation: fldOpen .26s ease-out; }
+@keyframes fldOpen { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fx-just > td > .fld-dw { animation: none; } }
+table.fld .fld-d table.sc td:nth-child(n) { padding: 6px 0; }
+table.fld .fld-d table.sc td.rl:nth-child(n) { padding-left: 8px; }
+table.fld + .tleg { margin: 8px 12px 12px; }
+.fld-d .sc-sum { padding: 10px 6px; gap: 4px; }
+.fld-d .sc-sum div { min-width: 0; }
+.fld-d .sc-sum > div { flex: 1 1 auto; }
+.fld-d .sc-sum .v { font-size: 20px; line-height: 1.15; }
+.fld-d .sc-sum .k { letter-spacing: 0; }
+.fld-d .sc-sum .tpt { display: block; font-size: 13px; line-height: 1.2; margin: 0; }
+.fld-d .sc-meta { margin: 0 14px 8px; }
+.fld-d .legend.tall-k { margin: 6px 14px 14px; justify-content: flex-start; row-gap: 6px; }
