@@ -2290,3 +2290,4 @@ table.ern-t td, table.ern-t td button { height: 44px; }
 table.fld.bbb col.c-p { width: 7.5%; } table.fld.bbb col.c-m { width: 11.7%; } table.fld.bbb col.c-m.c-w { width: 12.5%; }
 table.fld.bbb th { letter-spacing: -.6px !important; } table.fld.bbb th:last-child { padding-right: 8px; }
 #hcp .fhead { margin-bottom: 8px; }
+@media (max-width: 375px) { table.fld.bbb th { font-size: 11px !important; } }
