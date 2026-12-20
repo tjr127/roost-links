@@ -74,7 +74,7 @@
     if (L.manual) h += '<button type="button" class="to-link" data-to="honors">Back to best net first</button>';
     h += '<div class="esw-msg err" role="status">' + e(err) + '</div>';
     h += '<div class="card to-c"><b>Clicking names in GSPro</b>' + seg('mode', [['off', 'Off'], ['watch', 'Watch'], ['on', 'On']], L.mode) + '<p>' +
-      { off: 'You click the names. The commentary still follows this order.', watch: 'Watching only. You click, and it logs what it would have done.', on: 'Clicks the next guy when someone holes out' + (L.remote.length ? ', and after every shot while ' + e(L.remote[0]) + ' is online' : '') + '. If you click a name yourself, it follows you.' }[L.mode] + '</p>' +
+      { off: 'You click the names.' + (L.booth ? ' The commentary still follows this order.' : ''), watch: 'Watching only. You click, and it logs what it would have done.', on: 'Clicks the next guy when someone holes out' + (L.remote.length ? ', and after every shot while ' + e(L.remote[0]) + ' is online' : '') + '. If you click a name yourself, it follows you.' }[L.mode] + '</p>' +
       (L.mode === 'watch' && L.watch && L.watch.n ? '<p class="ok">Right ' + L.watch.ok + ' of ' + L.watch.n + ' times tonight.</p>' : '') +
       (L.booth ? '' : '<p class="wait">The sim PC isn\'t connected to this yet, so nothing gets clicked.</p>') + '</div>';
     if (jeff) h += '<div class="card to-c"><b>Where ' + e(jeff.name) + ' is playing tonight</b>' + seg('local', [['0', 'Remote'], ['1', 'Here']], jeff.local ? '1' : '0') + '<p>' +
@@ -92,12 +92,19 @@
   }
   function draw() {
     var o = document.getElementById('orderbody'), t = document.getElementById('tvbody'), u = user();
-    [[o, 'adminorder', function () { return orderHtml() + (L ? sheetHtml() : ''); }], [t, 'admintv', tvHtml]].forEach(function (x) {
+    [[o, 'adminorder', function () { return orderHtml(); }], [t, 'admintv', tvHtml]].forEach(function (x) {
       if (!x[0]) return; var h = u && vis(x[1]) ? x[2]() : ''; if (x[0]._h === h) return;
       var a = document.activeElement, k = a && x[0].contains(a) ? [a.getAttribute('data-to'), a.getAttribute('data-v')] : null;
       x[0]._h = h; x[0].innerHTML = h;
       if (k) { var f = Array.prototype.filter.call(x[0].querySelectorAll('[data-to]'), function (b) { return b.getAttribute('data-to') === k[0] && b.getAttribute('data-v') === k[1]; })[0]; if (f) f.focus({ preventScroll: true }); }
     });
+    drawSheet();
+  }
+  // The menu for one man sits on the page itself, above the bottom bar.
+  function drawSheet() {
+    var x = document.getElementById('tosheet'), h = L && user() && vis('adminorder') ? sheetHtml() : '';
+    if (!x) { if (!h) return; x = document.createElement('div'); x.id = 'tosheet'; document.body.appendChild(x); }
+    if (x._h !== h) { x._h = h; x.innerHTML = h; }
   }
   function tick(now) {
     clearTimeout(timer); if (!shown() || !user()) return;
@@ -105,6 +112,7 @@
     if (busy) return tick(false);
     post({ op: 'state' }).then(null, function (x) { loadErr = x.message; }).then(function () { draw(); tick(false); });
   }
+  window.turnAway = function () { sheet = ''; drawSheet(); };   // any tab change closes the menu
   window.renderTurns = function () { sheet = ''; err = ''; undo = null; draw(); tick(true); };
   window.turnStatus = function (tab) {
     if (tab === 'admintv') { var t = L && TV.filter(function (x) { return x[0] === L.tv; })[0]; return t ? t[1] : 'What the bar sees from the simulator'; }

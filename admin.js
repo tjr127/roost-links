@@ -159,7 +159,7 @@
   // Called by showTab on every tab change.
   window.adminShown = function (tab, grp) {
     cur = grp === 'admin' ? tab : ''; cz.ask = false;
-    document.body.classList.toggle('adm', !!cur);
+    document.body.classList.toggle('adm', !!cur); if (window.turnAway) turnAway();
     var bar = document.getElementById('admbar'), sub = !!cur && tab !== 'adminhome';
     if (bar) { bar.classList.toggle('hide', !sub); if (sub) document.getElementById('admbart').textContent = TITLES[tab] || 'Admin'; }
     headBtn();

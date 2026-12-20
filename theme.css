@@ -2340,8 +2340,8 @@ button.to-r, .to-tv { cursor: pointer; }
 .to-stop div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .to-stop button, .to-sheet button { min-height: 48px; border-radius: 12px; border: 1px solid var(--line2); background: var(--card2); color: var(--ink); font: 600 15px Inter, sans-serif; cursor: pointer; }
 .to-stop button.go, .to-sheet button.go { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); font-weight: 700; }
-.to-back { position: fixed; inset: 0; z-index: 90; background: rgba(6,8,7,.72); }
-.to-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 91; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); background: #1F2621; border-radius: 22px 22px 0 0; }
+.to-back { position: fixed; inset: 0; z-index: 2000; background: rgba(6,8,7,.72); }
+.to-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2001; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); background: #1F2621; border-radius: 22px 22px 0 0; }
 .to-sheet > b { font: 700 22px var(--num), sans-serif; } .to-sheet > small { font-size: 14px; color: #A6AFA8; margin-top: -6px; }
 .to-sheet button:not(.go) { background: #181E1A; border-color: #39443D; } .to-sheet button.nvm { background: transparent; border-color: transparent; color: var(--amber); }
 .to-r:focus-visible, .to-tv:focus-visible, .to-sheet button:focus-visible, .to-stop button:focus-visible, .to-link:focus-visible, .to-undo button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
