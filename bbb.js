@@ -394,8 +394,9 @@
   window.renderAdminBbb = renderAdmin;
   window.bbbAdminInfo = function () { if (!G) maybeLoad(true); var n = G && G.on ? (G.players || []).length : 0; return { on: !!(G && G.on), n: n, pot: G && G.on ? n + (Number(G.carry) || 0) : 0 }; };
   // Dec 19: Ty said where Jeff is playing (Admin > Hitting order). Here = in tonight's Garbage, remote = out, as before. Only once Garbage is on.
-  window.garbHere = function (n, here) {
-    if (!G || !G.on || G.closed || (G.roster || []).indexOf(n) < 0) return;
+  window.garbHere = function (n, here, again) {
+    if (!G) { maybeLoad(true); if (!again) setTimeout(function () { garbHere(n, here, true); }, 4000); return; }
+    if (!G.on || G.closed || G.final || (G.roster || []).indexOf(n) < 0) return;   // a finished night is never touched
     var p = (G.players || []).filter(function (x) { return x !== n; }); if (here) p.push(n);
     setLocal({ players: p });
   };
