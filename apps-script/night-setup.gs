@@ -17,6 +17,9 @@
 //   League.gs:    postTonight: team-format rounds are posted with Counts = FALSE; clearTonight also clears B8.
 // ===================================================================
 var NIGHT_KEY_ = 'NIGHT_CFG';
+// Dec 19, 2026: quick six-hole casual rounds (Tonight B3). Never count for handicaps: the sheet needs 9 holes for a differential.
+// getBoardData also sets d.sixHoles = true, which turns the choices on in the app.
+var SIX_HOLES_ = { 'Front 6': [1, 2, 3, 4, 5, 6], 'Middle 6': [7, 8, 9, 10, 11, 12], 'Back 6': [13, 14, 15, 16, 17, 18] };
 var NIGHT_TEAM_ROWS_ = [8, 15, 22, 29, 36];
 var NIGHT_GAMES_ = ['Min', 'Max', 'Sum', 'Avg', 'Vegas', 'Reverse Vegas', '3 Man Vegas', 'Alt-Min-Max', 'Min-Max', 'Vegas Bird Flip',
   'Daytona', 'Money Ball', 'Team Skins - Best Ball', 'Team Skins - Combined Score', 'Low Ball/Low Total'];
@@ -108,7 +111,7 @@ function apiNight_(b) {
       var sameSet = cur.length === players.length && cur.slice().sort().join('|') === players.slice().sort().join('|');
       if (!same && sameSet && hasScores) { players = cur; same = true; }
       var nineNow = String(t.getRange('B3').getDisplayValue());
-      var nine = ['Front', 'Back', '18'].indexOf(String(b.nine)) >= 0 ? String(b.nine) : nineNow;
+      var nine = ['Front', 'Back', '18', 'Front 6', 'Middle 6', 'Back 6'].indexOf(String(b.nine)) >= 0 ? String(b.nine) : nineNow;
       if (six && nine !== '18') return { ok: false, error: 'Six-six-six needs 18 holes.' };
       if (fmt === 'ass' && nine !== '18') return { ok: false, error: 'ASS needs 18 holes.' };
       if (hasScores && (!same || nine !== nineNow)) return { ok: false, error: 'Scores are already in for tonight, so the players and holes can\'t change. Clear tonight\'s scores first.' };

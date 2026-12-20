@@ -111,7 +111,7 @@ function tpBuild_(ss, night) {
   var names = cs.getRange(2, 1, Math.max(1, cs.getLastRow() - 1), 1).getDisplayValues().map(function (r) { return r[0]; });
   var ci = names.indexOf(night.course);
   var crow = ci >= 0 ? cs.getRange(ci + 2, 1, 1, head.length).getValues()[0] : null;
-  var holes = night.nine === 'Front' ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : night.nine === 'Back' ? [10, 11, 12, 13, 14, 15, 16, 17, 18]
+  var holes = SIX_HOLES_[night.nine] ? SIX_HOLES_[night.nine] : night.nine === 'Front' ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : night.nine === 'Back' ? [10, 11, 12, 13, 14, 15, 16, 17, 18]
     : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
   var par = 0;
   if (crow) holes.forEach(function (h) { par += Number(crow[h]) || 0; });  // Par 1 is column B (index 1)

@@ -32,7 +32,7 @@ function pastRounds_(night) {
     var f = byNight[k].rows[0];
     var nine = String(f[4] || ''), type = String(f[2] || '');
     return Utilities.formatDate(byNight[k].date, tz, 'EEE MMM d') + ' · ' + f[3] +
-      (nine === 'Front' || nine === 'Back' ? ' ' + nine + ' 9' : '') + (type === 'Casual' ? ' (casual)' : '');
+      (nine === 'Front' || nine === 'Back' ? ' ' + nine + ' 9' : SIX_HOLES_[nine] ? ' ' + nine : '') + (type === 'Casual' ? ' (casual)' : '');
   }
 
   var out;
@@ -51,7 +51,7 @@ function pastRounds_(night) {
     var crow = cnames.indexOf(course) + 1;
     var cv = crow ? cs.getRange(crow, 1, 1, 37).getValues()[0] : [];
     var par = cv.slice(1, 19), idx = cv.slice(19, 37);
-    var holes = nine === 'Back' ? [10, 11, 12, 13, 14, 15, 16, 17, 18] : nine === 'Front' ? [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    var holes = SIX_HOLES_[nine] ? SIX_HOLES_[nine] : nine === 'Back' ? [10, 11, 12, 13, 14, 15, 16, 17, 18] : nine === 'Front' ? [1, 2, 3, 4, 5, 6, 7, 8, 9]
               : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
     var nh = holes.length;
     // stroke order = rank of the hole's index among the round's holes (Tonight row 8)

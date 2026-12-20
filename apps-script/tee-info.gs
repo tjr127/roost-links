@@ -13,7 +13,7 @@ function teeInfo_(ss) {
   var vals = cs.getRange(row, 1, 1, head.length).getDisplayValues()[0];
   var notes = vals[head.indexOf('Notes')] || '';
   var hy = tpHoleYards_(ss, vals[0]);
-  var from = nine === 'Back' ? 9 : 0, to = nine === 'Front' ? 9 : 18;
+  var sx6 = SIX_HOLES_[nine], from = sx6 ? sx6[0] - 1 : nine === 'Back' ? 9 : 0, to = sx6 ? sx6[5] : nine === 'Front' ? 9 : 18;
   var tees = TP_TEES_.map(function (tee) {
     var y = vals[head.indexOf(tee + ' yards')];
     var m = notes.match(new RegExp(tee + '\\s*=\\s*([A-Za-z]+)'));
