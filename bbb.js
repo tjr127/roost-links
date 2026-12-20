@@ -272,7 +272,7 @@
       '<button type="button" class="bbb-sw' + (G.on ? ' on' : '') + '" id="bbbsw" role="switch" aria-checked="' + !!G.on + '" aria-label="Garbage on tonight"><span></span></button></div>' +
       (G.on ? '<div class="bbba-l"><span>Who\'s playing <small>from tonight\'s card</small></span></div>' +
         ((G.excluded || []).length ? '<div class="bbba-f" style="border:0;padding:0">' + e(G.excluded.join(', ')) + ' is left out of Garbage for now (remote play).</div>' : '') +
-        ((G.optin || []).length ? '<div class="bbba-f" style="border:0;padding:0">' + e(G.optin.join(', ')) + ' plays remotely and starts out of Garbage. Tap ' + (G.optin.length > 1 ? 'them' : 'him') + ' in for tonight if you want.</div>' : '') +
+        ((G.optin || []).length && !(window.jeffHere && jeffHere()) ? '<div class="bbba-f" style="border:0;padding:0">' + e(G.optin.join(', ')) + ' plays remotely and starts out of Garbage. Tap ' + (G.optin.length > 1 ? 'them' : 'him') + ' in for tonight if you want.</div>' : '') +
         (all.length && window.pkHtml ? pkHtml({
           shortcuts: [['All', 'data-bbball="1"'], ['None', 'data-bbball="0"']],
           items: all.map(function (n) { return { name: n, tag: guests[n] ? 'guest' : '' }; }),
@@ -393,6 +393,12 @@
 
   window.renderAdminBbb = renderAdmin;
   window.bbbAdminInfo = function () { if (!G) maybeLoad(true); var n = G && G.on ? (G.players || []).length : 0; return { on: !!(G && G.on), n: n, pot: G && G.on ? n + (Number(G.carry) || 0) : 0 }; };
+  // Dec 19: Ty said where Jeff is playing (Admin > Hitting order). Here = in tonight's Garbage, remote = out, as before. Only once Garbage is on.
+  window.garbHere = function (n, here) {
+    if (!G || !G.on || G.closed || (G.roster || []).indexOf(n) < 0) return;
+    var p = (G.players || []).filter(function (x) { return x !== n; }); if (here) p.push(n);
+    setLocal({ players: p });
+  };
   function refresh() {
     syncPill();
     if (vis('adminbbb')) renderAdmin();
@@ -407,7 +413,7 @@
     var x;
     if (t.closest('[data-gbh]')) { selHole = Number(t.closest('[data-gbh]').getAttribute('data-gbh')); renderPage(); return; }
     if (!G || !t.closest('#adminbbbbody')) return;
-    if (t.closest('#bbbsw')) setLocal({ on: !G.on });
+    if (t.closest('#bbbsw')) setLocal(!G.on && (G.optin || []).length && window.jeffHere && jeffHere() ? { on: true, players: (G.roster || []).slice() } : { on: !G.on });   // Dec 19: Jeff here tonight = he starts in like anyone
     else if ((x = t.closest('[data-bbbchip]'))) { var cn = x.getAttribute('data-bbbchip'), cur = G.players || []; setLocal({ players: cur.indexOf(cn) >= 0 ? cur.filter(function (n) { return n !== cn; }) : cur.concat([cn]) }); }
     else if ((x = t.closest('[data-bbball]'))) setLocal({ players: x.getAttribute('data-bbball') === '1' ? (G.roster || []).filter(function (n) { return (G.optin || []).indexOf(n) < 0 || (G.players || []).indexOf(n) >= 0; }) : [] });
     else if (t.closest('[data-bbbauto]')) setLocal({ carry: null });

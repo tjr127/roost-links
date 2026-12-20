@@ -8,7 +8,7 @@
   function e(s) { return esc(s); }
   function isAdmin() { var a = window.RL && RL.user(); return !!(a && a.admin); }
   function ic(d) { return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
-  var TITLES = { adminenter: 'Enter scores', adminsched: 'Tee times', adminmsg: 'Message', adminctp: 'Closest to the Pin', adminbbb: 'Garbage', adminhio: 'Hole in One Fund', adminsetup: 'Night setup', adminproducer: 'Producer', admininterview: 'Interview' };
+  var TITLES = { adminenter: 'Enter scores', adminsched: 'Tee times', adminmsg: 'Message', adminctp: 'Closest to the Pin', adminbbb: 'Garbage', adminhio: 'Hole in One Fund', adminsetup: 'Night setup', adminproducer: 'Producer', admininterview: 'Interview', adminorder: 'Hitting order', admintv: 'Bar TV' };
   var CLIP = '<rect x="5" y="4.500" width="14" height="16.500" rx="2"/><path d="M9 4.500V3h6v1.500a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/><path d="M9 11h6"/><path d="M9 15.500h4"/>';   // Dec 19: was sliders, which read as "filters"
   var ICON = {
     adminsched: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -19,6 +19,8 @@
     adminhio: '<path d="M12 3v14"/><path d="M12 3l7 3-7 3"/><ellipse cx="12" cy="19" rx="7" ry="2.2"/>',
     adminsetup: '<path d="M5 6h14"/><path d="M5 12h14"/><path d="M5 18h8"/><circle cx="18" cy="18" r="2"/>',
     adminproducer: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19c0 1.500-2 2.500-5 2.500"/>',
+    adminorder: '<path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 5l1.500-1v5"/><path d="M4 15.500c0-2 3-2 3 0 0 1.500-3 2-3 4h3"/>',
+    admintv: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
     admininterview: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8 21h8"/>'
   };
   var CHEV = '<svg class="ah-chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
@@ -79,6 +81,7 @@
       if (tab === 'adminmsg') return 'Push alert to everyone or a few';
       if (tab === 'adminproducer') return 'Give the commentators something to talk about';
       if (tab === 'admininterview') return 'Scarlett interviews a player on the lapel mic';
+      if (tab === 'adminorder' || tab === 'admintv') return window.turnStatus ? turnStatus(tab) : '';
       if (tab === 'adminhio') return window.hioStatus ? hioStatus() : '';
       if (tab === 'adminsetup') return window.setupStatus ? setupStatus() : '';
     } catch (x) { console.error(x); }
@@ -94,7 +97,7 @@
       html += '<div class="ah-need"><div class="ah-k">Needs you</div><b>' + e(n.k) + '</b><div class="ah-s">' + e(n.s) + '</div>' +
         '<button type="button" class="en-save" ' + n.attr + '>' + e(n.btn) + '</button></div>';
     });
-    html += '<div class="ah-list">' + [['adminsetup', 'Night setup'], ['adminsched', 'Tee times and groups'], ['adminenter', 'Enter scores'], ['adminbbb', 'Garbage'], ['adminctp', 'Closest to the Pin'], ['adminmsg', 'Message'], ['adminproducer', 'Producer'], ['admininterview', 'Interview'], ['adminhio', 'Hole in One Fund']].map(function (r) {
+    html += '<div class="ah-list">' + [['adminsetup', 'Night setup'], ['adminsched', 'Tee times and groups'], ['adminenter', 'Enter scores'], ['adminorder', 'Hitting order'], ['admintv', 'Bar TV'], ['adminbbb', 'Garbage'], ['adminctp', 'Closest to the Pin'], ['adminmsg', 'Message'], ['adminproducer', 'Producer'], ['admininterview', 'Interview'], ['adminhio', 'Hole in One Fund']].map(function (r) {
       var s = statusOf(r[0]);
       return '<button type="button" class="ah-row" data-gotab="' + r[0] + '"><span class="ah-ic">' + ic(ICON[r[0]]) + '</span>' +
         '<span class="ah-t"><b>' + e(r[1]) + (r[2] ? ' <i class="pv-badge">' + e(r[2]) + '</i>' : '') + '</b>' + (s ? '<small>' + e(s) + '</small>' : '') + '</span>' + CHEV + '</button>';

@@ -496,6 +496,13 @@
     return { html: html + '</div>', groups: g };
   }
   // Status line for Admin home and the header dot (admin.js).
+  // Dec 19: tonight's groups as names, for Admin > Hitting order (turn.js).
+  window.teeGroups = function () {
+    var tt = t(), g = null; if (!tt) return null;
+    try { g = tt.confirmed || normalize(tt, edit || savedDraft(tt) || tt.suggested); } catch (x) {}
+    var nm = function (a) { return (a || []).map(function (p) { return p && p.name || p; }); };
+    return g ? { night: tt.night, early: nm(g.early), late: nm(g.late) } : null;
+  };
   window.teeAdminInfo = function () {
     var tt = t(); if (!tt) return null;
     var sched = scheduled(tt), c = { Early: 0, Late: 0, Either: 0, Out: 0 }, none = 0, g = { early: [], late: [] };
