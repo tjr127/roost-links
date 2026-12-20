@@ -497,7 +497,7 @@
   }
   // Status line for Admin home and the header dot (admin.js).
   // Dec 19: tonight's groups as names, for Admin > Hitting order (turn.js).
-  window.teeGroups = function () {
+  window.turnGroups = function () {
     var tt = t(), g = null; if (!tt) return null;
     try { g = tt.confirmed || normalize(tt, edit || savedDraft(tt) || tt.suggested); } catch (x) {}
     var nm = function (a) { return (a || []).map(function (p) { return p && p.name || p; }); };

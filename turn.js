@@ -27,7 +27,7 @@
   }
   // The server doesn't know the tee times, so hand it tonight's Early and Late groups when they're new.
   function groups() {
-    var g = window.teeGroups && teeGroups(); if (!g || !L || g.night !== L.date) return;
+    var g = window.turnGroups && turnGroups(); if (!g || !L || g.night !== L.date) return;
     var k = JSON.stringify([g.early, g.late]); if (sentG === L.date + k || (L.groups && JSON.stringify([L.groups.early, L.groups.late]) === k)) return;
     sentG = L.date + k; post({ op: 'groups', early: g.early, late: g.late }).then(draw, function () { sentG = ''; });
   }
