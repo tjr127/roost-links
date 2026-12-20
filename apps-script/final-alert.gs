@@ -163,7 +163,7 @@ function faTeams_() {
   var lines = [];
   var unit = /^Team Skins/.test(gm) ? ' skins' : gm === 'Low Ball/Low Total' ? ' pts' : '';
   var fmt = function (v) { return String(Math.round(Number(v) * 100) / 100); };
-  ok.forEach(function (t, i) { lines.push((i + 1) + '. ' + who(t) + ': ' + fmt(t.score) + unit); });
+  ok.forEach(function (t, i) { lines.push((i + 1) + '. ' + who(t) + ': ' + fmt(t.score) + (unit === ' skins' && Number(t.score) === 1 ? ' skin' : unit)); });
   out.forEach(function (t) { lines.push(who(t) + ': no score (not enough players)'); });
   if (ok.length >= 2) {
     var w = ok[0], s = ok[1], last = ok[ok.length - 1];
