@@ -1,0 +1,105 @@
+/*
+ * TEST app guard (Dec 22, 2026). Loaded before everything else, only in the TEST copy (testapp/build.mjs puts it there).
+ *  - Tonight's parts of the board (matches, teams, cards, Garbage, pots) come from the practice night on the test server.
+ *    Standings, schedule, past nights, stats and handicaps are the real league's, read only.
+ *  - Nothing can be saved: only the reads listed here leave the phone. Every other request is answered "nothing is saved" right here.
+ *  - Sign-in is just "view as": pick a name, no PIN, never an admin.
+ */
+(function () {
+  var LEAGUE = 'https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec';
+  var SUPA = 'https://mrnoxorwnhudckkipuzj.supabase.co/', VIEW = SUPA + 'functions/v1/turns-test/view';
+  var READS = { data: 1, rounds: 1, garbage: 1, ctp: 1, stats: 1, nightly: 1, boardpast: 1 };
+  var NO = 'This is the TEST app. Nothing is saved from here.';
+  // On the real app's address this copy would share its sign-in and saved data, so it refuses to run there.
+  if (location.hostname === 'tjr127.github.io' || location.hostname === 'golf.rostlabs.com') { document.documentElement.innerHTML = '<body>The TEST app needs its own address.</body>'; throw new Error('TEST app on the real address'); }
+
+  var real = window.fetch.bind(window);
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (x) {} return null; }
+  function reply(o) { return new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } }); }
+  function json(url, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms);
+    return real(url, { cache: 'no-store', signal: c.signal }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (j) { clearTimeout(t); if (!j || !j.ok) throw new Error((j && j.error) || 'no answer'); return j; }, function (e) { clearTimeout(t); throw e; });
+  }
+
+  // ---- the real league underneath: kept 5 minutes, the last copy is shown while a new one is fetched ----
+  var base = null, baseAt = 0, baseBusy = null;
+  try { base = JSON.parse(ls('roostTestBase') || 'null'); } catch (x) {}
+  function getBase() {
+    if (!baseBusy && (!base || Date.now() - baseAt > 300000)) {
+      baseBusy = json(LEAGUE + '?api=data&_=' + Date.now(), 45000).then(function (j) {
+        base = j.data; baseAt = Date.now(); baseBusy = null; ls('roostTestBase', JSON.stringify(base)); return base;
+      }, function (e) { baseBusy = null; if (base) { baseAt = Date.now() - 240000; return base; } throw e; });   // try again in a minute
+    }
+    return base ? Promise.resolve(base) : baseBusy;
+  }
+
+  // ---- the practice night ----
+  var view = null, viewKey = '', state = 'wait';   // wait, on, off, down
+  function getView() {
+    return json(VIEW, 8000).then(function (v) { view = v; state = v.on ? 'on' : 'off'; mark(); return v; }, function () { state = 'down'; mark(); return view; });
+  }
+  function board() {
+    return Promise.all([getBase(), getView()]).then(function (a) {
+      var d = JSON.parse(JSON.stringify(a[0])), v = a[1];
+      delete d._h; delete d.same; delete d._stale; delete d._gen; delete d.posted;
+      if (v && v.on) { Object.keys(v.data).forEach(function (k) { d[k] = v.data[k]; }); viewKey = JSON.stringify(v); }
+      else viewKey = '';
+      if (d.entry) d.entry.on = {};   // nobody enters scores here
+      return reply({ ok: true, data: d });
+    });
+  }
+
+  window.fetch = function (input, init) {
+    var url = new URL(typeof input === 'string' ? input : input.url || String(input), location.href);
+    var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if (method === 'GET') {
+      if (url.origin === location.origin) return real(input, init);
+      if (url.origin + url.pathname === LEAGUE) {
+        var api = url.searchParams.get('api'), plain = !url.searchParams.get('night') && !url.searchParams.get('season') && !url.searchParams.get('games');
+        if (api === 'data') return url.searchParams.get('rebuild') ? Promise.resolve(reply({ ok: true })) : board();
+        if (api === 'garbage' && plain) return getView().then(function (v) { return v && v.on ? reply({ ok: true, garbage: v.garbage }) : real(input, init); });
+        if (api === 'ctp' && plain) return Promise.resolve(reply({ ok: true, ctp: { on: false, rev: 0 } }));
+        if (READS[api]) return real(input, init);
+      }
+      if (url.href.indexOf(SUPA + 'rest/v1/app_config?key=eq.hio_fund&') === 0) return real(input, init);
+      if (url.href.indexOf(SUPA + 'functions/v1/api/players') === 0) return getBase().then(function (d) {
+        return reply({ ok: true, players: ((d.entry && d.entry.players) || []).map(function (p) { return { name: p.name, guest: !!p.guest, hasPin: true }; }) });
+      });
+    }
+    console.info('[TEST] not sent: ' + method + ' ' + url.origin + url.pathname);
+    return Promise.resolve(reply({ ok: false, code: 'test', error: NO }));
+  };
+  // Nothing in the app uses these; closed so nothing ever can.
+  window.XMLHttpRequest = function () { throw new Error(NO); };
+  window.WebSocket = function () { throw new Error(NO); };
+  window.EventSource = function () { throw new Error(NO); };
+  try { navigator.sendBeacon = function () { return false; }; } catch (x) {}
+
+  // ---- "view as": a tap on a name is the whole sign-in ----
+  ls('roostPushLater', '1');   // no alerts card
+  try { var a = JSON.parse(ls('roostAuth') || 'null'); if (a && (a.admin || a.token)) ls('roostAuth', null); } catch (x) { ls('roostAuth', null); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#rl-names [data-name]');
+    if (!b) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    ls('roostAuth', JSON.stringify({ name: b.getAttribute('data-name'), token: '', admin: false, shared: true })); ls('roostBrowse', null); ls('me', b.getAttribute('data-name'));
+    location.reload();
+  }, true);
+
+  // ---- the TEST bar ----
+  function mark() {
+    var el = document.getElementById('testbar'); if (!el) return;
+    el.className = 'tb-' + state;
+    el.lastChild.textContent = state === 'on' ? 'Practice night. Nothing is saved.' : state === 'off' ? 'No practice night on. Showing the real league, view only.' : state === 'down' ? 'Can\'t reach the test server.' + (view && view.on ? ' Scores may be old.' : '') : 'Loading the practice night…';
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.createElement('div'); el.id = 'testbar'; el.innerHTML = '<b>TEST</b><span></span>';
+    document.body.insertBefore(el, document.body.firstChild); mark();
+  });
+
+  // ---- keep up with the robots: look every 10 s, redraw only when something changed ----
+  setInterval(function () {
+    if (document.hidden || typeof window.load !== 'function') return;
+    getView().then(function (v) { if (state !== 'down' && viewKey !== (v && v.on ? JSON.stringify(v) : '')) window.load(); });
+  }, 10000);
+})();
