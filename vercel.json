@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node testapp/build.mjs",
+  "outputDirectory": "dist-test",
+  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != \"dev\" ]",
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }, { "key": "Cache-Control", "value": "no-cache" }, { "key": "X-Frame-Options", "value": "DENY" }] }
+  ]
+}
