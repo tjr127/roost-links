@@ -38,8 +38,10 @@ function group(s: State, f: F, now: number): { names: string[]; which: string } 
 const locked = (s: State, f: F, G: string[], h: number) => !!s.orders[h] && (!!s.locks[h] || G.some((n) => f.fin(n, h)));
 function order(s: State, f: F, G: string[], h: number): string[] {
   const keep = (a: string[]) => a.filter((n) => G.includes(n)).concat(G.filter((n) => !a.includes(n)));
-  if (locked(s, f, G, h)) return keep(s.orders[h]);
   const i = f.holes.indexOf(h);
+  // Dec 21: on the first hole an untouched order is just the lineup, so an old lock (scores cleared and replayed) can't stick
+  if (i <= 0 && !s.manual[h] && !G.some((n) => f.fin(n, h))) return G.slice();
+  if (locked(s, f, G, h)) return keep(s.orders[h]);
   if (i <= 0) return G.slice();
   const p = f.holes[i - 1], base = order(s, f, G, p), v = (n: string) => f.net(n, p) ?? 999;
   return base.map((n, k) => ({ n, k })).sort((a, b) => v(a.n) - v(b.n) || a.k - b.k).map((x) => x.n);
@@ -54,6 +56,8 @@ export function view(s: State, rows: Row[], now: number) {
     clicking: s.mode === "on" && !s.stop, group: g.which, grp: s.grp, groups: s.groups, jeff, remote: s.remote.filter((n: string) => G.includes(n)),
     hole: h, over: !!G.length && h === null, hitting: null, next: null, honor: null, manual: false, rows: [] };
   if (h === null) return out;
+  // Dec 21: holes after the current one can't have a real lock yet; one left over (scores cleared and replayed) would freeze an old order.
+  for (const k of Object.keys(s.orders)) if (Number(k) > h) { delete s.orders[k]; delete s.locks[k]; delete s.manual[k]; }
   const o = order(s, f, G, h);
   if (!locked(s, f, G, h)) s.orders[h] = o;
   const i = f.holes.indexOf(h), p = i > 0 ? f.holes[i - 1] : null, left = o.filter((n) => !f.fin(n, h));
@@ -106,5 +110,6 @@ export function booth(s: State, rows: Row[], now: number, b: any) {
   if (b.done) act(s, rows, now, { op: "done", name: String(b.done.name), hole: b.done.hole });
   if (b.shot) { const h = Number(b.shot.hole); const v = view(s, rows, now); if (v.hole === h && s.orders[h]) s.locks[h] = true; }
   if (b.stop) { s.stop = { note: String(b.stop).slice(0, 160), at: now }; }
+  if (TVS.includes(b.tv)) s.tv = b.tv;   // Dec 23: the scoreboard buttons on the booth panel
   if (typeof b.right === "boolean") { s.watch.n++; if (b.right) s.watch.ok++; }
 }
