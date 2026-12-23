@@ -2449,3 +2449,9 @@ main .ah-g h2, .am-g h2 { margin: 0 0 6px 4px; font: 600 13px Inter, sans-serif;
   .as-send:disabled { border: 1px dashed #3A443E; color: var(--muted); cursor: default; }
   .as-c .esw-msg:empty { display: none; }
 }
+
+/* Dec 23: Head2Head, the final total of a man who's done while his opponent is still playing: "0 (6)" */
+.match .ptf { font: 600 15px var(--num); color: var(--muted); margin-left: -2px; }
+.match .scores:has(.ptf) { gap: 4px; }
+.match .scores:has(.ptf) .pts { min-width: 0; }
+.match .scores:has(.ptf) .vs { padding: 0 2px; }

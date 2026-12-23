@@ -331,7 +331,9 @@
     if (y) {
       var m = (d.matches || []).filter(function (x) { return x.a === y || x.b === y; })[0];
       if (m) {
-        var left = m.a === y, my = num(left ? m.ap : m.bp), op = num(left ? m.bp : m.ap), opp = left ? m.b : m.a, thru = left ? m.aThru : m.bThru;
+        // Dec 23: same holes for both men, like the match card, so the two never disagree.
+        var now = window.h2hNow && h2hNow(d, m), same = now && now.a !== null ? now : { a: m.ap, b: m.bp };
+        var left = m.a === y, my = num(left ? same.a : same.b), op = num(left ? same.b : same.a), opp = left ? m.b : m.a, thru = left ? m.aThru : m.bThru;
         var where = thru ? (thru === 'F' ? 'Finished' : e(thru)) : 'Not started';
         var lead = my === null || op === null ? '' : my > op ? 'You lead by ' + (my - op) : my < op ? e(opp) + ' leads by ' + (op - my) : 'Level';
         if (done && my !== null && op !== null) out.push(tile('match', 'Your match', (my > op ? 'Won ' : my < op ? 'Lost ' : 'Halved ') + my + ' – ' + op, 'vs ' + e(opp), my > op ? 'win' : my < op ? 'loss' : ''));
