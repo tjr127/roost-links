@@ -29,12 +29,18 @@
       .then(function (r) { return r.json(); }, function () { throw new Error('Couldn\'t reach the booth\'s mailbox. Check your signal and try again.'); })
       .then(function (j) {
         clearTimeout(t);
-        if (j && j.notes && co === isCo()) { L = j; got = Date.now(); drawForm(); }
+        if (j && j.notes && co === isCo()) { L = j; got = Date.now(); if (!co) info = { booth: !!j.booth, waiting: j.notes.filter(function (n) { return n.state === 'waiting' || n.state === 'taken'; }).length }; drawForm(); }
         if (co && j && j.code === 'co') { setCo(false); gone = true; if (isCo()) window.renderProducer(); }
         if (!j || !j.ok) throw new Error((j && j.error) || 'That didn\'t work. Try again.'); return j;
       },
         function (x) { clearTimeout(t); throw x; });
   }
+
+  // Dec 23: Admin's menu line, and the quick note in "Right now" (admin.js).
+  var info = null;
+  window.prodInfo = function () { return info; };
+  window.prodPeek = function () { return shown() || loading || st.busy || !user() ? Promise.resolve() : post('list', {}); };
+  window.prodQuick = function (who, note) { return act(post('add', { who: who, note: note, delay: 0 })); };
 
   // The delay in seconds: 0 = as soon as possible, -1 = the number isn't usable.
   function delay() {
@@ -69,14 +75,17 @@
   function listHtml() {
     if (!L) return '<div class="empty">' + e(loadErr || 'Loading…') + '</div>';
     if (!L.notes.length) return '<div class="empty">Nothing sent yet.</div>';
-    return L.notes.map(function (n) {
+    // Dec 23: waiting ones first, then the last three; the rest behind a button.
+    var wait = L.notes.filter(function (n) { return n.state === 'waiting' || n.state === 'taken'; }), old = L.notes.filter(function (n) { return wait.indexOf(n) < 0; });
+    var more = old.length > 3 ? '<button type="button" class="prod-more" data-prod="all">' + (allOpen ? 'Show fewer' : 'Show all ' + old.length) + '</button>' : '';
+    return wait.concat(allOpen ? old : old.slice(0, 3)).map(function (n) {
       return '<div class="prod-n ' + e(n.state) + '"><div class="prod-h"><b>' + e(nm(n.who)) + (n.co_id && !isCo() ? ' <i class="prod-by">from ' + e(n.by_name) + '</i>' : '') + '</b><span>' + e(status(n)) + '</span></div>' +
         '<div class="prod-t">' + e(n.note) + '</div>' +
         (n.lines && n.lines.length ? '<details data-prod-d="' + n.id + '"' + (open[n.id] ? ' open' : '') + '><summary>What they said</summary>' + n.lines.map(function (x) { return '<p>' + e(x) + '</p>'; }).join('') + '</details>' : '') +
         (n.state === 'waiting' ? '<button type="button" class="prod-x" data-prod="cancel" data-v="' + n.id + '">Cancel</button>' : '') + '</div>';
-    }).join('');
+    }).join('') + more;
   }
-  var open = {};
+  var open = {}, allOpen = false;
   function live() { return !L ? '' : L.booth ? '<span class="prod-live on">Booth is listening</span>' : '<span class="prod-live">Booth isn\'t listening. Notes wait up to 3 hours.</span>'; }
   // Only the list and the status line are redrawn on the timer, so typing is never disturbed.
   function drawList() {
@@ -211,8 +220,8 @@
       '<button type="button" class="en-save msg-go" id="prodgo" data-prod="send"></button>' +
       '<div class="pin-hint">They put it in their own words, and the other two join in. ' + (co ? 'Ty can see what you send, and everyone in the room hears it.' : 'Only you can see this page, but everyone in the room hears it.') + '</div>' +
       '<div class="esw-msg" id="prodmsg" role="status"></div></div>' +
-      (co ? '' : '<div class="card co-card" id="prodco"></div>') +
-      '<div class="card prod-list"><div class="bbb-sh">Sent to the booth</div><div id="prodlist"></div></div>';
+      '<div class="card prod-list"><div class="bbb-sh">Sent to the booth</div><div id="prodlist"></div></div>' +
+      (co ? '' : '<div class="card co-card" id="prodco"></div>');
     drawForm(); drawList(); tick(true);
   };
   function tick(now) {
@@ -238,6 +247,7 @@
     else if (k === 'player') { st.player = v; st.msg = ''; drawForm(); }
     else if (k === 'cue') { st.cue = v; st.msg = ''; drawForm(); }
     else if (k === 'unit') { st.unit = v; st.msg = ''; drawForm(); }
+    else if (k === 'all') { allOpen = !allOpen; drawList(); }
     else if (k === 'coopen') { C.open = true; C.msg = ''; drawCo(); }
     else if (k === 'coclose') { C.open = false; C.msg = ''; drawCo(); }
     else if (k === 'coplayer') { C.player = v; C.msg = ''; drawCo(); }

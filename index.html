@@ -230,7 +230,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=264">
+<link rel="stylesheet" href="theme.css?v=265">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
@@ -250,7 +250,7 @@
   <button type="button" data-tab="schedule"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Schedule</span></button>
   <button type="button" data-tab="scores" data-group="cards hcp stats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-6"/></svg><span>Stats</span></button>
   <button type="button" data-tab="news" data-group="newsres newsann newsbio newsprod"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4"/><path d="M9 21h6"/></svg><span>Press</span></button>
-  <button type="button" data-tab="admin" data-group="adminhome adminenter adminsched adminmsg adminctp adminbbb adminhio adminsetup adminproducer admininterview adminorder admintv" id="adminbtn" class="hide"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Admin</span></button>
+  <button type="button" data-tab="admin" data-group="adminhome adminenter adminsched adminmsg adminctp adminbbb adminhio adminsetup adminproducer admininterview adminorder admintv adminself" id="adminbtn" class="hide"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Admin</span></button>
 </nav>
 <main>
   <div id="tncard" class="livebd hide"></div>
@@ -429,7 +429,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   // Tabs (Nov 13): Board = Head2Head / Team / Individual; Scores = Scorecards / Handicaps / Stats;
   // Nov 25: a player's own Enter score left the Stats tab. It opens as a sheet from the score bar (scorebar.js).
   // Admin (Ty only) = Enter score for anyone + self-entry switches / Schedule admin.
-  var SHOW = { adminenter: ['entrysw', 'enter'] };
+  var SHOW = { adminenter: ['enter'], adminself: ['entrysw'] };   // Dec 23: who can enter their own scores is its own Admin page
   var curTab = '';
   function groupOf(tab) {
     var b = [].filter.call(document.querySelectorAll('nav.tabbar [data-group]'), function (x) { return x.dataset.group.split(' ').indexOf(tab) >= 0; })[0];
@@ -443,7 +443,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   function resolveTab(tab) {
     if (tab === 'board') return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
-    if (tab === 'admin') return isAdmin() ? 'adminhome' : boardDefault();   // Nov 25: Admin home, not the last admin page
+    if (tab === 'admin') return isAdmin() ? (window.adminLand ? adminLand() : 'adminhome') : boardDefault();   // Nov 25: Admin home, not the last admin page (Dec 23: on a desktop, the last tool)
     if (tab === 'news') { var n0 = store('newsTab'); return n0 === 'newsprod' && !(window.coProdOn && coProdOn()) ? 'newsres' : n0 || 'newsres'; }
     if (tab === 'stand') return store('standTab') || 'standings';
     if (tab === 'enter') return 'cards';   // Nov 25: Enter score is the score bar's sheet now, not a tab
@@ -470,7 +470,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     store('tab', tab);
     if (grp === 'board' && !auto && data) store('boardPick', JSON.stringify({ n: data.title, t: tab }));
     if (grp === 'scores') store('scoresTab', tab);
-    if (grp === 'admin') store('adminTab', tab);
+    if (grp === 'admin' && tab !== 'adminhome') store('adminTab', tab);
     if (grp === 'news') { store('newsTab', tab); if (window.bellPressSeen) bellPressSeen(tab); }   // Nov 27: opening Press clears the bell
     if (grp === 'stand') store('standTab', tab);
     var tbOn = document.querySelector('nav.tabbar button.on'); if (tbOn && tbOn.scrollIntoView) try { tbOn.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
@@ -480,7 +480,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     if (data) {
       if (tab === 'hcp') renderHcp();
       if (window.ADMIN_ENTER !== wasAdminEnter && typeof renderEntry === 'function') { entry.who = ''; renderEntry(); }
-      if (window.ADMIN_ENTER) renderEntrySw();
+      if (tab === 'adminself') renderEntrySw();
       if (window.TEE_ADMIN !== wasTeeAdmin && window.renderTee) renderTee();
       if (tab === 'adminmsg' && window.renderMsg) renderMsg(true);
     }
@@ -867,6 +867,9 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       o.upcoming = upcoming; o.cal = calData; o.rs = rs; o.vsAll = vsAll; o.sub = sub;
       return o;
     });
+    // Dec 23 (Ty): the nights already played fold into one line, so the next match is at the top.
+    var gone = rows.filter(function (o) { return o.x.past; }), left = rows.filter(function (o) { return !o.x.past; });
+    function months(rows) {
     // Month-by-month cards.
     var out = '', cur = '', open = false;
     rows.forEach(function (o) {
@@ -874,9 +877,15 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       out += o.html;
     });
     if (open) out += '</div>';
-    document.getElementById('weeks').innerHTML = out;
+    return out;
+    }
+    var ct = function (f) { return gone.filter(f).length; }, nm = ct(function (o) { return /^(W|L|T|pending)$/.test(o.x.status); }), nb = ct(function (o) { return o.x.status === 'bye'; });
+    document.getElementById('weeks').innerHTML = !gone.length || !left.length ? months(rows) :
+      '<details class="sm-past"' + (window.smPast ? ' open' : '') + '><summary><span><b>Played: ' + nm + (nm === 1 ? ' match' : ' matches') + (nb ? ', ' + nb + (nb === 1 ? ' bye' : ' byes') : '') + '</b><small>' + (window.smPast ? 'Tap to fold them away' : 'Tap to see them') + '</small></span>' + chev + '</summary>' + months(gone) + '</details>' + months(left);
     hint.classList.add('hide');
   }
+
+  document.addEventListener('toggle', function (ev) { var d = ev.target; if (d.classList && d.classList.contains('sm-past')) { window.smPast = d.open; var m = d.querySelector('summary small'); if (m) m.textContent = d.open ? 'Tap to fold them away' : 'Tap to see them'; } }, true);
 
   // Dec 4: on a Scramble the picker lists teams ("Ty & Clint"); picking one mustn't become the shared "me" player.
   var cardTeamPick = '';
@@ -1365,7 +1374,6 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   });
 
   // Nov 25: the self-entry list is folded behind a one-line summary; names are chips (shared picker in admin.js).
-  var eswOpen = false;
   // Dec 7: a board refresh already in flight when a switch is tapped can land a moment later carrying the
   // pre-save state, overwriting the toggle back and self-correcting only on the next ~60 s poll. Pin a
   // just-saved value for a few seconds so any such late refresh doesn't clobber it; applyEswPins_ is called
@@ -1387,8 +1395,8 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     var nOn = pl.filter(function (p) { return !!e.on[p.name]; }).length;
     var sum = !pl.length ? '' : !nOn ? 'Off for everyone' : nOn === pl.length ? 'On for everyone' : 'On for ' + nOn + ' of ' + pl.length + ' players';
     var html = '<div class="card esw"><div class="esw-sum"><div><b>Who can enter their own scores</b><div class="esw-sub">' + sum + '</div></div>' +
-      '<button type="button" class="pk-btn" data-eswopen="1" aria-expanded="' + eswOpen + '">' + (eswOpen ? 'Done' : 'Change') + '</button></div>';
-    if (eswOpen && window.pkHtml) html += '<div class="esw-sub esw-why">On gives them a score bar above the tabs on the night of a round (you too). GSPro still records their scores, and you can always enter anyone\'s above. Everyone on / off doesn\'t change your own.</div>' +
+      '</div>';
+    if (window.pkHtml) html += '<div class="esw-sub esw-why">On gives them a score bar above the tabs on the night of a round (you too). GSPro still records their scores, and you can always enter anyone\'s in Enter scores. Everyone on / off doesn\'t change your own.</div>' +
       pkHtml({
         shortcuts: [['Everyone on', 'data-esw="*" data-on="1"'], ['Everyone off', 'data-esw="*" data-on="0"']],
         items: list.map(function (p) { return { name: p.name, tag: p.admin ? 'you' : p.guest ? 'guest' : '' }; }),
@@ -1398,8 +1406,6 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     el.innerHTML = html + '</div>';
   }
   document.addEventListener('click', function (ev) {
-    var op = ev.target.closest && ev.target.closest('[data-eswopen]');
-    if (op) { eswOpen = !eswOpen; renderEntrySw(); return; }
     var b = ev.target.closest && ev.target.closest('[data-esw]');
     if (!b || !data || !data.entry) return;
     var name = b.getAttribute('data-esw'), on = b.getAttribute('data-on') === '1', a = RL.user();
@@ -1458,7 +1464,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
     ['enhole', 'enminus', 'enplus', 'enpminus', 'enpplus', 'ensave', 'enclear'].forEach(function (id) { document.getElementById(id).disabled = !on; });
     pcard.classList.toggle('en-idle', !on);
     if (!on) {
-      hs.innerHTML = ''; document.getElementById('eninfo').textContent = p ? 'No holes set for tonight yet' : adminView ? 'Pick a player to enter scores' : RL.entryHint(names.length > 0); document.getElementById('eninfo').classList.toggle('big', !p);
+      hs.innerHTML = ''; document.getElementById('eninfo').textContent = p ? 'No holes set for tonight yet' : adminView ? (names.length ? 'Pick a player to enter scores' : 'Nobody is on tonight\'s card yet. Add the players on the league sheet or in Night setup.') : RL.entryHint(names.length > 0); document.getElementById('eninfo').classList.toggle('big', !p);
       document.getElementById('enval').textContent = '–'; document.getElementById('enpval').textContent = '–'; document.getElementById('enrel').textContent = '';
       document.getElementById('enholes').innerHTML = '';
       return;
@@ -2956,7 +2962,7 @@ function renderField() {
     renderNews(d);
     if (curTab === 'adminmsg' && window.renderMsg) renderMsg();
     renderTeams(d);
-    if (window.ADMIN_ENTER) renderEntrySw();
+    if (curTab === 'adminself') renderEntrySw();
 
     var g = d.teamGame || {};
     var tdx = d.teamDetail || {};
@@ -3160,7 +3166,7 @@ function renderField() {
 </script>
 <script src="tee.js?v=264"></script>
 <script src="settings.js?v=228"></script>
-<script src="admin.js?v=264"></script>
+<script src="admin.js?v=265"></script>
 <script src="flip.js?v=228"></script>
 <script src="match.js?v=228"></script>
 <script src="msg.js?v=228"></script>
@@ -3172,11 +3178,11 @@ function renderField() {
 <script src="tonight.js?v=263"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
-<script src="bbb.js?v=264"></script>
+<script src="bbb.js?v=265"></script>
 <script src="hio.js?v=228"></script>
-<script src="producer.js?v=257"></script>
-<script src="interview.js?v=255"></script>
-<script src="turn.js?v=264"></script>
+<script src="producer.js?v=265"></script>
+<script src="interview.js?v=265"></script>
+<script src="turn.js?v=265"></script>
 <script src="setup.js?v=263"></script>
 <script src="earnings.js?v=242"></script>
 <script src="notif.js?v=262"></script>
@@ -3192,7 +3198,7 @@ function renderField() {
       if ((vis('adminproducer') || vis('newsprod')) && window.renderProducer) renderProducer();
       if (vis('admininterview') && window.renderInterview) renderInterview();
       if ((vis('adminorder') || vis('admintv')) && window.renderTurns) renderTurns();
-      if (window.adminShown) { var at = ['adminhome', 'adminsched', 'adminmsg', 'adminctp', 'adminbbb', 'adminhio', 'adminsetup', 'adminproducer', 'admininterview', 'adminorder', 'admintv'].filter(vis)[0] || (window.ADMIN_ENTER ? 'adminenter' : ''); adminShown(at, at ? 'admin' : ''); }
+      if (window.adminShown) { var at = ['adminhome', 'adminsched', 'adminmsg', 'adminctp', 'adminbbb', 'adminhio', 'adminsetup', 'adminproducer', 'admininterview', 'adminorder', 'admintv'].filter(vis)[0] || (window.ADMIN_ENTER ? 'adminenter' : vis('entrysw') ? 'adminself' : ''); adminShown(at, at ? 'admin' : ''); }
       if (vis('newsbio') && window.renderBios) renderBios();
       if (window.ctpShown) { var lt = null; try { lt = localStorage.getItem('tab'); } catch (x) {} if (lt === 'ctp' || lt === 'adminctp') ctpShown(lt); }
     } catch (e) { console.error(e); }

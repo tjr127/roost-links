@@ -21,6 +21,9 @@
       .then(function (j) { clearTimeout(t); if (j && 'iv' in j && mine === seq) { L = j; loadErr = ''; } if (!j || !j.ok) throw new Error((j && j.error) || 'That didn\'t work. Try again.'); return j; },
         function (x) { clearTimeout(t); throw x; });
   }
+  // Dec 23: Admin's menu line (admin.js).
+  window.ivInfo = function () { var i = iv(); return L ? { booth: !!L.booth, mic: !!L.mic, live: open(), player: i ? i.player : '' } : null; };
+  window.ivPeek = function () { return shown() || st.busy || !user() ? Promise.resolve() : post('state', {}); };
   function names() {
     var t = window.pkTonight ? pkTonight() : []; if (t.length) return t;
     var en = window.data && window.data.entry; return ((en && en.players) || []).map(function (p) { return p.name; });
@@ -39,7 +42,7 @@
       '<div class="msg-k">Questions</div><div class="esw-all iv-n">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="tog" data-iv="n" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="en-save msg-go" id="ivgo" data-iv="start"></button>' +
       '<div class="pin-hint">During a round, pick 1 or 2 and a man who isn\'t up soon: the next shot ends the interview. Clip on one lapel mic and switch it on. Everyone else stays quiet while he answers. The booth saves his words, not the recording.</div><div class="esw-msg" id="ivmsg" role="status"></div></div>' +
-      (i ? '<div class="card iv-last"><div class="bbb-sh">Last interview: ' + e(i.player) + '</div><div class="iv-end ' + e(i.state) + '">' + e((END[i.state] || i.state) + (i.note ? '. ' + i.note : '')) + '</div>' + turns(i) + '</div>' : '');
+      (i ? '<details class="card iv-last iv-fold"><summary>Last interview: ' + e(i.player) + '</summary><div class="iv-end ' + e(i.state) + '">' + e((END[i.state] || i.state) + (i.note ? '. ' + i.note : '')) + '</div>' + turns(i) + '</details>' : '');
   }
   function liveHtml() {
     var i = iv();
