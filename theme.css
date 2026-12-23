@@ -2406,7 +2406,8 @@ main .ah-g h2, .am-g h2 { margin: 0 0 6px 4px; font: 600 13px Inter, sans-serif;
   body.adm { padding-left: 284px; }
   body.adm header { margin-left: -284px; }
   body.adm nav.tabbar { margin-left: -48px; }
-  .admenu { display: flex; flex-direction: column; gap: 10px; position: fixed; z-index: 20; left: 0; top: calc(var(--top) + 66px); bottom: 0; width: 284px; margin: 0; box-sizing: border-box; padding: 14px 10px 20px; overflow-y: auto; background: #131815; border-right: 1px solid var(--line); scrollbar-width: thin; }
+  .admenu > * { flex: none; }
+  .admenu { display: flex; flex-flow: column nowrap; gap: 10px; position: fixed; z-index: 20; left: 0; top: calc(var(--top) + 66px); bottom: 0; width: 284px; margin: 0; box-sizing: border-box; padding: 14px 10px 20px; overflow-y: auto; background: #131815; border-right: 1px solid var(--line); scrollbar-width: thin; }
   .admenu.hide, .admside.hide { display: none; }
   .admenu .ah-need { margin: 0 2px 2px; }
   .am-g h2 { margin: 0 0 2px 12px; }
