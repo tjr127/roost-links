@@ -230,7 +230,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=267">
+<link rel="stylesheet" href="theme.css?v=268">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
@@ -2917,6 +2917,29 @@ function renderField() {
     return d;
   }
 
+  // Dec 23 (Ty): while a match is on, each side shows its points on the holes both men have played, and a man who's done
+  // (when the other isn't) gets his final total in parentheses: "2 vs 0 (6)". Worked out from tonight's cards, here only:
+  // d.matches keeps the full totals. null = show the feed's numbers (match over or posted, or a makeup side whose
+  // points came from another night).
+  function h2hNow(d, x) {
+    if (d.posted) return null;
+    var c = [x.a, x.b].map(function (n) { return (d.cards || []).filter(function (k) { return k.name === n; })[0]; });
+    if (!c[0] || !c[1]) return null;
+    var s = c.map(function (k) {
+      var o = { by: {}, n: 0, all: (k.holes || []).length, tot: 0 };
+      (k.holes || []).forEach(function (h) { var p = num(h.p); if (p === null) return; o.by[h.hole] = p; o.n++; o.tot += p; });
+      o.done = o.all > 0 && o.n >= o.all;
+      return o;
+    });
+    if ((!s[0].n && !s[1].n) || (s[0].done && s[1].done)) return null;
+    var both = Object.keys(s[0].by).filter(function (h) { return s[1].by[h] !== undefined; });
+    var on = s.map(function (o) { return both.reduce(function (t, h) { return t + o.by[h]; }, 0); });
+    var fed = [num(x.ap), num(x.bp)];
+    if (fed.some(function (v, i) { return v !== null && v !== s[i].tot && v !== on[i]; })) return null;
+    return { a: both.length ? on[0] : null, b: both.length ? on[1] : null, af: s[0].done ? s[0].tot : null, bf: s[1].done ? s[1].tot : null };
+  }
+  window.h2hNow = h2hNow;
+
   function render(d) {
     d = ghostMark(postedFix(d));
     // Dec 6: older team-game alerts say "1 skins"; show "1 skin".
@@ -2933,15 +2956,17 @@ function renderField() {
     var m = d.matches.map(function (x, i) { return { x: x, i: i, mine: yn && (x.a === yn || x.b === yn) ? 0 : 1 }; })
       .sort(function (p, q) { return p.mine - q.mine || p.i - q.i; }).map(function (w) {
       var x = w.x;
-      var a = num(x.ap), b = num(x.bp);
+      var now = h2hNow(d, x), a = now ? now.a : num(x.ap), b = now ? now.b : num(x.bp);
+      var pt = function (v, raw) { return now ? (v === null ? '–' : String(v)) : esc(raw || '–'); };
+      var tot = function (v) { return now && v !== null ? '<div class="ptf" aria-label="final total ' + v + '">(' + v + ')</div>' : ''; };
       var la = a !== null && b !== null && a > b, lb = a !== null && b !== null && b > a;
       var fin = x.aThru === 'F' && x.bThru === 'F', mk = x.a + '|' + x.b;
       return '<div class="card match' + (w.mine ? '' : ' mine') + (fin ? ' done' : '') + (h2hOpen[mk] ? ' open' : '') + '" data-mk="' + esc(mk) + '" data-fxstate="done|' + esc(mk) + '" data-v="' + (fin ? 1 : 0) + '" role="button" tabindex="0" aria-expanded="' + !!h2hOpen[mk] + '">' +
         '<div class="name' + (fin && la ? ' won' : '') + '">' + pn(x.a) + thr(x.aThru, x.a, fin && la) + (x.aStrokes ? '<div class="stk">' + esc(x.aStrokes) + '</div>' : '') + '</div>' +
         '<div class="mid"><div class="scores">' +
-        '<div class="pts' + (la ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|a">' + esc(x.ap || '–') + '</div>' +
+        '<div class="pts' + (la ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|a">' + pt(a, x.ap) + '</div>' + (now ? tot(now.af) : '') +
         '<div class="vs">vs</div>' +
-        '<div class="pts' + (lb ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|b">' + esc(x.bp || '–') + '</div>' +
+        '<div class="pts' + (lb ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|b">' + pt(b, x.bp) + '</div>' + (now ? tot(now.bf) : '') +
         '</div>' + (x.oneWay ? '<div class="ow">Counts for ' + esc(x.a) + ' only</div>' : '') + '</div>' +
         '<div class="name r' + (fin && lb ? ' won' : '') + '">' + pn(x.b, true) + thr(x.bThru, x.b, fin && lb) + (x.bStrokes ? '<div class="stk">' + esc(x.bStrokes) + '</div>' : '') + '</div>' +
         (x.even ? '<div class="thru">Even: no strokes</div>' : '') +
@@ -3175,7 +3200,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=263"></script>
+<script src="tonight.js?v=268"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=265"></script>
