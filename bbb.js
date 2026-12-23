@@ -43,7 +43,7 @@
   function vis(id) { var s = document.getElementById(id); return !!s && !s.classList.contains('hide'); }
   if (!timer) timer = setInterval(function () {   // while a Garbage night is running, keep up with it
     if (document.hidden || !G || !G.on || G.final || busyLocal()) return;
-    if (vis('bbb') || vis('field') || vis('tonight') || vis('teams')) load(false);
+    if (vis('bbb') || vis('field') || vis('tonight') || vis('teams') || document.body.classList.contains('adm')) load(false);
   }, 15000);
 
   // server state -> what the page draws (bi / ba / bo = FO / CTP / LP)
@@ -392,7 +392,7 @@
   window.renderGarbSeason = renderSeason;
 
   window.renderAdminBbb = renderAdmin;
-  window.bbbAdminInfo = function () { if (!G) maybeLoad(true); var n = G && G.on ? (G.players || []).length : 0; return { on: !!(G && G.on), n: n, pot: G && G.on ? n + (Number(G.carry) || 0) : 0 }; };
+  window.bbbAdminInfo = function () { if (!G) maybeLoad(true); var n = G && G.on ? (G.players || []).length : 0, s = n ? adapt(G) : null, L = s ? leaders(s) : []; return { lead: L, top: L.length ? fp(s.pts[L[0]].t) : '', on: !!(G && G.on), n: n, pot: G && G.on ? n + (Number(G.carry) || 0) : 0 }; };
   // Dec 19: Ty said where Jeff is playing (Admin > Hitting order). Here = in tonight's Garbage, remote = out, as before. Only once Garbage is on.
   window.garbHere = function (n, here, again) {
     if (!G) { maybeLoad(true); if (!again) setTimeout(function () { garbHere(n, here, true); }, 4000); return; }

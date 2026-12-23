@@ -20,6 +20,7 @@
       .then(function (r) { return r.json(); }).catch(function () { throw new Error('Couldn\'t reach the server. Check your signal and try again.'); })
       .then(function (j) {
         clearTimeout(t);
+        turnNow.auth = !!(j && j.code === 'auth');   // Dec 23: Admin shows a sign-in button
         if (j && j.rows && mine === seq) { L = j; loadErr = ''; groups(); }
         if (!j || !j.ok) throw new Error((j && j.error) || 'That didn\'t work. Try again.');
         return j;
@@ -61,8 +62,9 @@
     return '<div class="to-back" data-to="close"></div><div class="to-sheet" role="dialog" aria-modal="true" aria-label="' + e(r.name) + '"><b>' + e(r.name) + '</b><small>' +
       (b.length ? 'This only changes hole ' + e(L.hole) + '.' : 'He\'s the last one on hole ' + e(L.hole) + '.') + '</small>' + b.join('') + '<button type="button" class="nvm" data-to="close">Never mind</button></div>';
   }
+  function noL() { return '<div class="card empty">' + e(loadErr || 'Loading\u2026') + (turnNow.auth ? '<button type="button" class="en-save to-sign" data-adsign="1">Sign in again</button>' : '') + '</div>'; }
   function orderHtml() {
-    if (!L) return '<div class="card empty">' + e(loadErr || 'Loading\u2026') + '</div>';
+    if (!L) return noL();
     var h = '', jeff = (L.jeff || [])[0], g = L.groups, hit = L.hitting && row(L.hitting);
     h += '<div class="to-sub">' + (L.over ? 'Everyone in this group is finished.' : L.hole === null ? 'Nobody is on tonight\'s card yet.' : 'Hole ' + e(L.hole) + '. ' +
       (L.manual ? 'You changed the order.' : L.prev === null ? 'First hole, so it goes by the group list.' : 'Best net on ' + e(L.prev) + ' goes first.')) + '</div>';
@@ -83,9 +85,16 @@
     return h;
   }
   var TV = [['auto', 'Automatic', 'Everything at the right time'], ['strip', 'Strip', 'Just the line along the bottom'], ['mid', 'Between rounds', 'What the late group is chasing'], ['fin', 'Final', 'Results and who won what'], ['none', 'Nothing', 'Cameras and GSPro only']];
+  // For Admin's menu and "Right now" (admin.js): what the last answer said. turnPeek asks once, quietly.
+  window.turnNow = function () {
+    if (!L) return null; var t = TV.filter(function (x) { return x[0] === L.tv; })[0], d = new Date();
+    return { date: L.date, hole: L.hole, hitting: L.hitting, next: L.next, over: L.over, today: L.date === d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2),
+      tv: L.tv, tvName: t ? t[1] : '', tvs: TV, err: shown() ? '' : err };
+  };
+  window.turnPeek = function () { return busy || shown() || !user() ? Promise.resolve() : post({ op: 'state' }).then(null, function (x) { if (!L) loadErr = x.message; }); };
   function tvHtml() {
-    if (!L) return '<div class="card empty">' + e(loadErr || 'Loading\u2026') + '</div>';
-    return '<div class="to-sub">What the bar sees from the simulator.</div><div class="to-list" role="group" aria-label="Bar TV">' + TV.map(function (t) {
+    if (!L) return noL();
+    return '<div class="to-sub">What the bar TV shows. The shot view and cameras are set on the booth panel.</div><div class="to-list" role="group" aria-label="Bar TV">' + TV.map(function (t) {
       var on = L.tv === t[0];
       return '<button type="button" class="to-tv' + (on ? ' on' : '') + '" data-to="tv" data-v="' + t[0] + '" aria-pressed="' + on + '"><span class="to-t"><b>' + e(t[1]) + '</b><small>' + e(t[2]) + '</small></span>' + (on ? '<span class="to-tag">Picked</span>' : '') + '</button>';
     }).join('') + '</div><div class="to-hint">Pick one to hold it there. Go back to Automatic when you\'re done.</div>' + (L.booth ? '' : '<div class="to-hint wait">The bar TV isn\'t hooked up to this yet.</div>') + '<div class="esw-msg err" role="status">' + e(err) + '</div>';
@@ -107,7 +116,7 @@
     if (x._h !== h) { x._h = h; x.innerHTML = h; }
   }
   function tick(now) {
-    clearTimeout(timer); if (!shown() || !user()) return;
+    clearTimeout(timer); if (window.adminRefresh && shown()) adminRefresh(); if (!shown() || !user()) return;
     if (!now) { timer = setTimeout(function () { tick(true); }, 4000); return; }
     if (busy) return tick(false);
     post({ op: 'state' }).then(null, function (x) { loadErr = x.message; }).then(function () { draw(); tick(false); });
