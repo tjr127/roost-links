@@ -128,8 +128,10 @@ function doPost(e) {
     if (isAction && b.action === 'spot') return ContentService.createTextOutput(JSON.stringify(apiSpot_(b))).setMimeType(ContentService.MimeType.JSON);   // Dec 6: open spots
     if (isAction && b.action === 'bios') return ContentService.createTextOutput(JSON.stringify(apiBios_(b))).setMimeType(ContentService.MimeType.JSON);
     if (isAction && b.action === 'bio') return ContentService.createTextOutput(JSON.stringify(apiBioAdd_(b))).setMimeType(ContentService.MimeType.JSON);
+    if (isAction && b.action === 'guestdraft') return ContentService.createTextOutput(JSON.stringify(apiGuestDraft_(b))).setMimeType(ContentService.MimeType.JSON);
+    if (isAction && b.action === 'guestsave') return ContentService.createTextOutput(JSON.stringify(apiGuestSave_(b))).setMimeType(ContentService.MimeType.JSON);
     return doPost0_(e);
-  } finally { if ((isAction && ['settings', 'bios', 'bio'].indexOf(b.action) < 0) || AGENT_DIRTY_) boardBust_(); }  // settings bust only on a change; bios never touch the board
+  } finally { if ((isAction && ['settings', 'bios', 'bio', 'guestdraft', 'guestsave'].indexOf(b.action) < 0) || AGENT_DIRTY_) boardBust_(); }  // settings bust only on a change; bios never touch the board
 }
 
 /** Score saves from the old script.google.com page (and the app, via apiSave_) clear it too. */
