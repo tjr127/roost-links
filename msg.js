@@ -7,10 +7,10 @@
   var MAXT = 60, MAXB = 500;
   var st = { title: '', body: '', mode: 'all', pick: {}, confirm: false, busy: false, msg: '', err: false };
   var drawnFor = '';
-  // Nov 25: quick starts fill the message box (Ty can edit before sending).
+  // Nov 25: quick starts fill the message box (Ty can edit before sending). A third item is the heading (Dec 23).
   var TPL = [['Sign-up open', 'Sign-up is open for this week. Pick Early, Late or Either in the app.'],
     ['Groups set', 'Groups are set. Check your tee time in the app.'],
-    ['Running late', 'Running behind tonight. Late group, plan on a later start.'],
+    ['Doors Open', 'The Bilco is open, come sign the bourbon book!', 'Doors Open'],
     ['Cancelled', 'No golf this week. See you next time.']];
   function tonight() { var all = players().map(function (p) { return p.name; }); return ((window.data && window.data.cards) || []).map(function (c) { return c.name; }).filter(function (nm) { return all.indexOf(nm) >= 0; }); }
 
@@ -88,7 +88,7 @@
     else if (k === 'pickall') { players().forEach(function (p) { st.pick[p.name] = true; }); st.confirm = false; }
     else if (k === 'picknone') { st.pick = {}; st.confirm = false; }
     else if (k === 'picktonight') { st.pick = {}; tonight().forEach(function (nm) { st.pick[nm] = true; }); st.confirm = false; }
-    else if (k === 'tpl') { st.body = (TPL[Number(v)] || ['', ''])[1]; st.confirm = false; st.msg = ''; st.err = false; }
+    else if (k === 'tpl') { var q = TPL[Number(v)] || ['', '']; st.body = q[1]; if (q[2]) st.title = q[2]; else if (TPL.some(function (x) { return x[2] && x[2] === st.title; })) st.title = ''; st.confirm = false; st.msg = ''; st.err = false; }
     else if (k === 'ask') { st.confirm = true; st.msg = ''; st.err = false; }
     else if (k === 'cancel') { st.confirm = false; }
     else if (k === 'send') return send();
