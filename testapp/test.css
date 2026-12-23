@@ -4,3 +4,6 @@
 #testbar.tb-down { background: #E4572E; color: #fff; } #testbar.tb-down b { color: #fff; }
 #rl-push { display: none; }
 .rl-ov { padding-top: calc(56px + env(safe-area-inset-top)); } .st-ov { padding-top: calc(48px + env(safe-area-inset-top)); }
+@media (min-width: 840px) and (min-height: 500px) { :root { --top: 32px; } #testbar { box-sizing: border-box; height: 32px; padding-top: 0; padding-bottom: 0; } }
+@media (min-width: 840px) and (min-height: 500px) { body.adm #testbar { margin-left: -284px; } }
+@media (min-width: 1200px) and (min-height: 500px) { body.adm #testbar { margin-right: -316px; } }

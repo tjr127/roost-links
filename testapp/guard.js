@@ -3,7 +3,8 @@
  *  - Tonight's parts of the board (matches, teams, cards, Garbage, pots) come from the practice night on the test server.
  *    Standings, schedule, past nights, stats and handicaps are the real league's, read only.
  *  - Nothing can be saved: only the reads listed here leave the phone. Every other request is answered "nothing is saved" right here.
- *  - Sign-in is just "view as": pick a name, no PIN, never an admin.
+ *  - Sign-in is just "view as": pick a name, no PIN. Dec 23: "Ty" also sees the Admin pages, with made-up answers for the hitting
+ *    order, scoreboard, Producer and interviews (sample() below). They hold no token, so no server would take them for an admin.
  */
 (function () {
   var LEAGUE = 'https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec';
@@ -49,6 +50,27 @@
     });
   }
 
+  // ---- Admin pages: answers made up on this phone, forgotten on reload ----
+  var pick = { tv: 'auto', mode: 'watch' };
+  function sample(path, init) {
+    var b = {}; try { b = JSON.parse(init.body) || {}; } catch (x) {}
+    if (path === 'producer/list') return { ok: true, booth: false, boothVer: 2, notes: [], co: null };
+    if (path === 'interview/state') return { ok: true, booth: false, mic: false, iv: null };
+    if (path !== 'turns/tap' || (b.op !== 'state' && b.op !== 'tv' && b.op !== 'mode')) return null;
+    if (b.op === 'tv') pick.tv = b.tv; if (b.op === 'mode') pick.mode = b.mode;
+    var t = new Date(), day = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+    var all = view && view.on ? (view.data.cards || []) : [], late = view && view.on && view.data.teeTimes && view.data.teeTimes.confirmed ? view.data.teeTimes.confirmed.late : [];
+    var men = all.filter(function (c) { return late.indexOf(c.name) >= 0; }).slice(0, 4), at = -1;
+    if (men.length) men[0].holes.some(function (h, i) { if (men.some(function (c) { return c.holes[i].g === ''; })) { at = i; return true; } return false; });
+    var L = { ok: true, date: day, hole: null, prev: null, manual: false, over: men.length > 0 && at < 0, mode: pick.mode, booth: false, watch: null, remote: [], jeff: [], groups: null, grp: 'auto', tv: pick.tv, hitting: null, next: null, honor: null, stop: null, rows: [] };
+    if (at < 0) return L;
+    var h0 = men[0].holes[at]; L.hole = Number(h0.hole) || at + 1;
+    var up = men.filter(function (c) { return c.holes[at].g === ''; }), net = function (c, i) { return i < 0 || c.holes[i].g === '' ? null : Number(c.holes[i].g) - Number(c.holes[i].s || c.holes[i].strokes || 0); };
+    L.hitting = up[0].name; L.next = up[1] ? up[1].name : null; if (at) L.prev = L.hole - 1;
+    L.rows = men.filter(function (c) { return up.indexOf(c) < 0; }).concat(up).map(function (c) { return { name: c.name, state: c === up[0] ? 'hitting' : c === up[1] ? 'next' : up.indexOf(c) < 0 ? 'done' : 'waiting', net: net(c, at), prev: net(c, at - 1) }; });
+    return L;
+  }
+
   window.fetch = function (input, init) {
     var url = new URL(typeof input === 'string' ? input : input.url || String(input), location.href);
     var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
@@ -66,6 +88,7 @@
         return reply({ ok: true, players: ((d.entry && d.entry.players) || []).map(function (p) { return { name: p.name, guest: !!p.guest, hasPin: true }; }) });
       });
     }
+    if (method === 'POST' && url.href.indexOf(SUPA + 'functions/v1/') === 0) { var sm = sample(url.pathname.replace('/functions/v1/', ''), init || {}); if (sm) return Promise.resolve(reply(sm)); }
     console.info('[TEST] not sent: ' + method + ' ' + url.origin + url.pathname);
     return Promise.resolve(reply({ ok: false, code: 'test', error: NO }));
   };
@@ -77,12 +100,12 @@
 
   // ---- "view as": a tap on a name is the whole sign-in ----
   ls('roostPushLater', '1');   // no alerts card
-  try { var a = JSON.parse(ls('roostAuth') || 'null'); if (a && (a.admin || a.token)) ls('roostAuth', null); } catch (x) { ls('roostAuth', null); }
+  try { var a = JSON.parse(ls('roostAuth') || 'null'); if (a && a.token) ls('roostAuth', null); } catch (x) { ls('roostAuth', null); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#rl-names [data-name]');
     if (!b) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    ls('roostAuth', JSON.stringify({ name: b.getAttribute('data-name'), token: '', admin: false, shared: true })); ls('roostBrowse', null); ls('me', b.getAttribute('data-name'));
+    ls('roostAuth', JSON.stringify({ name: b.getAttribute('data-name'), token: '', admin: b.getAttribute('data-name') === 'Ty', shared: true })); ls('roostBrowse', null); ls('me', b.getAttribute('data-name'));
     location.reload();
   }, true);
 
