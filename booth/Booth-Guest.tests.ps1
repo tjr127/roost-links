@@ -1,4 +1,4 @@
-. "$PSScriptRoot/GuestInterview.ps1"
+. "$PSScriptRoot/Booth-Guest.ps1"
 $script:bad = 0; $script:n = 0
 function Is($name, $got, $want) { $script:n++; if ("$got" -ne "$want") { $script:bad++; "FAIL $name : got '$got' want '$want'" } }
 foreach ($t in 'So we were on the 14th and','He was, um...','It was my','We went to','I grew up in','Let me think.','Well, uh.','and then,') { Is "unfinished: $t" (Guest-Unfinished $t) $true }
@@ -40,5 +40,8 @@ $r = New-GuestRun; $f = 0; $long = 'one two three four five six seven eight nine
 while ($t = Guest-Advance $r) { if (Guest-MayFollow $r 'Short one.') { $f += 100 }; if (Guest-MayFollow $r $long) { Guest-Follow $r; $f++ }; if (Guest-MayFollow $r $long) { $f += 100 } }
 Is 'follow-ups capped' $f 4
 Is 'asked with follow-ups' $r.Asked 14
-if ((Get-Content "$PSScriptRoot/GuestInterview.ps1" -Raw) -match '[^\x00-\x7F]') { $script:bad++; 'FAIL not ASCII' }
+$r = New-GuestRun; [void](Guest-Advance $r); $p = Guest-Plan $r $long; Is 'no follow-up on the name' "$($p.mode) $($p.topic.key) $($r.Asked)" 'next life 1'
+Guest-Commit $r $p; $p = Guest-Plan $r $long; Is 'plan a follow-up' "$($p.mode) $($p.topic.key)" 'follow life'; Guest-Commit $r $p; Is 'then move on' (Guest-Plan $r $long).topic.key 'crew'
+$r.Queue.Clear(); Is 'then goodbye' (Guest-Plan $r '').mode 'bye'
+if ((Get-Content "$PSScriptRoot/Booth-Guest.ps1" -Raw) -match '[^\x00-\x7F]') { $script:bad++; 'FAIL not ASCII' }
 "$($script:n) checks, $($script:bad) failed"; if ($script:bad) { exit 1 }

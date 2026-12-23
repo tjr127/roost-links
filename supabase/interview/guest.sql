@@ -68,7 +68,8 @@ begin
   update player_interviews set state = 'failed', done_at = now(), note = 'The booth was restarted.' where state = 'live';
   perform interview_tidy();
   update player_interviews set state = 'live', taken_at = now(), seen_at = now() where state = 'waiting' returning * into r;
-  return jsonb_build_object('ok', true, 'iv', case when r.id is null then null else jsonb_build_object('id', r.id, 'player', r.player, 'topic', r.topic, 'questions', r.questions, 'kind', r.kind) end);
+  return jsonb_build_object('ok', true, 'iv', case when r.id is null then null else jsonb_build_object('id', r.id, 'player', r.player, 'topic', r.topic, 'questions', r.questions, 'kind', r.kind) end,
+    'bio', (select coalesce(string_agg(x.id::text, ',' order by x.id), '-') from (select id from player_interviews where bio_state = 'saved' order by id desc limit 50) x));
 end $$;
 
 create or replace function interview_bio(p_id bigint, p_state text) returns jsonb language plpgsql security definer set search_path to 'public' as $$

@@ -63,7 +63,7 @@
   function saveBio() {
     var a = user(), me = rv, f = {}; me.sections.forEach(function (s) { f[s.key] = s.text; }); me.busy = true; me.err = ''; view = ''; draw();
     RL.post({ action: 'guestsave', token: a.token, id: me.id, player: me.player.trim(), fields: f }).then(function (r) {
-      return finish(me, 'saved', r.player + '\'s bio is saved. Press F in the booth to load it.');
+      return finish(me, 'saved', r.player + '\'s bio is saved. The booth loads it by itself.');
     }, function (x) { me.busy = false; me.err = x.message || 'Couldn\'t save. Try again.'; view = ''; draw(); });
   }
   function finish(me, state, msg) {
