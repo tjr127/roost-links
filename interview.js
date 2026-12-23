@@ -10,6 +10,8 @@
   function e(s) { return esc(s); }
   function box() { return document.getElementById('ivbody'); }
   function shown() { var s = document.getElementById('admininterview'); return !!s && !s.classList.contains('hide') && !document.hidden; }
+  // "jim" typed in a hurry is Jim; anything with a capital in it is left as typed
+  function cap(n) { n = String(n || '').trim(); return n === n.toLowerCase() ? n.replace(/(^|[\s-])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }) : n; }
   function isG(i) { return !!i && i.kind === 'guest'; }
   function owed() { return L && !open() && L.guest && !(rv && rv.gone === L.guest.id) ? L.guest : null; }   // a bio waiting for Ty's check
   function pend() { var g = owed(); return g && st.later !== g.id ? g : null; }
@@ -51,8 +53,8 @@
   function keep() { try { localStorage.setItem('ivBio', JSON.stringify({ id: rv.id, player: rv.player, exists: rv.exists, sections: rv.sections })); } catch (x) {} }
   function review(g) {
     if (rv && rv.id === g.id) return;
-    rv = { id: g.id, player: g.player, sections: null, busy: false, err: '' };
-    try { var k = JSON.parse(localStorage.getItem('ivBio') || 'null'); if (k && k.id === g.id) { rv.player = k.player; rv.exists = k.exists; rv.sections = k.sections; } } catch (x) {}
+    rv = { id: g.id, player: cap(g.player), sections: null, busy: false, err: '' };
+    try { var k = JSON.parse(localStorage.getItem('ivBio') || 'null'); if (k && k.id === g.id) { rv.player = cap(k.player); rv.exists = k.exists; rv.sections = k.sections; } } catch (x) {}
     if (!rv.sections) makeDraft(g);
   }
   function makeDraft(g) {
@@ -62,7 +64,7 @@
   }
   function saveBio() {
     var a = user(), me = rv, f = {}; me.sections.forEach(function (s) { f[s.key] = s.text; }); me.busy = true; me.err = ''; view = ''; draw();
-    RL.post({ action: 'guestsave', token: a.token, id: me.id, player: me.player.trim(), fields: f }).then(function (r) {
+    RL.post({ action: 'guestsave', token: a.token, id: me.id, player: cap(me.player), fields: f }).then(function (r) {
       return finish(me, 'saved', r.player + '\'s bio is saved. The booth loads it by itself.');
     }, function (x) { me.busy = false; me.err = x.message || 'Couldn\'t save. Try again.'; view = ''; draw(); });
   }
@@ -135,7 +137,7 @@
     put('ivlive', !L ? '<span class="prod-live">' + e(loadErr || 'Checking the booth…') + '</span>' : !L.booth ? '<span class="prod-live">Booth isn\'t listening. Start the commentary first.</span>' :
       !L.mic ? '<span class="prod-live">Booth is on, but it can\'t see the lapel mic. Is the receiver plugged in?</span>' : st.mode === 'guest' && !(L.ver >= 2) ? '<span class="prod-live">The booth needs its update before it can do guest interviews</span>' : '<span class="prod-live on">Booth and mic are ready</span>');
     document.querySelectorAll('[data-iv="mode"]').forEach(function (b) { var on = b.getAttribute('data-v') === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    var go = document.getElementById('ivgo'), gn = st.guest.trim();
+    var go = document.getElementById('ivgo'), gn = cap(st.guest);
     if (st.mode === 'guest') { go.disabled = st.busy || !gn || !L || !L.booth || !L.mic || !(L.ver >= 2); go.textContent = st.busy ? 'Starting…' : gn ? 'Start with ' + gn : 'Type his name'; return; }
     put('ivpk', window.pkHtml ? pkHtml({ items: names().map(function (n) { return { name: n }; }), on: function (n) { return n === st.player; }, attr: function (n) { return 'data-iv="player" data-v="' + e(n) + '"'; } }) : '');
     document.querySelectorAll('[data-iv="n"]').forEach(function (b) { var on = Number(b.getAttribute('data-v')) === st.n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -168,7 +170,7 @@
     else if (k === 'redraft' && rv && !rv.busy && pend()) { makeDraft(pend()); view = ''; draw(); }
     else if (k === 'savebio' && rv && !rv.busy) { if (!rv.player.trim()) { rv.err = 'Give him a name first.'; view = ''; draw(); } else saveBio(); }
     else if (k === 'drop' && rv && !rv.busy) { if (b.getAttribute('data-sure')) { rv.busy = true; b.disabled = true; dropBio(rv); } else { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to delete'; } }
-    else if (k === 'start' && st.mode === 'guest') { if (st.busy || !st.guest.trim()) return; st.busy = true; st.msg = ''; draw(); act(post('start', { kind: 'guest', player: st.guest.trim() })); }
+    else if (k === 'start' && st.mode === 'guest') { if (st.busy || !st.guest.trim()) return; st.busy = true; st.msg = ''; draw(); act(post('start', { kind: 'guest', player: cap(st.guest) })); }
     else if (k === 'start' && !st.busy && st.player) { st.busy = true; st.msg = ''; draw(); act(post('start', { player: st.player, topic: st.topic, questions: st.n }).then(function () { st.topic = ''; st.player = ''; })); }
     else if ((k === 'done' || k === 'wrap' || k === 'cut' || k === 'skip' || k === 'more') && i) { b.disabled = true; if (k === 'more') moreAt = i.q + i.phase + (i.more_n + 1); act(post('tap', { id: i.id, what: k, q: i.q })); }
   });

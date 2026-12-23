@@ -1,15 +1,14 @@
 import numpy as np, wave, json
 R=[
- [(2,20,"Dave Miller, people call me Moose.")],
- [(2,5,"I sell insurance and"),(3,20,"I've got two kids at home with my wife out in Hershey.")],
- [(1.5,20,"Two boys.")],
- [(0,20,"")],[(0,20,"")],
- [(1.5,30,"It was, um")],[(1.5,20,"the driver.")],
- [(2,20,"I put a cart in the pond.")],
- [(2,20,"And then the cart sank.")],
- [(0,30,"")],
- [(9,20,"I won a ham.")],
- [(1.5,20,"Bud Light.")],[(1.5,20,"The Eagles.")],[(1.5,20,"My cousin Nick.")],[(1.5,20,"Leave my divorce alone.")]]
+ [(2,20,"Jim Miller, people call me Jimmy.")],
+ [(4,20,"I work at the college as a dean, two kids, grew up in York, live in Hershey now.")],
+ [(1.5,20,"A doctor's note.")],
+ [(1.5,20,"My cousin Nick.")],
+ [(1.5,5,"Let me think about that."),(2,20,"The driver is good.")],
+ [(4,20,"Well there was this one time I was having oral sex with somebody and it all went wrong.")],
+ [(1.5,20,"Clint.")],
+ [(3,20,"Boy, can we come back to that one at the end? Let me think about it")],
+ [(1.5,20,"Bourbon.")],[(1.5,20,"The Giants.")],[(2,20,"I built my own deck.")],[(1.5,20,"Nope, nothing.")]]
 rng=np.random.default_rng(1); spec=[]
 for i,r in enumerate(R,1):
     t=0;b=[];x=[]

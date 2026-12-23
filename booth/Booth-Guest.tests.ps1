@@ -42,6 +42,20 @@ Is 'follow-ups capped' $f 4
 Is 'asked with follow-ups' $r.Asked 14
 $r = New-GuestRun; [void](Guest-Advance $r); $p = Guest-Plan $r $long; Is 'no follow-up on the name' "$($p.mode) $($p.topic.key) $($r.Asked)" 'next life 1'
 Guest-Commit $r $p; $p = Guest-Plan $r $long; Is 'plan a follow-up' "$($p.mode) $($p.topic.key)" 'follow life'; Guest-Commit $r $p; Is 'then move on' (Guest-Plan $r $long).topic.key 'crew'
+foreach ($t in 'Boy, can we come back to that one at the end? Let me think about it','Skip that one.','Ask me later.','Let me think about that','Can you get back to me on that? Go back to it later, save that for the end') { Is "later: $t" (Guest-WantsLater $t) $true }
+foreach ($t in 'I went back to that course twice','I come back to Hershey every year.','He never let me forget it','We skipped school') { Is "not later: $t" (Guest-WantsLater $t) $false }
+Is 'thinking out loud waits' (Guest-Unfinished 'Boy. Let me think about that.') $true
+Is 'Jim, word for word' (Guest-Unfinished 'Boy, can we come back to that one at the end? Let me think about it') $false
+Is 'asked to come back does not wait' (Guest-Unfinished 'Can we come back to that one at the end?') $false
+$q = New-GuestRun; $seen = @(); while ($t = Guest-Advance $q) { do { $seen += $t.key; $p = Guest-Plan $q $(if (@('brags','likes') -contains $t.key) { 'Can we come back to that one?' } else { 'Short.' }); if ($p.mode -eq 'bye') { break }; Guest-Commit $q $p; $t = $q.Topic } while ($true); break }
+Is 'come back works' ($seen -join ',') 'name,life,crew,game,worst,rivals,brags,vices,likes,brags,likes,off'
+$q = New-GuestRun; while ($q.Topic.key -ne 'likes') { [void](Guest-Advance $q) }; $p = Guest-Plan $q 'Can we come back to that?'; Is 'nothing in between: move on' "$($p.topic.key) $($p.later)" 'off False'
+Is 'crude' (Guest-Crude 'I was having oral sex with this girl') $true; Is 'not crude' (Guest-Crude 'Cocktails, a dickens of a slice, Essex, and the Middlesex club') $false
+$q = New-GuestRun; [void](Guest-Advance $q); [void](Guest-Advance $q); Is 'no follow-up on crude' (Guest-MayFollow $q ('one two three four five six seven eight nine ten eleven sex twelve')) $false
+Is 'name out' (Guest-NoName 'A dean, Jimmy, so you keep them in line. Jim, what do you drink, jimmy?' 'jim') 'A dean, so you keep them in line. What do you drink?'
+Is 'name kept inside words' (Guest-NoName 'Is it a Jimson weed, or do you know Jim Beam?' 'jim') 'Is it a Jimson weed, or do you know Jim Beam?'
+Is 'name rule' ((Guest-Order @{mode='next';topic=(Guest-Topic 'game')} $false 4) -match 'does not use his name') $false
+Is 'all of it' ((Guest-Order @{mode='next';topic=(Guest-Topic 'life')} $false 1) -match 'ALL of these') $true
 $r.Queue.Clear(); Is 'then goodbye' (Guest-Plan $r '').mode 'bye'
 if ((Get-Content "$PSScriptRoot/Booth-Guest.ps1" -Raw) -match '[^\x00-\x7F]') { $script:bad++; 'FAIL not ASCII' }
 "$($script:n) checks, $($script:bad) failed"; if ($script:bad) { exit 1 }

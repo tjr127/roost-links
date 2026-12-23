@@ -6,7 +6,7 @@ $stub = [IO.File]::ReadAllText('/home/claude/roost-links/booth/Booth-Guest.ps1')
 
 $script:Spec = [IO.File]::ReadAllText('/tmp/e2e/spec.json') | ConvertFrom-Json
 function Tts($who,$text){ return @{ wav=(New-Object byte[] 10); ms=[int](400+20*$text.Length) } }
-function Claude($system,$user,$max,[bool]$big=$false){ Start-Sleep -Milliseconds 900; $n=($user -split 'WRITE NOW: ')[-1]; $k='follow'; if($n -match 'wants: ([^.]+)\.'){ $k=$Matches[1] } elseif($n -match 'thanks him'){ return '{"lines":[{"who":"scarlett","text":"Thank you, Dave. That is all I need."}]}' }; if($n -match 'coming back'){ $k='AGAIN '+$k }; if($n -match 'went blank'){ $k='SIMPLER '+$k }; return ('{"lines":[{"who":"scarlett","text":"Noted. Tell me about '+$k+'?"}]}') }
+function Claude($system,$user,$max,[bool]$big=$false){ Start-Sleep -Milliseconds 900; $n=($user -split 'WRITE NOW: ')[-1]; $k='follow'; if($n -match 'wants: ([^.]+)\.'){ $k=$Matches[1] } elseif($n -match 'thanks him'){ return '{"lines":[{"who":"scarlett","text":"Thank you, Dave. That is all I need."}]}' }; if($n -match 'promised to come back'){ $k='AGAIN '+$k }; if($n -match 'went blank'){ $k='SIMPLER '+$k }; return ('{"lines":[{"who":"scarlett","text":"'+$(if($n -match 'crude'){'CRUDE '}elseif($n -match 'for later'){'LATER '}else{'Noted, Jimmy. '})+'Tell me about '+$k+$(if($n -match 'ALL of these'){' ALL'})+', Jim?"}]}') }
 function Talk-Words([byte[]]$wav,$terms,[bool]$early=$false){ Start-Sleep -Milliseconds 400; $n=[RoostTalk].GetField('FakeN','NonPublic,Static').GetValue($null); $t=($wav.Length-44)/32000.0; return ((@($script:Spec[$n-1]) | ?{ $_ -and $_[0] -le $t+0.4 } | %{ $_[1] }) -join ' ') }
 '@
 [IO.File]::WriteAllText('/tmp/e2e/guest-stub.ps1',$stub)
@@ -19,9 +19,9 @@ $w=@((Start-W $aud),(Start-W (Block 'WriterWorker')),(Start-W (Block 'TalkWorker
 function Sql($q){ Invoke-RestMethod -Method Post http://127.0.0.1:8999/x -Body (@{sql=$q}|ConvertTo-Json) }
 Start-Sleep 6; "GuestOk $($S.GuestOk)"
 . /home/claude/roost-links/booth/Booth-Guest.ps1; $Bios=@{Ty=1;KOB=1}; $LogFile=$S.LogFile; function Say($a,$b){}; function Bump-News{}
-$st=Sql "interview_start('Dave','',10,'Ty','guest')"; "start ok=$($st.ok) err=$($st.error)"; $id=$st.iv.id
+$st=Sql "interview_start('Jim','',10,'Ty','guest')"; "start ok=$($st.ok) err=$($st.error)"; $id=$st.iv.id
 $x=$null; while(-not $S.TalkAsk.TryDequeue([ref]$x)){Start-Sleep -Milliseconds 100}; "kind guest: $($x.guest)"; Start-Guest $x
-$did=@{}; $t0=Get-Date
+$did=@{more=1;skip=1;done=1}; $t0=Get-Date
 while(((Get-Date)-$t0).TotalSeconds -lt 400){ Start-Sleep -Milliseconds 250; $v=(Sql "interview_state()").iv; if(@('waiting','live') -notcontains $v.state){break}
   if(-not $did.more -and $v.phase -eq 'talking' -and $v.question -match 'beat'){ [void](Sql "interview_tap($id,'more',$($v.q))"); $did.more=1 }
   elseif($did.more -and -not $did.skip -and $v.phase -eq 'listening' -and $v.question -match 'beat'){ [void](Sql "interview_tap($id,'skip',$($v.q))"); $did.skip=1 }
