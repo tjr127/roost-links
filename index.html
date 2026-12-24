@@ -230,12 +230,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=272">
+<link rel="stylesheet" href="theme.css?v=273">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=272"></script>
+<script src="bets.js?v=273"></script>
+<script src="night.js?v=273"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
 </head>
@@ -272,9 +273,10 @@
     <div id="sumField" class="nsum"></div>
     <div id="pastField" class="pastbd"></div>
     <div id="bbbrow" class="bbbrow livebd"><div id="puttbanner"></div><div id="bbbcard"></div></div>
+    <div id="spanfield" class="livebd"></div>
     <div class="card livebd" id="fieldcard"></div>
   </section>
-  <section id="teams" class="hide"><div id="sumTeam" class="nsum"></div><div id="pastTeam" class="pastbd"></div><div class="livebd"><div id="gameinfo"></div><div id="teamlist"></div><div id="teamdetail" class="hide"></div></div></section>
+  <section id="teams" class="hide"><div id="sumTeam" class="nsum"></div><div id="pastTeam" class="pastbd"></div><div class="livebd"><div id="gameinfo"></div><div id="spanteam"></div><div id="teamlist"></div><div id="teamdetail" class="hide"></div></div></section>
   <section id="settle" class="hide"><div id="settlebody"></div></section>
   <section id="standings" class="hide"><div class="card" id="table"></div><div class="card" id="seasonpay"></div><div class="card" id="playoffpay"></div></section>
   <section id="earnings" class="hide"><div id="earnbody"></div></section>
@@ -1891,6 +1893,7 @@ function ghostOdds(d) {
   var game = String(td.game || ''), stab = String(td.scoring || '') === 'Stableford', low = tdLow(game, td.scoring);
   var holes = td.holes || [], slot = (gN.teams || [])[g.team] || [];
   var gi = slot.indexOf('Ghost'), mine = slot.filter(function (x) { return x !== 'Ghost'; });
+  if (gN.over && gN.over.team && gN.over.team !== 'all') return { team: g.team, list: [], skins: true, spans: true };   // Dec 23: more than one team bet
   if (/^Team Skins/.test(game)) return { team: g.team, list: [], skins: true };
   var valsOf = function (name) {   // a player's per-hole values from wherever he sits on the board
     for (var k = 0; k < td.teams.length; k++) { var ps = td.teams[k].players || []; for (var j = 0; j < ps.length; j++) if (ps[j].name === name && !ps[j].ghost) return ps[j].scores || []; }
@@ -1952,7 +1955,7 @@ function ghostCard(d) {
   if (g.name) return '<div class="card ghc"><b>\ud83d\udc7b The wheel picked ' + esc(g.name) + '</b><small>' + esc(g.name) + ' is ' + esc(mates.join(' & ')) + '\u2019s ghost: his round counts for ' + esc(tn) + ' too.</small></div>';
   var o = ghostOdds(d), fmt = function (v) { return v === null ? '–' : (game0 === 'Low Ball/Low Total' ? tdPts(v) : String(Math.round(v * 10) / 10)); }, game0 = String((d.teamDetail || {}).game || '');
   var head = '<b>\ud83d\udc7b ' + esc(tn) + '\u2019s ghost is spun for at the end</b><small>' + esc(mates.join(' & ')) + (mates.length === 1 ? ' gets' : ' get') + ' one of these guys\u2019 rounds. ' + (g.spin && g.spin.state === 'ready' ? 'The wheel is about to spin!' : 'What each draw would mean right now:') + '</small>';
-  if (!o || o.skins) return '<div class="card ghc">' + head + (o && o.skins ? '<small>Best and worst case aren\u2019t worked out for Team Skins.</small>' : '') + '</div>';
+  if (!o || o.skins) return '<div class="card ghc">' + head + (o && o.skins ? (o.spans ? '<small>The team bets are paid once he\u2019s drawn.</small>' : '<small>Best and worst case aren\u2019t worked out for Team Skins.</small>') : '') + '</div>';
   var ok = o.list.filter(function (x) { return x.total !== null; });
   if (!ok.length) return '<div class="card ghc">' + head + '<small>Nothing to compare until scores are in.</small></div>';
   var lab = { win: 'wins', tie: 'ties', lose: 'loses' };
@@ -2363,6 +2366,7 @@ function renderTeams(d) {
   var sx = window.sixCalc ? sixCalc(d) : null;
   if (sx) { det.className = 'hide'; listEl.className = ''; info.className = ''; listEl.innerHTML = sixHtml(d, sx); return; }
   var ar = window.assCalc ? assCalc(d) : null;
+  if (window.mixNight && mixNight(d)) { det.className = 'hide'; listEl.className = ''; info.className = 'hide'; listEl.innerHTML = mixHtml(d); return; }   // Dec 23: Mix it up (bets.js)
   if (ar) { window.assLastD = d; det.className = 'hide'; listEl.className = ''; info.className = ''; listEl.innerHTML = assHtml(d, ar); return; }
   if (!td || !td.teams.length || !(d.teams || []).length) {
     det.className = 'hide'; listEl.className = ''; info.className = '';
@@ -2984,6 +2988,7 @@ function renderField() {
 
     renderField();
     if (window.renderTonightCard) try { renderTonightCard(d); } catch (x) { console.error(x); }
+    if (window.spanBetsHtml) try { document.getElementById('spanteam').innerHTML = spanBetsHtml(d, ['team']); document.getElementById('spanfield').innerHTML = spanBetsHtml(d, ['low', 'lputt', 'hputt']); } catch (x) { console.error(x); }   // Dec 23: bets over part of the round
     if (curTab === 'settle' && window.renderSettle) try { renderSettle(d); } catch (x) { console.error(x); }
     if (window.adminRefresh) try { adminRefresh(); } catch (x) { console.error(x); }
     if (window.updateHeaderChip) try { updateHeaderChip(); } catch (x) { console.error(x); }
@@ -3208,7 +3213,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=272"></script>
+<script src="tonight.js?v=273"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=265"></script>
@@ -3216,7 +3221,7 @@ function renderField() {
 <script src="producer.js?v=265"></script>
 <script src="interview.js?v=271"></script>
 <script src="turn.js?v=265"></script>
-<script src="setup.js?v=272"></script>
+<script src="setup.js?v=273"></script>
 <script src="earnings.js?v=272"></script>
 <script src="notif.js?v=262"></script>
 <script>

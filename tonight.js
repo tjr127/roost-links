@@ -138,21 +138,26 @@
     var n = (d.cards || []).length, won = 0, paid = 0, parts = [], rows = [];
     if (!y || !(d.cards || []).some(function (c) { return c.name === y; })) return null;
     function add(lab, w, pd) { if (!pd && !w) return; won += w; paid += pd; parts.push(lab); rows.push({ k: lab, net: w - pd }); }
+    // Dec 23: bets over part of the round (cfg.over) and Mix it up come worked out from bets.js.
+    var spn = window.spanBets ? spanBets(d) : {}, mxn = window.mixNight ? mixNight(d) : null;
     var bl = potOf(d, 'low');
-    if (bl > 0 && !teamOnly(d)) {
+    if (spn.low) add('low net', spn.low.won[y] || 0, spn.low.paid);
+    else if (bl > 0 && !teamOnly(d)) {
       var f = (d.field || []).filter(function (x) { return num(x.net) !== null; }), low = f.length ? Math.min.apply(null, f.map(function (x) { return num(x.net); })) : null;
       var lw = f.filter(function (x) { return num(x.net) === low; }).map(function (x) { return x.player; });
       add('low net', lw.indexOf(y) >= 0 ? bl * n / lw.length : 0, bl);
     }
     var bt = potOf(d, 'team'), td = d.teamDetail, teams = (td && td.teams) || [];
     var sxm = window.sixCalc ? sixCalc(d) : null, asm = window.assCalc ? assCalc(d) : null;
-    if (sxm && bt > 0 && sxm.order.indexOf(y) >= 0) add('six-six-six', sxm.won[y] || 0, sxm.paid);
+    if (mxn && bt > 0) { if (y in mxn.won) add('team points', mxn.won[y], mxn.paid); }
+    else if (spn.team) add('team', spn.team.won[y] || 0, spn.team.paid);
+    else if (sxm && bt > 0 && sxm.order.indexOf(y) >= 0) add('six-six-six', sxm.won[y] || 0, sxm.paid);
     else if (asm && bt > 0 && y in asm.won) add('ASS', asm.won[y] || 0, asm.paid);
     else if (bt > 0 && teams.length && (d.teams || []).length) {
       var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0];
       if (tr) add('team', (mine && tr.winners.indexOf(mine) >= 0 ? tr.share : 0) + ghostShare(d, tr, y), bt);
     }
-    ['lputt', 'hputt'].forEach(function (k) { var r = sideResult(d, k); if (r) add(r.hi ? 'high putts' : 'low putts', r.share[y] || 0, r.buy); });
+    ['lputt', 'hputt'].forEach(function (k) { if (spn[k]) { add(k === 'hputt' ? 'high putts' : 'low putts', spn[k].won[y] || 0, spn[k].paid); return; } var r = sideResult(d, k); if (r) add(r.hi ? 'high putts' : 'low putts', r.share[y] || 0, r.buy); });
     // Dec 23: head-to-heads on a casual night (bets.js): what his wins brought in and his losses cost.
     var hb = window.h2hBets ? h2hBets(d) : null; if (hb && y in hb.money) add('head-to-head', hb.won[y] / 100, hb.lost[y] / 100);
     var pc = d.putts;
@@ -177,6 +182,20 @@
     (d.cards || []).forEach(function (c) { var m = nightMoney(d, c.name); ((m && m.rows) || []).forEach(function (r) { if (!by[r.k]) { by[r.k] = { k: r.k, net: {} }; games.push(by[r.k]); } by[r.k].net[c.name] = (by[r.k].net[c.name] || 0) + r.net; }); });
     return { done: allFin(d) || !!d.posted, ghost: potOf(d, 'team') > 0 && ghostPending(d), games: games };
   };
+  // Dec 23: a bet over part of the round, or as several: where the one being played stands; at the end, what you made on all of them.
+  function spanTile(B, y, done, key, label) {
+    var c = y && y in B.won ? B.won[y] - B.paid : null, all = B.spans.every(function (s) { return s.done; });
+    if (all && c !== null) return tile(key, label, (c > 0.004 ? 'Up ' : c < -0.004 ? 'Down ' : 'Even') + (Math.abs(c) > 0.004 ? money(Math.abs(c)) : ''), B.spans.length > 1 ? 'Won ' + B.spans.filter(function (s) { return s.lead.some(function (u) { return u.who.indexOf(y) >= 0; }); }).length + ' of ' + B.spans.length : e(B.spans[0].label), c > 0.004 ? 'win' : c < -0.004 ? 'loss' : '');
+    var s = B.spans.filter(function (x) { return !x.done && x.thru; }).pop() || B.spans.filter(function (x) { return !x.done; })[0] || B.spans[B.spans.length - 1], mine = s.lead.some(function (u) { return u.who.indexOf(y) >= 0; });
+    if (!s.thru) return tile(key, label, e(s.label), money(B.amt) + ' a man · not started');
+    return tile(key, label, s.wait ? 'Waiting on the \ud83d\udc7b spin' : mine ? (s.lead.length > 1 ? 'You\u2019re level' : 'You lead') : names(s.lead.map(function (u) { return u.label; })) + (s.done ? ' won' : ' ' + s.v), e(s.label) + (s.done ? '' : ' · thru ' + s.thru), mine ? 'win' : '');
+  }
+  function mixTile(r, y, done) {
+    var t = -1; r.teams.forEach(function (x, i) { if (x.indexOf(y) >= 0) t = i; }); if (t < 0) return tile('team', 'Team points', r.thru ? e(r.name(r.order[0])) : 'Not started', r.teams.length + ' pairs');
+    var mate = r.teams[t].filter(function (p) { return p !== y; })[0], hf = window.betsHalf || String, best = Math.max.apply(null, r.pts.filter(function (v, i) { return i !== t; })), dif = r.pts[t] - best, net = r.won[y] - r.paid;
+    if (r.done) return tile('team', 'With ' + e(mate), hf(r.pts[t]) + ' pts', net > 0.004 ? 'Up ' + money(net) : net < -0.004 ? 'Down ' + money(-net) : 'Even', net > 0.004 ? 'win' : net < -0.004 ? 'loss' : '');
+    return tile('team', 'With ' + e(mate), hf(r.pts[t]) + ' pts' + (r.thru ? dif > 0 ? ' · up ' + hf(dif) : dif < 0 ? ' · down ' + hf(-dif) : ' · level' : ''), e(r.cur.name) + ' · hole ' + r.next + ' is worth ' + r.worth, dif > 0 ? 'win' : '');
+  }
   // Dec 23: your head-to-heads: one match = where it stands; more than one = how many you're up in, down in and level.
   function betsTile(d, y, done) {
     var r = window.h2hBets && y ? h2hBets(d) : null; if (!r) return '';
@@ -361,8 +380,9 @@
       } else if (d.roundType === 'Casual') {
         // Dec 4: no matches on a casual night, so this spot shows what's being played for instead. Dec 23: unless head-to-heads are on.
         var bt0 = betsTile(d, y, done); if (bt0) out.push(bt0);
-        var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : 1), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length, pS = (potOf(d, 'lputt') + potOf(d, 'hputt')) * (d.cards || []).length;
-        if (bt0 && done) {} else if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), [pT ? (sixOn(d) ? money(potOf(d, 'team') * 3) + ' a man on the sixes' : money(potOf(d, 'team')) + ' a man · ' + ((nightCfg(d) || {}).fmt === 'ass' ? 'most points wins' : 'team')) : '', pL ? money(potOf(d, 'low')) + (sixOn(d) ? ' low net' : ' a man · low net') : '', pS ? money(potOf(d, 'lputt') + potOf(d, 'hputt')) + ' a man · putts' : ''].filter(Boolean).join(' · '), ''));
+        var cntB = function (k) { return window.betsCount && nightCfg(d) ? betsCount(nightCfg(d), k) : 1; };
+        var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : cntB('team')), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length * cntB('low'), pS = (potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) * (d.cards || []).length;
+        if (bt0 && done) {} else if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), [pT ? (sixOn(d) ? money(potOf(d, 'team') * 3) + ' a man on the sixes' : money(potOf(d, 'team') * cntB('team')) + ' a man · ' + ((nightCfg(d) || {}).fmt === 'ass' || (nightCfg(d) || {}).fmt === 'mix' ? 'most points wins' : 'team')) : '', pL ? money(potOf(d, 'low') * cntB('low')) + (sixOn(d) ? ' low net' : ' a man · low net') : '', pS ? money(potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) + ' a man · putts' : ''].filter(Boolean).join(' · '), ''));
         else if (!bt0) out.push(tile('match', 'Your match', 'Casual round', ''));
       } else out.push(tile('match', 'Your match', 'No match tonight', ''));
       // Nov 24: your round so far, to par the Tour way (gross and net). Posted nights use the posted totals.
@@ -372,7 +392,7 @@
         if (q.played) {
           var gt = fr && num(fr.gross) !== null ? num(fr.gross) : q.sg, nt = fr && num(fr.net) !== null ? num(fr.net) : null;
           var nd = (d.posted || fin) && nt !== null ? nt - q.pg : (q.nn ? q.sn - q.pn : null);
-          if ((nightCfg(d) || {}).fmt === 'ass') nd = null;   // Dec 5: ASS nets are worked out per six (ass.js), not the sheet's
+          if ((nightCfg(d) || {}).fmt === 'ass' || (nightCfg(d) || {}).fmt === 'mix') nd = null;   // Dec 5: ASS nets are worked out per six (ass.js), not the sheet's
           var big = tpHtml(gt - q.pg, gt, fin) + ' <span class="tn-u">gross</span>' + (nd !== null ? ' · ' + tpHtml(nd, nt !== null ? nt : q.sn, fin) + ' <span class="tn-u">net</span>' : '');
           scoreT = tile('score', oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Not started');
         }
@@ -383,8 +403,10 @@
       else if (tees) teeT = tile('tee', 'Tees', tees, card.hcp !== undefined && card.hcp !== '' ? (oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team handicap ' : 'Course handicap ') + e(card.hcp) : '');
     }
     var td = d.teamDetail, teams = (td && td.teams) || [];
-    var sx = window.sixCalc ? sixCalc(d) : null, ar = window.assCalc ? assCalc(d) : null;
-    if (sx) out.push(sixTile(sx, y, done));
+    var sx = window.sixCalc ? sixCalc(d) : null, ar = window.assCalc ? assCalc(d) : null, spB = window.spanBets ? spanBets(d) : {}, mxB = window.mixNight ? mixNight(d) : null;
+    if (mxB) out.push(mixTile(mxB, y, done));
+    else if (spB.team) out.push(spanTile(spB.team, y, done, 'team', 'Team game'));
+    else if (sx) out.push(sixTile(sx, y, done));
     else if (ar) { out.push(assTile(ar, y, done)); var ast = assStrokes(ar, y); if (ast) teeT = ast; }
     else if (nightCfg(d) && nightCfg(d).sides === 'none') {}   // Dec 23: set up with no team game, so nothing to determine
     else if (!teams.length || !(d.teams || []).length) out.push(teamTbd(d));
@@ -435,8 +457,8 @@
     var bb = bbbTile(y, done, d);
     out.push(bb || scoreT);
     if (d.roundType !== 'Casual') out.push(potLive(d, y, done));   // Nov 25 (Ty): casual rounds aren't part of the putting pot
-    if (!teamOnly(d)) out.push(netTile(d, y, done));   // Dec 4: Scramble / Shamble / Alt Shot nights are team only
-    if (d.roundType === 'Casual') { out.push(sideTile(d, y, done, 'lputt')); out.push(sideTile(d, y, done, 'hputt')); }
+    if (spB.low) out.push(spanTile(spB.low, y, done, 'net', 'Low net')); else if (!teamOnly(d) && !(nightCfg(d) && nightCfg(d).h2h && !potOf(d, 'low'))) out.push(netTile(d, y, done));   // Dec 4: Scramble / Shamble / Alt Shot nights are team only
+    if (d.roundType === 'Casual') ['lputt', 'hputt'].forEach(function (k) { out.push(spB[k] ? spanTile(spB[k], y, done, 'pot', k === 'hputt' ? 'High putts' : 'Low putts') : sideTile(d, y, done, k)); });
     out.push(bb ? scoreT : (done ? '' : teeT) || '');
     if (!done && !y) out.push(teeT);
     if (y && done) out.push(nightTile(d, y));   // Dec 4: one total for the night's money

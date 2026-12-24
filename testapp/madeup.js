@@ -28,9 +28,10 @@
       else x = rd(x * allow);
       hcp[p] = x;
     });
+    var ball1 = function (h) { return fmt === 'scr' || fmt === 'alt' || (fmt === 'ass' && h <= 12) || (fmt === 'mix' && cfg.mix.segs.some(function (x) { return h >= x.from && h <= x.to && (x.fmt === 'alt' || x.fmt === 'scr'); })); };
     function made(p, h) {   // partners share one score where there's one ball
-      var one = teamOf[p] && (fmt === 'scr' || fmt === 'alt' || (fmt === 'ass' && h <= 12)), who = one ? teamOf[p].join('+') : p, q = rnd(N.seed + '|' + who + '|' + h), par = PAR[h - 1];
-      var av = (one ? hcp[p] / (fmt === 'ass' ? 2 : 1) : full[p]) / 18, z = Math.sqrt(-2 * Math.log(q() + 1e-9)) * Math.cos(6.283 * q()), g = Math.max(par - 2, Math.min(par + 4, par + Math.round(av + 0.1 + z * 0.8))); if (g < 2) g = 2;
+      var one = teamOf[p] && ball1(h), who = one ? teamOf[p].join('+') : p, q = rnd(N.seed + '|' + who + '|' + h), par = PAR[h - 1];
+      var av = (one ? (fmt === 'ass' || fmt === 'mix' ? (full[teamOf[p][0]] + full[teamOf[p][1]]) / 3 : hcp[p] / part) : full[p]) / 18, z = Math.sqrt(-2 * Math.log(q() + 1e-9)) * Math.cos(6.283 * q()), g = Math.max(par - 2, Math.min(par + 4, par + Math.round(av + 0.1 + z * 0.8))); if (g < 2) g = 2;
       var y = q(), t = y < 0.3 ? 1 : y < 0.87 ? 2 : 3; return { g: g, t: Math.min(t, g - 1) };
     }
     var by = {};
@@ -53,7 +54,7 @@
     if (d.teeTimes) { d.teeTimes = JSON.parse(JSON.stringify(d.teeTimes)); d.teeTimes.confirmed = null; }
     // Team game, as the Team Game tab and live.js would have it. ASS and 666 work from the cards themselves.
     d.teams = []; d.teamDetail = null; d.teamGame = {};
-    if (cfg && teams.length) {
+    if (cfg && teams.length && fmt !== 'mix') {
       var g = cfg.game || 'Min', scoring = cfg.count === 'stable' ? 'Stableford' : 'Net', gh = cfg.ghost, low = scoring === 'Net' && !/^Team Skins|^Low Ball/.test(g) || /Vegas|Daytona/.test(g);
       var names = teams.map(function (t) { return t.map(function (p) { return p === 'Ghost' ? gh && gh.name || '' : p; }).filter(String); });
       d.teamGame = { scoring: scoring, game: g, desc: '' };
@@ -74,9 +75,10 @@
     if (N.thru && (!sameMen || nine !== N.nine)) return { ok: false, error: 'Scores are already in for tonight, so the players and holes can\'t change. Tap New scores first.' };
     var teams = c.sides === 'six' ? [] : (b.teams || []), prev = N.cfg, h2h = nightH2h_(c.h2h, players, fmt, nine, prev && prev.h2h);
     if (h2h && h2h.error) return { ok: false, error: h2h.error };
+    var mix = nightMix_(c.mix, fmt, nine, teams); if (mix && mix.error) return { ok: false, error: mix.error };
     var cfg = { night: '', fmt: fmt, hcp: c.hcp === 'gross' ? 'gross' : 'net', allow: c.hcp === 'gross' ? 0 : fmt === 'own' || fmt === 'sha' ? (c.allow === undefined ? 1 : c.allow) : 1, sides: c.sides === 'six' ? 'six' : teams.length ? 'fixed' : 'none',
       game: teams.length || c.sides === 'six' ? c.game || 'Min' : '', count: c.count === 'stable' ? 'stable' : 'net', pots: c.pots || {}, tie: { team: (c.tie || {}).team === 'split' ? 'split' : 'tb', low: 'split' }, tb: c.tb || ['putts', 'split'], teams: teams, by: 'Ty', at: new Date().toISOString() };
-    if (c.sides === 'six') cfg.six = c.six; if (fmt === 'ass') cfg.sha = c.sha || 0.85; if (h2h) cfg.h2h = h2h;
+    if (c.sides === 'six') cfg.six = c.six; if (fmt === 'ass') cfg.sha = c.sha || 0.85; if (h2h) cfg.h2h = h2h; if (mix) { cfg.mix = mix; cfg.sha = c.sha || 0.85; } cfg.over = nightOver_(c.over, nine);
     var gT = -1; teams.forEach(function (t, k) { if (t.indexOf('Ghost') >= 0) gT = k; });
     if (gT >= 0) { var el = players.filter(function (p) { return teams[gT].indexOf(p) < 0; }); cfg.ghost = c.ghostWhen === 'end' ? { team: gT, when: 'end', name: '', spin: null } : { team: gT, when: 'start', name: el[Math.floor(Math.random() * el.length)] }; }
     N.players = sameMen && N.thru ? N.players : players; N.nine = nine; N.cfg = cfg; keep();
