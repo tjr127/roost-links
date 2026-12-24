@@ -1,6 +1,7 @@
 // The test scorebook (Dec 21, 2026). Robot rounds only: everything lives in one row of test_room. Pure, no database.
 import { act, booth, fresh, type Row, type State, view } from "./order.ts";
 import { league, lgStrokes, start as startLeague } from "./league.ts";
+import { groupOf, nextGroup, prom, startProm, strokes as promStrokes } from "./prom.ts";
 export type Man = { name: string; gspro: string[]; index: number };
 // Made-up stroke index per hole (1-18), so net honors differ from gross. Not a real course's.
 const SI = [7, 13, 3, 17, 9, 1, 15, 5, 11, 8, 14, 4, 18, 10, 2, 16, 6, 12];
@@ -37,26 +38,51 @@ export function rows(r: State, men: Man[]): Row[] {
   const end = r.start >= 10 || r.last >= 10 ? 18 : 9, out: Row[] = [];
   for (const n of r.players) for (let h = r.start; h <= end; h++) {
     const g = r.scores[n]?.[h] ?? null;
-    out.push({ name: n, hole: h, par: r.par[h] ?? null, gross: g, net: g === null ? null : g - (r.league ? lgStrokes(men, n, h) : strokes(men.find((m) => m.name === n)?.index ?? 0, h)) });
+    out.push({ name: n, hole: h, par: r.par[h] ?? null, gross: g, net: g === null ? null : g - (r.prom ? promStrokes(men, n, h) : r.league ? lgStrokes(men, n, h) : strokes(men.find((m) => m.name === n)?.index ?? 0, h)) });
   }
   return out;
 }
+// Dec 24, the Prom rehearsal: the next group is up. Fresh hitting order and round; the scores of the groups before stay in r.prom.book.
+function seat(r: State, g: number) {
+  const P = r.prom, mode = r.turn.mode, n = r.n + 1;
+  Object.assign(r, blank(n)); r.turn.mode = mode; r.prom = P; P.at = g; r.players = P.groups[g].slice(); r.set = true; r.want = r.players.length;
+  say(r, "Prom: group " + (g + 1) + " is up: " + r.players.join(", ") + ".");
+}
 const look = (r: State, men: Man[], now: number) => ({ ...view(r.turn, rows(r, men), now), test: true });
 
+// One finished hole into the Prom book. True if it's new or changed. The nine follows the holes really played.
+function book(r: State, n: string, h: any): boolean {
+  const hole = Number(h.hole), g = Number(h.gross); if (!n || groupOf(r, n) < 0 || !(hole >= 1 && hole <= 18) || !Number.isInteger(g) || g < 1 || g > 20) return false;
+  if ((hole >= 10) !== !!r.prom.back) { if (Object.keys(r.prom.book).length) return false; r.prom.back = hole >= 10; }
+  const x = { g, putts: Number(h.putts) || 0, mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }, b = (r.prom.book[n] ??= {}), same = JSON.stringify(b[hole]) === JSON.stringify(x);
+  b[hole] = x; return !same;
+}
 /** One request against the room. Changes r in place, returns the answer. */
 export function handle(route: string, r: State, men: Man[], now: number, b: any): State {
   if (route === "setup") {   // a clean slate: players in tee order (may be empty: then they're added as they show up)
-    const mode = ["off", "watch", "on"].includes(b.mode) ? b.mode : r.turn.mode, n = r.n + 1;
-    Object.assign(r, blank(n)); r.turn.mode = mode;
+    const mode = ["off", "watch", "on"].includes(b.mode) ? b.mode : r.turn.mode, n = r.n + 1, wasProm = r.prom ?? null;
+    Object.assign(r, blank(n)); r.turn.mode = mode; r.prom = null; r.league = null; r.lg = {};
+    if (b.prom) {   // Dec 24: the Prom rehearsal, three groups one after the other
+      const bad = startProm(r, wasProm, b, now); if (bad) return { ok: false, error: bad };
+      seat(r, r.prom.at); return { ...look(r, men, now), players: r.players, groups: r.prom.groups };
+    }
     for (const p of (Array.isArray(b.players) ? b.players : []).slice(0, 8)) add(r, sheetName(p, men));
     r.set = r.players.length > 0; r.want = r.players.length;
-    r.league = null; r.lg = {}; if (b.league && r.players.length >= 2) startLeague(r, men);   // Dec 22: a pretend league night
+    if (b.league && r.players.length >= 2) startLeague(r, men);   // Dec 22: a pretend league night
     return { ...look(r, men, now), players: r.players };
   }
   if (route === "agent") {
     const res: State[] = [], holes = (Array.isArray(b.holes) ? b.holes : []).slice(0, 200);
+    if (r.prom && holes.length) {
+      const names = holes.map((h: any) => sheetName(h.player, men)), g = nextGroup(r, names); if (g >= 0) seat(r, g);
+      // An older group's round sent again (its men aren't up any more): keep the scores, leave the order alone.
+      const gs = names.map((n: string) => groupOf(r, n)).filter((x: number) => x >= 0);
+      if (gs.length && Math.max(...gs) < r.prom.at) { for (const h of holes) res.push({ player: h.player, hole: h.hole, text: h.text ?? "", status: book(r, sheetName(h.player, men), h) ? "saved" : "same" }); return { ok: true, test: true, results: res, notes: r.notes || [] }; }
+    }
     const rd = holes.length ? Number(holes[0].round) : NaN;
-    if (Number.isFinite(rd) && rd !== r.round) {   // a new GSPro round: new scores, same men if they were given
+    if (r.prom && Number.isFinite(rd) && rd !== r.round) {   // this group's round is new (or loaded again): its men start over
+      const again = r.round !== null; if (again) seat(r, r.prom.at); for (const n of r.players) delete r.prom.book[n]; r.round = rd;
+    } else if (Number.isFinite(rd) && rd !== r.round) {   // a new GSPro round: new scores, same men if they were given
       if (r.round !== null) { const keep = r.set ? r.players : [], mode = r.turn.mode, n = r.n + 1; Object.assign(r, blank(n)); r.lg = {}; r.turn.mode = mode; r.players = keep; r.set = keep.length > 0; r.want = keep.length; }
       r.round = rd;
     }
@@ -67,14 +93,20 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       hit(r, name); add(r, name); sawHole(r, hole); if (Number(h.par)) r.par[hole] = Number(h.par);
       r.scores[name] ??= {};
       o.status = r.scores[name][hole] === gross ? "same" : "saved"; r.scores[name][hole] = gross; res.push(o);
+      if (r.prom) book(r, name, h);
       if (r.league) { r.lg ??= {}; r.lg[name] ??= {}; r.lg[name][hole] = { g: gross, putts: Number(h.putts) || 0, mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }; }
     }
     dropGhosts(r, 0); look(r, men, now);
     return { ok: true, test: true, results: res, notes: r.notes || [] };
   }
+  if (route === "league" && r.prom) return prom(r, men, String(b.today ?? "").slice(0, 10), b.kind === "garbage" ? "garbage" : "data");
   if (route === "league") return league(r, men, String(b.today ?? "").slice(0, 10), b.kind === "garbage" ? "garbage" : "data");
   if (route === "poll") {
     const q = { ...b };
+    if (r.prom) {   // two names on GSPro's screen, or one shot, from a group still to play
+      const up = (Array.isArray(b.players) ? b.players.slice(0, 8) : []).map((p: any) => sheetName(p, men)), g = b.shot ? nextGroup(r, [sheetName(b.shot.name, men)]) : -1, g2 = g >= 0 ? g : nextGroup(r, up, 2);
+      if (g2 >= 0) seat(r, g2);
+    }
     if (Array.isArray(b.players)) { if (!r.set) for (const p of b.players.slice(0, 8)) add(r, sheetName(p, men)); }
     if (b.shot) { hit(r, sheetName(b.shot.name, men)); sawHole(r, Number(b.shot.hole)); dropGhosts(r, Number(b.shot.hole)); }
     q.players = r.players.slice();
