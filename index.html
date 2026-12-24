@@ -230,11 +230,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=269">
+<link rel="stylesheet" href="theme.css?v=272">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=247"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
+<script src="bets.js?v=272"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
 </head>
@@ -245,7 +246,7 @@
   <button type="button" class="menubtn" id="menubtn" aria-label="Menu" aria-expanded="false">☰</button>
 </header>
 <nav class="tabbar" aria-label="Main">
-  <button type="button" data-tab="board" data-group="tonight teams field bbb ctp" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4"/><path d="M4 4h12l-3 4 3 4H4"/></svg><span>Nightly</span></button>
+  <button type="button" data-tab="board" data-group="tonight teams field bbb ctp settle" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4"/><path d="M4 4h12l-3 4 3 4H4"/></svg><span>Nightly</span></button>
   <button type="button" data-tab="stand" data-group="standings puttstand earnings garbseason"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3a3 3 0 0 1-3 3"/><path d="M7 6H4a3 3 0 0 0 3 3"/></svg><span>Season</span></button>
   <button type="button" data-tab="schedule"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Schedule</span></button>
   <button type="button" data-tab="scores" data-group="cards hcp stats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-6"/></svg><span>Stats</span></button>
@@ -254,7 +255,7 @@
 </nav>
 <main>
   <div id="tncard" class="livebd hide"></div>
-  <nav class="subnav hide" data-for="board" aria-label="Board"><button type="button" data-tab="tonight">Head2Head</button><button type="button" data-tab="teams">Team</button><button type="button" data-tab="field">Individual</button><button type="button" data-tab="bbb" id="bbbpill" class="hide">Garbage</button><button type="button" data-tab="ctp" id="ctppill" class="hide">CTP</button></nav>
+  <nav class="subnav hide" data-for="board" aria-label="Board"><button type="button" data-tab="tonight">Head2Head</button><button type="button" data-tab="teams">Team</button><button type="button" data-tab="field">Individual</button><button type="button" data-tab="bbb" id="bbbpill" class="hide">Garbage</button><button type="button" data-tab="ctp" id="ctppill" class="hide">CTP</button><button type="button" data-tab="settle" id="settlepill" class="hide">Settle up</button></nav>
   <div id="bnrow" class="bnrow hide"><div id="bnpick" class="bnchip"><label for="bnsel" class="bn-vh">Night</label><select id="bnsel"></select></div><label class="fsort" data-ctl="field"><span class="bn-vh">Sort by</span><select id="fieldsort" aria-label="Sort the field"><option value="net">Low net</option><option value="gross">Low gross</option><option value="pts">Stableford</option><option value="putts">Fewest putts</option></select></label></div>
   <nav class="subnav hide" data-for="scores" aria-label="Scores"><button type="button" data-tab="cards">Scorecards</button><button type="button" data-tab="hcp">Handicaps</button><button type="button" data-tab="stats">Shot stats</button></nav>
   <nav class="subnav hide" data-for="stand" aria-label="Standings"><button type="button" data-tab="standings">Individual</button><button type="button" data-tab="puttstand">Putts</button><button type="button" data-tab="earnings" aria-label="Earnings">Earning$</button><button type="button" data-tab="garbseason">Garbage</button></nav>
@@ -274,6 +275,7 @@
     <div class="card livebd" id="fieldcard"></div>
   </section>
   <section id="teams" class="hide"><div id="sumTeam" class="nsum"></div><div id="pastTeam" class="pastbd"></div><div class="livebd"><div id="gameinfo"></div><div id="teamlist"></div><div id="teamdetail" class="hide"></div></div></section>
+  <section id="settle" class="hide"><div id="settlebody"></div></section>
   <section id="standings" class="hide"><div class="card" id="table"></div><div class="card" id="seasonpay"></div><div class="card" id="playoffpay"></div></section>
   <section id="earnings" class="hide"><div id="earnbody"></div></section>
   <section id="garbseason" class="hide"><div id="garbseasonbody"></div></section>
@@ -439,7 +441,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   function entryOn(n) { var e = data && data.entry; return !e || !e.on ? true : !!e.on[n]; }
   function canSelfEnter() { var a = window.RL && RL.user(); return !!a && entryOn(a.name); }  // Nov 13: admins follow their own switch too
   function boardPicked() { var p = null; try { p = JSON.parse(store('boardPick') || 'null'); } catch (e) {} return p && data && p.n === data.title ? p.t : ''; }
-  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (cas && bp === 'tonight') bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : 'field') : 'tonight'); }
+  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (cas && ((bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data))))) bp = ''; if (!cas && bp === 'settle') bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
   function resolveTab(tab) {
     if (tab === 'board') return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
@@ -485,6 +487,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       if (tab === 'adminmsg' && window.renderMsg) renderMsg(true);
     }
     if (tab === 'newsbio' && window.renderBios) renderBios();
+    if (tab === 'settle' && window.renderSettle) renderSettle();   // Dec 23: casual nights, who pays whom
     if (tab === 'garbseason' && window.renderGarbSeason) renderGarbSeason();   // Nov 25: Season > Garbage
     if (tab === 'earnings' && window.renderEarnings) { window.hioSpin = true; renderEarnings(); }   // Nov 24: Season > Earnings (Dec 3: spin the fund's reels)
     if (tab === 'adminbbb' && window.renderAdminBbb) renderAdminBbb();   // Nov 24: BBB preview
@@ -2736,9 +2739,12 @@ function renderField() {
   // Dec 4 (Ty): a casual night has no head-to-head matches, so the Head2Head tab is hidden while tonight's board is showing.
   // Picking a past night in the night picker brings it back.
   window.h2hSync = function () {
-    var hb = document.querySelector('.subnav[data-for="board"] [data-tab="tonight"]'), off = !!(data && data.roundType === 'Casual' && !bp.night);
-    if (hb) hb.classList.toggle('hide', off);
-    if (off && curTab === 'tonight') showTab(boardDefault(), true);
+    var hb = document.querySelector('.subnav[data-for="board"] [data-tab="tonight"]'), off = !!(data && data.roundType === 'Casual' && !bp.night), offM = off && !(window.h2hBetsOn && h2hBetsOn(data));
+    if (hb) hb.classList.toggle('hide', offM);   // Dec 23: a casual night can have head-to-heads (bets.js)
+    if (offM && curTab === 'tonight') showTab(boardDefault(), true);
+    var sp = document.getElementById('settlepill'), onS = !!(off && window.settleOn && settleOn(data));
+    if (sp) sp.classList.toggle('hide', !onS);
+    if (!onS && curTab === 'settle') showTab(boardDefault(), true);
     var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = !!(off && data.night && oneBallFmt(data.night.fmt));
     if (fb) fb.classList.toggle('hide', offF);
     if (offF && curTab === 'field') showTab('teams', true);
@@ -2973,10 +2979,12 @@ function renderField() {
         (window.matchStory ? window.matchStory(x) : '') +
         '</div>';
     }).join('');
-    document.getElementById('matches').innerHTML = (m ? m + '<div class="tleg h2h-hint">Tap a match for strokes and details.</div>' : '') || '<div class="card empty">' + (d.roundType === 'Casual' ? 'Casual round: no head-to-head matches tonight' : 'No matches tonight') + '</div>';
+    if (window.h2hBetsOn && h2hBetsOn(d)) document.getElementById('matches').innerHTML = h2hBetsHtml(d);
+    else document.getElementById('matches').innerHTML = (m ? m + '<div class="tleg h2h-hint">Tap a match for strokes and details.</div>' : '') || '<div class="card empty">' + (d.roundType === 'Casual' ? 'Casual round: no head-to-head matches tonight' : 'No matches tonight') + '</div>';
 
     renderField();
     if (window.renderTonightCard) try { renderTonightCard(d); } catch (x) { console.error(x); }
+    if (curTab === 'settle' && window.renderSettle) try { renderSettle(d); } catch (x) { console.error(x); }
     if (window.adminRefresh) try { adminRefresh(); } catch (x) { console.error(x); }
     if (window.updateHeaderChip) try { updateHeaderChip(); } catch (x) { console.error(x); }
     if (groupOf(curTab) === 'board') renderBoardPast();
@@ -3200,7 +3208,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=268"></script>
+<script src="tonight.js?v=272"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=265"></script>
@@ -3208,8 +3216,8 @@ function renderField() {
 <script src="producer.js?v=265"></script>
 <script src="interview.js?v=271"></script>
 <script src="turn.js?v=265"></script>
-<script src="setup.js?v=263"></script>
-<script src="earnings.js?v=242"></script>
+<script src="setup.js?v=272"></script>
+<script src="earnings.js?v=272"></script>
 <script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

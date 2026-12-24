@@ -2459,3 +2459,27 @@ main .ah-g h2, .am-g h2 { margin: 0 0 6px 4px; font: 600 13px Inter, sans-serif;
 .match .scores:has(.ptf) { gap: 4px; }
 .match .scores:has(.ptf) .pts { min-width: 0; }
 .match .scores:has(.ptf) .vs { padding: 0 2px; }
+
+/* Dec 23, 2026: casual-night head-to-heads and Settle up (bets.js, setup.js) */
+.su-sub { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
+.su-row1 { display: grid; }
+.su-pl.on { border-color: var(--amber); background: #33290F; } .su-pl.on b { color: var(--amber); }
+.su-pl.gh { border-style: dashed; cursor: default; }
+.su-team .su-row2 .su-pl { min-width: 0; } .su-team .su-row2 .su-pl b { min-width: 0; overflow-wrap: anywhere; }
+.su-parts > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; color: var(--muted); }
+.su-parts > .t { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; color: var(--ink); font-size: 15px; } .su-parts > .t b:last-child { color: var(--amber); }
+.hb-h { padding: 12px 16px; margin-bottom: 10px; } .hb-h b { display: block; font-size: 16px; } .hb-h span, .hb-n { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.hb-n { margin: 8px 0; }
+.hb-m { padding: 12px 16px 6px; margin-bottom: 10px; } .hb-m.mine, .hb-p.mine { box-shadow: inset 0 0 0 1px rgba(245,177,60,.45); }
+.hb-v { display: flex; align-items: baseline; gap: 8px; font-size: 17px; } .hb-v b { overflow-wrap: anywhere; min-width: 0; } .hb-v i { font-style: normal; font-size: 14px; color: var(--muted); }
+.hb-k { font-size: 14px; color: var(--muted); margin: 2px 0 6px; }
+.hb-s { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.hb-s small { display: block; font-size: 13px; color: var(--muted); } .hb-s b { font-size: 16px; font-weight: 600; } .hb-x { font-size: 14px; color: var(--muted); text-align: right; flex: none; }
+b.up { color: var(--win); } b.dn { color: var(--loss, #F28B7C); }
+.hb-o { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 44px; line-height: 44px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--amber); cursor: pointer; }
+.hb-o:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.hb-t { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; } .hb-t th { font-size: 13px; font-weight: 500; color: var(--muted); } .hb-t th, .hb-t td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+.hb-t td.w { color: var(--win); font-weight: 700; } .hb-t i { font-style: normal; color: var(--amber); margin-left: 2px; } .hb-t small { color: var(--muted); font-weight: 400; } .hb-t td:last-child { color: var(--muted); font-size: 13px; }
+.hb-p { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 8px; } .hb-p > span { flex: 1; min-width: 0; } .hb-p span b { display: block; font-size: 16px; } .hb-p small { font-size: 14px; color: var(--muted); }
+.hb-c { font: 700 22px var(--num); color: var(--amber); } .hb-c.ok { color: var(--win); }
+.hb-a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .hb-a small { display: block; font-size: 14px; line-height: 1.45; color: var(--muted); } .hb-a small b { font-weight: 600; white-space: nowrap; } .hb-a > b { font: 700 18px var(--num); flex: none; white-space: nowrap; }

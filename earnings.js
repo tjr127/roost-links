@@ -14,7 +14,7 @@
   // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
   function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
   var BUY = { net: 5, team: 5, putt: 1, season: 70 }, PUTT_START = '2026-11-12', SEASON_PAY = [180, 130, 80], PLAYOFF_POOL = 450;
-  var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['sputt', 'Putting side bets'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
+  var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['sputt', 'Putting side bets'], ['h2h', 'Head-to-head'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
   // Dec 5: Broadwater hurt for the season and is now a guest; Mike took his league spot (record and schedule).
   // Mike's $70 entry is waived. Broadwater paid his $70 and keeps his row here so his season money still shows.
   var FEE_WAIVED = ['Mike'], EX_MEMBERS = ['Broadwater'];
@@ -126,6 +126,8 @@
         names.forEach(function (p) { add(x.night, x.label, 'team', p, share[p] || 0, buyTeam); });
         nm.team = { game: tm.game || '', scoring: tm.scoring || '', score: best, teams: top.map(function (t) { return String(t.players).split('/').map(function (p) { return p.trim(); }); }), pot: buyTeam * n, share: share };
       } else noTeam.push(x);
+      // Dec 23 (Ty): head-to-heads on a casual night; the result was saved at Finish the night (won / lost per man).
+      if (cas && cfg.h2h && b.team.h2h && b.team.h2h.won) names.forEach(function (p) { add(x.night, x.label, 'h2h', p, Number(b.team.h2h.won[p]) || 0, Number((b.team.h2h.lost || {})[p]) || 0); });
       // Dec 4 (Ty): putting side bets on a casual night (low putts / high putts, $ a man each from the setup).
       // Finished rounds only, a tie splits, no carryover; Scramble / Alt Shot: team putts, the winning team splits it.
       if (cas) ['lputt', 'hputt'].forEach(function (k) {

@@ -40,6 +40,11 @@
     return json(VIEW, 8000).then(function (v) { view = v; state = v.on ? 'on' : 'off'; mark(); return v; }, function () { state = 'down'; mark(); return view; });
   }
   function board() {
+    // Dec 23: a made-up casual night on this phone (madeup.js) comes before the practice night.
+    if (window.MadeUp && MadeUp.on()) return getBase().then(function (b) {
+      var d = JSON.parse(JSON.stringify(b)); delete d._h; delete d.same; delete d._stale; delete d._gen; delete d.posted; if (d.entry) d.entry.on = {};
+      mark(); return reply({ ok: true, data: MadeUp.board(d) });
+    });
     return Promise.all([getBase(), getView()]).then(function (a) {
       var d = JSON.parse(JSON.stringify(a[0])), v = a[1];
       delete d._h; delete d.same; delete d._stale; delete d._gen; delete d.posted;
@@ -79,6 +84,7 @@
       if (url.origin + url.pathname === LEAGUE) {
         var api = url.searchParams.get('api'), plain = !url.searchParams.get('night') && !url.searchParams.get('season') && !url.searchParams.get('games');
         if (api === 'data') return url.searchParams.get('rebuild') ? Promise.resolve(reply({ ok: true })) : board();
+        if (api === 'garbage' && plain && window.MadeUp && MadeUp.on()) return Promise.resolve(reply({ ok: true, garbage: { on: false, rev: 1 } }));
         if (api === 'garbage' && plain) return getView().then(function (v) { return v && v.on ? reply({ ok: true, garbage: v.garbage }) : real(input, init); });
         if (api === 'ctp' && plain) return Promise.resolve(reply({ ok: true, ctp: { on: false, rev: 0 } }));
         if (READS[api]) return real(input, init);
@@ -89,6 +95,10 @@
       });
     }
     if (method === 'POST' && url.href.indexOf(SUPA + 'functions/v1/') === 0) { var sm = sample(url.pathname.replace('/functions/v1/', ''), init || {}); if (sm) return Promise.resolve(reply(sm)); }
+    if (method === 'POST' && url.origin + url.pathname === LEAGUE && window.MadeUp && MadeUp.on()) {
+      var mb = null; try { mb = MadeUp.post(JSON.parse(init.body) || {}); } catch (x) { console.error(x); }
+      if (mb) return Promise.resolve(reply(mb));
+    }
     console.info('[TEST] not sent: ' + method + ' ' + url.origin + url.pathname);
     return Promise.resolve(reply({ ok: false, code: 'test', error: NO }));
   };
@@ -112,17 +122,33 @@
   // ---- the TEST bar ----
   function mark() {
     var el = document.getElementById('testbar'); if (!el) return;
+    var M = window.MadeUp && MadeUp.state(), bt = document.getElementById('testbtns');
+    var bh = !M ? '<button type="button" data-mu="start">Try a casual night</button>' : (!M.set ? '<button type="button" data-mu="setup">Set it up</button>' : M.thru < M.holes ? '<button type="button" data-mu="play">Play a hole</button><button type="button" data-mu="all">Finish</button>' : '') + (M.thru ? '<button type="button" data-mu="fresh">New scores</button>' : '') + '<button type="button" data-mu="stop">Quit</button>';
+    if (bt && bt.innerHTML !== bh) bt.innerHTML = bh;   // only when it changed, so a tap is never lost
+    if (M) { el.className = 'tb-on'; el.children[1].textContent = 'Made-up night, ' + (!M.set ? 'not set up yet' : !M.thru ? 'on the first tee' : M.thru < M.holes ? 'thru ' + M.thru : 'finished') + '. Nothing is saved.'; return; }
     el.className = 'tb-' + state;
-    el.lastChild.textContent = state === 'on' ? 'Practice night. Nothing is saved.' : state === 'off' ? 'No practice night on. Showing the real league, view only.' : state === 'down' ? 'Can\'t reach the test server.' + (view && view.on ? ' Scores may be old.' : '') : 'Loading the practice night…';
+    el.children[1].textContent = state === 'on' ? 'Practice night. Nothing is saved.' : state === 'off' ? 'No practice night on. Showing the real league, view only.' : state === 'down' ? 'Can\'t reach the test server.' + (view && view.on ? ' Scores may be old.' : '') : 'Loading the practice night…';
   }
   document.addEventListener('DOMContentLoaded', function () {
-    var el = document.createElement('div'); el.id = 'testbar'; el.innerHTML = '<b>TEST</b><span></span>';
+    var el = document.createElement('div'); el.id = 'testbar'; el.innerHTML = '<b>TEST</b><span></span><div id="testbtns"></div>';
     document.body.insertBefore(el, document.body.firstChild); mark();
+    el.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-mu]'), k = b && b.getAttribute('data-mu'), M = window.MadeUp; if (!k) return;
+      if (k === 'setup' && window.RL && RL.user && (RL.user() || {}).admin) { showTab('adminsetup'); return; }
+      if (k === 'start' || k === 'setup') {   // only Ty has Night setup, so this looks at the app as Ty
+        if (k === 'start') M.start();
+        ls('roostAuth', JSON.stringify({ name: 'Ty', token: '', admin: true, shared: true })); ls('roostBrowse', null); ls('me', 'Ty'); ls('tab', 'adminsetup'); ls('roostTestGo', '1'); location.reload(); return;
+      }
+      if (k === 'stop') { if (!window.confirm('Quit the made-up night?')) return; M.stop(); location.reload(); return; }
+      if (k === 'play') M.play(1); else if (k === 'all') M.play(18); else if (k === 'fresh') M.fresh();
+      mark(); if (typeof window.load === 'function') window.load();
+    });
+    if (ls('roostTestGo')) { ls('roostTestGo', null); var n = 0, t = setInterval(function () { if (window.data && window.showTab) { clearInterval(t); showTab('adminsetup'); } else if (++n > 100) clearInterval(t); }, 200); }
   });
 
   // ---- keep up with the robots: look every 10 s, redraw only when something changed ----
   setInterval(function () {
-    if (document.hidden || typeof window.load !== 'function') return;
+    if (document.hidden || typeof window.load !== 'function' || (window.MadeUp && MadeUp.on())) return;
     getView().then(function (v) { if (state !== 'down' && viewKey !== (v && v.on ? JSON.stringify(v) : '')) window.load(); });
   }, 10000);
 })();

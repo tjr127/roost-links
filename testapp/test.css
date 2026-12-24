@@ -7,3 +7,9 @@
 @media (min-width: 840px) and (min-height: 500px) { :root { --top: 32px; } #testbar { box-sizing: border-box; height: 32px; padding-top: 0; padding-bottom: 0; } }
 @media (min-width: 840px) and (min-height: 500px) { body.adm #testbar { margin-left: -284px; } }
 @media (min-width: 1200px) and (min-height: 500px) { body.adm #testbar { margin-right: -316px; } }
+/* Dec 23: made-up night buttons */
+#testbar { flex-wrap: wrap; } #testbar > span { flex: 1; min-width: 140px; }
+#testbtns { display: flex; flex-wrap: wrap; gap: 6px; } #testbtns:empty { display: none; }
+#testbtns button { all: unset; box-sizing: border-box; min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 10px; background: #1b1400; color: #F5B301; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+#testbtns button:focus-visible { outline: 2px solid #1b1400; outline-offset: 2px; }
+@media (min-width: 840px) and (min-height: 500px) { #testbtns button { min-height: 26px; } }
