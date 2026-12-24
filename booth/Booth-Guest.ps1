@@ -42,6 +42,13 @@ function Guest-WantsLater([string]$Text) {
   if (-not $w -or ($w -split ' ').Count -gt 30) { return $false }
   return [bool]((Guest-AskedLater $w) -or $w -match '\blet me think about (it|that|this)( one)?$')
 }
+# "Tell me about ..." asks just as well as a question mark (Dec 23: a spare question was tacked on behind it)
+function Guest-Asks([string]$Text) { return [bool]($Text -match '\?|(?i)\b(tell me|tell us|give me|let me hear|let''s hear|talk me through|walk me through|take me through|describe|fill me in|run me through)\b') }
+# The goodbye makes no promises about what the booth will say: only Off limits in the bio can keep something off the air
+function Guest-NoPromise([string]$Text) {
+  $keep = @([regex]::Split(([string]$Text).Trim(), '(?<=[.!?])\s+') | Where-Object { $_ -and $_ -notmatch '(?i)\bpromise|\boff (the )?(air|record|limits|broadcast)|\b(between us|our secret|a secret|safe with me|won''t (tell|say|mention|hear|breathe)|will not (tell|say|mention)|not a word|never mention|leave (that|it|those|them) out|lips are sealed|stays? (here|off|out|private|with me|in this room))\b' })
+  return (($keep -join ' ').Trim())
+}
 # Crude or sexual: she gets one dry crack in (Guest-Tmi), never repeats what he said, asks no more about it, and moves on.
 function Guest-Crude([string]$Text) { return [bool]($Text -match '(?i)\b(sex|sexual|sexually|oral|pubic|pubes|genitals?|penis|vagina|blow ?jobs?|hand ?jobs?|orgasm\w*|masturbat\w*|naked|nudes?|boobs?|tits|titties|dicks?|cocks?|pussy|horny|erection|boner|condoms?|virginity|threesome|porn\w*|hooker\w*|strippers?|got laid|getting laid|made love|slept with)\b') }
 # Ty, Dec 23: "she should comment in her personality". Fixed lines, a different one each time: the fast writer would copy one example forever.
@@ -116,7 +123,7 @@ function Guest-Follow([hashtable]$R) { $R.Followed = $true; $R.FollowUps++; $R.A
 function Guest-Plan([hashtable]$R, [string]$Answer) {
   if ($R.Topic -and -not $R.Second -and (Guest-WantsLater $Answer)) {
     $k = $(if ($R.Queue.Count) { [string]$R.Queue[0] } else { '' })
-    if ($k) { return @{ mode = 'next'; topic = (Guest-Topic $k); second = [bool]($R.Later -contains $k); later = [bool]($R.Queue.Count -gt 1 -and $R.Topic.key -ne 'off' -and $R.Later -notcontains $R.Topic.key) } }
+    if ($k) { return @{ mode = 'next'; topic = (Guest-Topic $k); second = [bool]($R.Later -contains $k); pass = [bool]$R.Followed; later = [bool](-not $R.Followed -and $R.Queue.Count -gt 1 -and $R.Topic.key -ne 'off' -and $R.Later -notcontains $R.Topic.key) } }
   }
   if (Guest-MayFollow $R $Answer) { return @{ mode = 'follow'; topic = $R.Topic; second = $false } }
   if ($R.Queue.Count -eq 0) { return @{ mode = 'bye'; topic = $null; second = $false } }
@@ -129,9 +136,10 @@ function Guest-Commit([hashtable]$R, [hashtable]$P) { if ($P.later) { Guest-Late
 function Guest-Order([hashtable]$P, [bool]$Blank = $false, [int]$N = 0, [string]$Answer = '') {
   $o = 'exactly 1 line, by scarlett, at most 32 words. '
   $crude = Guest-Crude $Answer
-  if ($P.mode -eq 'bye') { return $o + 'She thanks him and says that is all she needs, with at most one dry remark. No list of what he told her, no question. Nobody else is there: she hands back to nobody.' }
+  if ($P.mode -eq 'bye') { return $o + 'She thanks him and says that is all she needs, with at most one dry remark. No list of what he told her, no question, and no promise about what will or will not be said on the air: that is not up to her. Nobody else is there: she hands back to nobody.' }
   if ($P.mode -eq 'reword') { return $o + "He went blank on her last question. She asks for the same thing in a simpler, easier way. She wants: $($P.topic.about). It must end in a question." }
   if ($crude) { $o += 'What he just said was crude, and she has already made her remark about it. No remark now and not a word about what he said: only the question. ' }
+  elseif ($P.pass) { $o += 'He would rather not answer that one. She lets it go in two or three words and does NOT say she will come back to it. ' }
   elseif ($P.later) { $o += 'He asked to leave that one for later. She says yes in a few words. ' }
   elseif ($Blank) { $o += 'He had nothing to say to the last question, so she lets it go without comment. ' }
   elseif ($N % 3 -eq 0) { $o += 'No remark first: she goes straight to the question, with a natural link from what he said. ' }
@@ -151,7 +159,7 @@ function Start-Guest($t) {
   $sys = 'You write the spoken lines of Scarlett Vance, the on-course reporter of a comedy golf broadcast for a group of friends who play indoor golf in a basement called The Roost. Dry, sharp, warm underneath, a tease and never mean. ' +
     'Answer with JSON only: {"lines":[{"who":"scarlett","text":"..."}]}. The text is only the words she says out loud: no stage directions, no emojis.'
   $prompt = "EVENT: SCARLETT INTERVIEWS A NEW GUEST, $n. The two of them are alone and this is NOT on the air. She wants his stories, so the booth knows who he is. He answers out loud and a machine writes it down.`n`nRULES:`n" +
-    "- She talks TO him: ""you"", and his name only once in a while.`n- One question at a time, short, that cannot be answered with yes or no. About one thing, unless the order names more.`n" +
+    "- She knows the group well and never talks about one of them as a stranger. Ty is the host: The Roost is his basement, and he runs the league and the simulator. The others: $((@($Bios.Keys) | Where-Object { $_ -ne 'Ty' -and $_ -ne $n }) -join ', '). She knows only their names: she makes up nothing about them.`n- She talks TO him: ""you"", and his name only once in a while.`n- One question at a time, short, that cannot be answered with yes or no. About one thing, unless the order names more.`n" +
     "- She never says he said something he did not say, and invents nothing about him: she does not assume how a story ended, what he decided or how he felt. The machine can mishear, above all names and numbers: if something looks odd, she leaves it alone.`n" +
     "- When he tells a sexual or crude story she never repeats a word of it and never asks for more or for another one.`n- She flirts with nobody. If he tries it on, she turns him down flat, dry and quick, and asks the next question.`n" +
     "- If he says something sad or serious she is kind about it, does not joke and does not dig.`n- If he asks to leave a subject alone, she never comes back to it.`n" +
@@ -189,8 +197,8 @@ function Guest-Write($job, [hashtable]$p, [string]$ans = '', [bool]$blank = $fal
   $o = Talk-Write $job (Guest-Order $p $blank $n $(if ($ans) { $ans } else { $last })) @('scarlett') 300 $false $ans   # (it hands back a list inside a list: unpack it first)
   $o = @($o | Where-Object { $_ -and $_.text -and -not (Guest-Crude ([string]$_.text)) })
   if ($n % 4 -ne 0 -and $p.mode -ne 'bye') { foreach ($e in $o) { $e.text = Guest-NoName ([string]$e.text) ([string]$job.player) } }
-  if ($p.mode -eq 'bye') { if ($o.Count) { return @{ who = 'scarlett'; text = $tmi + [string]$o[0].text } }; return @{ who = 'scarlett'; text = $tmi + $spare } }
-  $l = @($o | Where-Object { $_.text -match '\?' })[0]; if (-not $l) { $l = Talk-AddAsk $o $spare }
+  if ($p.mode -eq 'bye') { foreach ($e in $o) { $e.text = Guest-NoPromise ([string]$e.text) }; $o = @($o | Where-Object { ([string]$_.text).Length -ge 8 }); if ($o.Count) { return @{ who = 'scarlett'; text = $tmi + [string]$o[0].text } }; return @{ who = 'scarlett'; text = $tmi + $spare } }
+  $l = @($o | Where-Object { Guest-Asks ([string]$_.text) })[0]; if (-not $l) { $l = Talk-AddAsk $o $spare }
   return @{ who = 'scarlett'; text = $tmi + [string]$l.text }
 }
 # Listen to one answer, with room to think. Returns @{ why; text; draft; plan }. why: next, skip, later, reword, wrap, gone, off (mic silent)

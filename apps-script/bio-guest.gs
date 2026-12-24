@@ -41,8 +41,10 @@ function gbioClaude_(talk, name, cols, others) {
     'Short notes in the third person, one fact or story per line, and keep the funny details and his best phrases. Put each thing in one section only; leave a section out if he said nothing for it. ' +
     'It came from speech to text, so names may be misheard: where a name clearly means one of these men, use this spelling: ' + others.join(', ') + '. Put [?] after any other name of a person or place you are unsure of. ' +
     'Crude, dirty and sexual stories about him as a grown man go in like any other story: told plainly, not cleaned up, without the name of the other person. ' +
-    'The one exception: leave out completely, without a hint, any sexual story from when he was a child or a teenager or growing up, or where it is not clear that everybody in it was an adult. ' +
+    'He is a grown man, so whatever he says about himself as he is now (what he brags about, drinks, likes or does) goes in too, however crude, written as his own words: Says he ... ' +
+    'The one exception: leave out completely, without a hint, any sexual story from his past in which he or anybody else was a child or a teenager, or was growing up, or could have been. ' +
     'Every other story he tells goes in, one line each, also the ones about his work or about other people. A story that fits no section goes in disasters. ' +
+    'Before you answer, go through the GUEST lines one by one: everything he told about himself has to be somewhere in the bio, apart from that exception and what he wants left alone. ' +
     'If he asked for something to be left alone, put it in offlimits and nowhere else. ' +
     'Reply with JSON only: {"sections":{"<key>":"<text>"}}';
   var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {

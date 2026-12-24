@@ -54,6 +54,12 @@ Is 'crude' (Guest-Crude 'I was having oral sex with this girl') $true; Is 'not c
 $q = New-GuestRun; [void](Guest-Advance $q); [void](Guest-Advance $q); Is 'no follow-up on crude' (Guest-MayFollow $q ('one two three four five six seven eight nine ten eleven sex twelve')) $false
 $t9 = @(1..8 | ForEach-Object { Guest-Tmi }); Is 'eight different remarks' @($t9 | Select-Object -Unique).Count 8; Is 'then it starts over' ([bool](Guest-Tmi)) $true
 Is 'her remarks pass her own filter' @($GuestTmis | Where-Object { Guest-Crude $_ }).Count 0
+$q = New-GuestRun; while ($q.Topic.key -ne 'game') { [void](Guest-Advance $q) }; Guest-Follow $q; $p = Guest-Plan $q 'I have not played yet. Can we come back to that one later?'; Guest-Commit $q $p
+Is 'follow-up passed on: topic is not repeated' "$($p.pass) $($p.later) $($q.Topic.key) $($q.Later.Count)" 'True False worst 0'
+foreach ($t in 'Tell me about the day job.','What do you drink?','Right. Walk me through it.') { Is "asks: $t" (Guest-Asks $t) $true }
+Is 'does not ask' (Guest-Asks 'Skinny Pete, a menace on the greens.') $false
+Is 'no promises' (Guest-NoPromise "Thanks, Skinny Pete, that's everything I need for the booth. Your crush stays off the air, I promise, and so does the drink list.") "Thanks, Skinny Pete, that's everything I need for the booth."
+Is 'plain goodbye kept' (Guest-NoPromise 'That is all I need. Thank you, Jared.') 'That is all I need. Thank you, Jared.'
 Is 'name out' (Guest-NoName 'A dean, Jimmy, so you keep them in line. Jim, what do you drink, jimmy?' 'jim') 'A dean, so you keep them in line. What do you drink?'
 Is 'name kept inside words' (Guest-NoName 'Is it a Jimson weed, or do you know Jim Beam?' 'jim') 'Is it a Jimson weed, or do you know Jim Beam?'
 Is 'name rule' ((Guest-Order @{mode='next';topic=(Guest-Topic 'game')} $false 4) -match 'does not use his name') $false

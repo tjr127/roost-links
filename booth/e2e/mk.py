@@ -2,7 +2,7 @@ import numpy as np, wave, json
 R=[
  [(2,20,"Jim Miller, people call me Jimmy.")],
  [(4,20,"I work at the college as a dean, two kids, grew up in York, live in Hershey now.")],
- [(1.5,20,"A doctor's note.")],
+ [(3,20,"I don't know. Can we come back to that one later?")],
  [(1.5,20,"My cousin Nick.")],
  [(1.5,5,"Let me think about that."),(2,20,"The driver is good.")],
  [(4,20,"Well there was this one time I was having oral sex with somebody and it all went wrong.")],
