@@ -426,7 +426,13 @@
   function home() {
     var d = D(), cfg = d.night, casual = d.roundType === 'Casual';
     var out = '<div class="ah-sub">' + e(d.title || '') + (d.roundType ? ' · ' + e(d.roundType) + ' round' : '') + '</div>';
-    if (cfg) {
+    if (cfg && newPage()) {   // Dec 24: a card a step, each with its own Edit; Finish only once there are scores
+      var hs = [].concat.apply([], (d.cards || []).map(function (c) { return c.holes || []; })), inn = hs.filter(function (h) { return String(h.g) !== ''; }).length, some = inn > 0, all = some && inn === hs.length, nn = String(cfg.nine || (d.handicaps || {}).nine || '18');
+      if (note) out += '<div class="hio-msg' + (noteErr ? ' err' : '') + '" role="status">' + e(note) + '</div>';
+      out += nightPage.summary(cfg, { name: fmtName(cfg) === 'ASS' ? 'ASS' : fmtName(cfg).toLowerCase(), holes: nn === '18' ? '18 holes' : nn, strokes: cfg.hcp === 'gross' ? 'Gross, no strokes' : cfg.mix ? 'Net: alt shot 50%, scramble 35/15, shamble ' + Math.round((cfg.sha || 0.85) * 100) + '%' : oneBallFmt(cfg.fmt) ? 'Net, with team handicaps' : 'Net, ' + Math.round(cfg.allow * 100) + '% handicaps' }) + ghostPanel(cfg) +
+        (some ? '<button type="button" class="' + (all ? 'en-save' : 'su-btn2') + '" data-su="finish"' + (busy ? ' disabled' : '') + '>Finish the night: save results and post rounds</button>' : '<div class="su-fine">Finish the night shows up here once there are scores.</div>') +
+        '<button type="button" class="su-link nw-forget" data-su="forget">Forget this setup</button>';
+    } else if (cfg) {
       var gname = cfg.ghost ? cfg.ghost.name : '';
       var tn = (cfg.teams || []).map(function (t) { return t.map(function (x) { return x === GH ? '\ud83d\udc7b ' + (gname || 'Ghost') : x; }).join(' & '); }).join('  ·  ');
       out += '<div class="card su-rev"><div><span>Format</span><b>' + e(fmtName(cfg)) + '</b></div>' +
@@ -450,7 +456,7 @@
         '<button type="button" class="en-save" data-su="start">Set up a casual night</button>';
     }
     if (!cfg) out = out.replace(/^(<div class="ah-sub">[\s\S]*?<\/div>)/, function (m) { return m + lgPanel(); });   // Dec 7: league-night ghost, above the casual setup
-    if (note) out += '<div class="hio-msg' + (noteErr ? ' err' : '') + '">' + e(note) + '</div>';
+    if (note && !(cfg && newPage())) out += '<div class="hio-msg' + (noteErr ? ' err' : '') + '">' + e(note) + '</div>';
     return out;
   }
 
@@ -532,18 +538,30 @@
       if (window.data) window.data.cursed = { on: want }; renderSetup();
       RL.post({ action: 'cursed', token: u && u.token, on: want }, { ms: 20000, tries: 1 }).then(function (j) { if (j && j.ok) { if (window.data) window.data.cursed = { on: !!j.on }; } else bad(); }, bad); return;
     }
-    var r = nightPage.tap(a);
+    if (a === 'guestok') {
+      var gn1 = document.getElementById('nwg').value.trim(), gh1 = document.getElementById('nwh').value.trim(), back = function (m) { note = m; noteErr = true; renderSetup(); var x = document.getElementById('nwg'); if (x) { x.value = gn1; document.getElementById('nwh').value = gh1; } };
+      if (!gn1) { back('Type his name.'); return; } if (!/^\d{1,2}$/.test(gh1)) { back('Type his handicap as a number.'); return; }
+      if (gn1.toLowerCase() === 'ghost' || ((D().entry || {}).players || []).some(function (p) { return p.name.toLowerCase() === gn1.toLowerCase(); })) { back('That name is taken.'); return; }
+      post({ op: 'guest', name: gn1, hcp: Number(gh1) }, function (err, j) {
+        if (err) { back(err.message); return; }
+        if (D().entry) D().entry.players.push(j.player); if (D().handicaps) (D().handicaps.players = D().handicaps.players || []).push(j.hcp);
+        nightPage.tap('guestno'); nightPage.tap('man:' + j.player.name); renderSetup();
+      }); return;
+    }
+    var qs = box.querySelector('.nw-quick'), qx = qs ? qs.scrollLeft : 0, r = nightPage.tap(a);
     if (r === 'cancel') { view = 'home'; renderSetup(); window.scrollTo(0, 0); return; }
     if (r === 'save') {
       gLocal = null;
-      post(nightPage.payload(), function (err, j) {
+      var pay = nightPage.payload();
+      post(pay, function (err, j) {
         if (err) { note = err.message; noteErr = true; renderSetup(); return; }
-        nightPage.saved(j.night); if (window.data) window.data.night = j.night;
+        nightPage.saved(j.night); j.night.men = pay.players; j.night.nine = pay.nine; if (window.data) window.data.night = j.night;   // until the board comes back with them
         view = 'home'; note = 'Saved. Tonight is set up.'; noteErr = false; renderSetup(); window.scrollTo(0, 0); if (window.renderAdminHome) renderAdminHome(); reload();
       });
       return;
     }
     renderSetup(); if (r === 'top') { window.scrollTo(0, 0); return; }
+    qs = box.querySelector('.nw-quick'); if (qs) qs.scrollLeft = qx;
     var b2 = box.querySelector('[data-ns="' + a.replace(/"/g, '\\"') + '"]'); if (b2) { var dy = b2.getBoundingClientRect().top - top0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); b2.focus({ preventScroll: true }); }
   });
 
@@ -552,6 +570,7 @@
     if (!b || !box || !box.contains(b) || b.disabled) return;
     var p = String(b.getAttribute('data-su')).split(':'), k = p[0], v = p.slice(1).join(':');
     note = '';
+    if (k === 'edit' && newPage()) { nightPage.edit(v); view = 'new'; renderSetup(); window.scrollTo(0, 0); return; }
     if (k === 'start' && newPage()) { nightPage.start(); view = 'new'; renderSetup(); window.scrollTo(0, 0); return; }
     if (k === 'start') { fresh(); view = 'wiz'; renderSetup(); window.scrollTo(0, 0); return; }
     if (k === 'forget') { if (!window.confirm || window.confirm('Forget tonight’s setup? Handicaps go back to 100%. Players, teams and scores stay.')) post({ op: 'clear' }, function (err) { if (err) { note = err.message; noteErr = true; } else { if (window.data) window.data.night = null; note = 'Setup forgotten.'; noteErr = false; } renderSetup(); if (window.renderAdminHome) renderAdminHome(); reload(); }); return; }

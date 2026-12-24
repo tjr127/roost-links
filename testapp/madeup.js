@@ -14,10 +14,13 @@
   function holes() { var s = SP[N.nine] || SP['18'], o = []; for (var h = s[0]; h <= s[1]; h++) o.push(h); return o; }
   function rnd(seed) { var h = 2166136261; for (var i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619); return function () { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
   // Course handicap for 18 holes, from the league's index (guests without one get 12).
-  function ch18(base, p) { var x = ((base.handicaps || {}).players || []).filter(function (q) { return q.name === p; })[0], v = x ? parseFloat(x.index) : NaN; return isNaN(v) ? 12 : Math.round(v); }
+  function ch18(base, p) { var x = ((base.handicaps || {}).players || []).filter(function (q) { return q.name === p; })[0], v = x ? parseFloat(x.index) : NaN; if (isNaN(v) && N.guests && N.guests[p] !== undefined) return N.guests[p]; return isNaN(v) ? 12 : Math.round(v); }
   function strokes(ch, hs) { var o = hs.slice().sort(function (a, b) { return IDX[a - 1] - IDX[b - 1]; }), m = {}, k = Math.abs(ch); if (ch < 0) o.reverse(); hs.forEach(function (h) { m[h] = 0; }); for (var i = 0; i < k; i++) m[o[i % o.length]] += ch < 0 ? -1 : 1; return m; }
 
+  function guests(d) { Object.keys(N.guests || {}).forEach(function (g) { if (d.entry && d.entry.players) d.entry.players.push({ name: g, guest: true }); if (d.handicaps && d.handicaps.players) d.handicaps.players.push({ name: g, index: String(N.guests[g]) }); }); }
+
   function board(d) {
+    guests(d); d.nightGuest = true;
     var hs = holes(), cfg = N.cfg, men = N.players, six = hs.length === 6, fmt = cfg ? cfg.fmt : 'own', teams = cfg ? cfg.teams || [] : [];
     var full = {}; men.forEach(function (p) { full[p] = ch18(d, p); });
     var teamOf = {}; teams.forEach(function (t) { t.forEach(function (p) { teamOf[p] = t; }); });
@@ -80,7 +83,7 @@
       game: teams.length || c.sides === 'six' ? c.game || 'Min' : '', count: c.count === 'stable' ? 'stable' : 'net', pots: c.pots || {}, tie: { team: (c.tie || {}).team === 'split' ? 'split' : 'tb', low: 'split' }, tb: c.tb || ['putts', 'split'], teams: teams, by: 'Ty', at: new Date().toISOString() };
     if (c.sides === 'six') cfg.six = c.six; if (fmt === 'ass') cfg.sha = c.sha || 0.85; if (h2h) cfg.h2h = h2h; if (mix) { cfg.mix = mix; cfg.sha = c.sha || 0.85; } cfg.over = nightOver_(c.over, nine);
     var gT = -1; teams.forEach(function (t, k) { if (t.indexOf('Ghost') >= 0) gT = k; });
-    if (gT >= 0) { var el = players.filter(function (p) { return teams[gT].indexOf(p) < 0; }); cfg.ghost = c.ghostWhen === 'end' ? { team: gT, when: 'end', name: '', spin: null } : { team: gT, when: 'start', name: el[Math.floor(Math.random() * el.length)] }; }
+    if (gT >= 0) { var el = players.filter(function (p) { return teams[gT].indexOf(p) < 0; }); var pg = prev && prev.ghost, same = pg && pg.name && pg.when === (c.ghostWhen === 'end' ? 'end' : 'start') && JSON.stringify(prev.teams) === JSON.stringify(teams); cfg.ghost = same ? pg : c.ghostWhen === 'end' ? { team: gT, when: 'end', name: '', spin: null } : { team: gT, when: 'start', name: el[Math.floor(Math.random() * el.length)] }; }
     N.players = sameMen && N.thru ? N.players : players; N.nine = nine; N.cfg = cfg; keep();
     return { ok: true, night: cfg };
   }
@@ -88,6 +91,7 @@
     if (b.action === 'cursed') { N.cursed = !!b.on; keep(); return { ok: true, on: N.cursed }; }
     if (b.action !== 'night') return null;
     if (b.op === 'save') return save(b);
+    if (b.op === 'guest') { N.guests = N.guests || {}; N.guests[b.name] = Number(b.hcp) || 0; keep(); return { ok: true, player: { name: b.name, guest: true }, hcp: { name: b.name, index: String(b.hcp), ch: rd(Number(b.hcp) * holes().length / 18) } }; }
     if (b.op === 'clear') { N.cfg = null; keep(); return { ok: true, night: null }; }
     var g = N.cfg && N.cfg.ghost;
     if (g && b.op === 'ghostReady') g.spin = { state: 'ready', odds: b.odds || [] };
