@@ -483,6 +483,7 @@
       if (!conf) {
         bar += '<button type="button" class="en-save tt-confirm" id="ttconfirm">Confirm groups</button>' +
           '<div class="pin-hint">' + (casual ? 'Locks everyone\'s tee time and tees. Casual round: no alert, and nothing is confirmed for you.'
+            : tt.times.none ? 'No sign-up this night, so you don\'t need this. Tapping it still sends the groups alert.'
             : 'Locks times and tees and sends the groups alert. If you don\'t, it confirms on its own at ' + e(String(tt.closes || '').replace(/^.* at /, '')) + '.') + '</div>';
       } else if (cedit) {
         bar += '<button type="button" class="en-save tt-confirm" id="ttconfirm">Save changes</button>' +
@@ -508,7 +509,7 @@
     var sched = scheduled(tt), c = { Early: 0, Late: 0, Either: 0, Out: 0 }, none = 0, g = { early: [], late: [] };
     tt.players.forEach(function (p) { var ch = choiceOf(tt, p.name); if (c[ch] !== undefined) c[ch]++; else if (sched[p.name] && !isGuest(tt, p.name)) none++; });
     try { g = tt.confirmed || normalize(tt, edit || savedDraft(tt) || tt.suggested); } catch (x) {}
-    return { label: tt.label, state: tt.state, opens: tt.opens, closes: tt.closes, auto: String(tt.closes || '').replace(/^.* at /, ''), casual: !!tt.casual, confirmed: !!tt.confirmed,
+    return { none0: !!(tt.times || {}).none, label: tt.label, state: tt.state, opens: tt.opens, closes: tt.closes, auto: String(tt.closes || '').replace(/^.* at /, ''), casual: !!tt.casual, confirmed: !!tt.confirmed,
       inn: c.Early + c.Late + c.Either, out: c.Out, none: none, early: (g.early || []).length, late: (g.late || []).length };
   };
   document.addEventListener('click', function (ev) {
@@ -543,6 +544,7 @@
     if (!conf || (cedit && cedit.night !== tt.night)) cedit = null;
 
     var status = conf ? 'Groups set by ' + e(conf.by) + (conf.at ? ' · ' + e(conf.at) : '')
+      : tt.times.none ? 'No sign-up for this night'   // Dec 24: Season tab, Sign-up closes = None
       : tt.state === 'before' ? 'Sign-up opens ' + e(tt.opens)
       : tt.state === 'open' ? (casual ? 'Open until the first group tees off' : 'Pick by ' + e(tt.closes))
       : casual ? 'Closed · the first group has teed off'

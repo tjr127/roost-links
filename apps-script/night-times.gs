@@ -4,6 +4,7 @@
 //   G "Early"          e.g. 3:00 PM   (blank = 6:00 PM)
 //   H "Late"           e.g. 6:00 PM   (blank = 8:00 PM)
 //   I "Sign-up closes" e.g. 12:00 PM  (blank = 3 hours before Early, i.e. 3 PM on a normal night)
+//                      None = no sign-up that night: no alerts, no reminder, groups never set by themselves (Dec 24, Prom)
 //   J "Sign-up opens"  date and time, e.g. 11/24/2026 8:30 PM (blank = 8 AM the day before)
 // Sign-up still opens at 8 AM the day before; the reminder still goes at 8 AM on the night.
 // Alerts name the night's weekday instead of "Thursday".
@@ -34,13 +35,14 @@ function ntApply_(ss, night) {
   var tz = ss.getSpreadsheetTimeZone();
   var rows = ss.getSheetByName('Season').getRange('A2:J60').getValues();
   var disp = ss.getSheetByName('Season').getRange('A2:J60').getDisplayValues();
-  var early = { h: 18, m: 0 }, late = { h: 20, m: 0 }, close = null;
+  var early = { h: 18, m: 0 }, late = { h: 20, m: 0 }, close = null, none = false;
   for (var i = 0; i < rows.length; i++) {
     var d = rows[i][1];
     if (!(d instanceof Date) || Utilities.formatDate(d, tz, 'yyyy-MM-dd') !== night.key) continue;
     early = ntParse_(disp[i][6]) || early;
     late = ntParse_(disp[i][7]) || late;
     close = ntParse_(disp[i][8]);
+    none = /^none$/i.test(String(disp[i][8]).trim());
     if (rows[i][9] instanceof Date) night.opens = rows[i][9];
     break;
   }
@@ -54,6 +56,8 @@ function ntApply_(ss, night) {
   // Older code reads these globals (teeTimes0_ sends TEE_TIMES_ to the app).
   TEE_TIMES_ = night.times;
   TEE_CLOSE_ = { daysBefore: 0, hour: close.h };
+  // Dec 24 (Ty, Prom): "None" = no sign-up. It never opens or closes before the night is over, so no alert, no defaults, no auto-close.
+  if (none) { night.none = night.times.none = true; night.opens = night.closes = new Date(night.date.getTime() + 2 * 86400000); }
   return night;
 }
 
@@ -87,7 +91,7 @@ function notifyGroups_(ss, night, early, late) {
 /** 8 AM on the night: nudge anyone with a match who hasn't picked a tee time. */
 function teeRemind_(ss) {
   var night = teeNight_(ss);
-  if (!night || night.casual) return;
+  if (!night || night.casual || night.none) return;
   var now = new Date();
   var off = Utilities.formatDate(night.date, ss.getSpreadsheetTimeZone(), 'Z');
   var at = new Date(night.key + 'T' + ('0' + TEE_REMIND_HOUR_).slice(-2) + ':00:00' + off.slice(0, 3) + ':' + off.slice(3));

@@ -46,6 +46,7 @@
     var ti = window.teeAdminInfo && teeAdminInfo();
     if (!ti) return 'No upcoming league night';
     if (ti.confirmed) return 'Groups confirmed · Early ' + ti.early + ' · Late ' + ti.late;
+    if (ti.none0) return 'No sign-up for ' + ti.label;
     if (ti.state === 'before') return 'Sign-up opens ' + ti.opens;
     return ti.inn + ' playing' + (ti.out ? ' · ' + ti.out + ' can\'t play' : '') + ' · ' + (ti.none ? ti.none + (ti.none === 1 ? ' hasn\'t' : ' haven\'t') + ' answered' : 'everyone answered');
   }
@@ -75,7 +76,7 @@
   function brief(tab) {
     var d = window.data || {}, x, l = live();
     try {
-      if (tab === 'adminsched') { x = window.teeAdminInfo && teeAdminInfo(); return !x ? ['No night'] : x.confirmed ? ['Confirmed'] : x.state === 'before' ? ['Opens ' + String(x.opens).replace(/^\w+, | at .*$/g, '')] : [x.none ? x.none + ' to answer' : 'All answered', true]; }
+      if (tab === 'adminsched') { x = window.teeAdminInfo && teeAdminInfo(); return !x ? ['No night'] : x.confirmed ? ['Confirmed'] : x.none0 ? ['No sign-up'] : x.state === 'before' ? ['Opens ' + String(x.opens).replace(/^\w+, | at .*$/g, '')] : [x.none ? x.none + ' to answer' : 'All answered', true]; }
       if (tab === 'adminsetup') return [d.roundType === 'Casual' ? 'Casual night' : 'League night'];
       if (tab === 'adminmsg') return ['Alert the guys'];
       if (tab === 'sheet') return ['Opens Google'];

@@ -350,6 +350,7 @@
       var grp = c ? ((c.early || []).indexOf(y) >= 0 ? 'Early' : (c.late || []).indexOf(y) >= 0 ? 'Late' : '') : '';
       if (grp) out.push(tile('tee', 'Tee time', grp + ' · ' + e((T.times || {})[grp] || ''), teesTxt));
       else if (me && me.choice) out.push(tile('tee', 'Tee time', e(me.choice), (c ? 'Groups are set' : 'Not confirmed yet') + (teesTxt ? ' · ' + teesTxt : '')));
+      else if ((T.times || {}).none) out.push(tile('tee', 'Tee time', 'No sign-up', 'Golf starts around ' + e(T.times.Early) + (teesTxt ? ' · ' + teesTxt : '')));   // Dec 24: Prom
       else if (T.state === 'before') out.push(tile('tee', 'Tee time', 'Not open yet', 'Sign-up opens ' + e(T.opens || 'Wednesday')));
       else if (!opps.length && T.state === 'open' && window.teeSpotInfo && (function (I) {   // Dec 6: open spots for bye players
         if (!I) return false;
