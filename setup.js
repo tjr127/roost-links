@@ -506,6 +506,14 @@
     var r = window.assCalc ? assCalc(D()) : null; if (!r) return undefined;
     return { won: r.won, paid: r.paid, done: r.done, pts: r.pts, teams: r.teams, winners: r.winners, tb: r.tbUsed, left: r.left, tot: r.tot };
   }
+  // Dec 24: every bet of the night for Finish the night, the same money as Settle up: { net|team|sputt|h2h: { name: [won, paid] } }.
+  // Only once everybody is done and the ghost is spun for; else Earnings works it out from the posted rounds as before.
+  function moneyFinish() {
+    var R = newPage() && window.nightRows ? nightRows(D()) : null; if (!R || !R.done || R.ghost) return undefined;
+    var K = { 'low net': 'net', 'low putts': 'sputt', 'high putts': 'sputt', 'head-to-head': 'h2h' }, o = {};
+    R.games.forEach(function (g) { if (g.k === 'Garbage' || g.k === 'putts') return; var k = K[g.k] || 'team', m = o[k] = o[k] || {}; Object.keys(g.net).forEach(function (p) { var x = m[p] || [0, 0]; m[p] = [x[0] + g.won[p], x[1] + g.paid[p]]; }); });
+    return Object.keys(o).length ? o : undefined;
+  }
   // Dec 23: head-to-head result for Finish the night, in dollars.
   function h2hFinish() {
     var r = window.h2hBets ? h2hBets(D()) : null; if (!r) return undefined;
@@ -540,7 +548,7 @@
     }
     if (a === 'guestok') {
       var gn1 = document.getElementById('nwg').value.trim(), gh1 = document.getElementById('nwh').value.trim(), back = function (m) { note = m; noteErr = true; renderSetup(); var x = document.getElementById('nwg'); if (x) { x.value = gn1; document.getElementById('nwh').value = gh1; } };
-      if (!gn1) { back('Type his name.'); return; } if (!/^\d{1,2}$/.test(gh1)) { back('Type his handicap as a number.'); return; }
+      if (!gn1) { back('Type his name.'); return; } if (!/^\d{1,2}(\.\d)?$/.test(gh1) || Number(gh1) > 54) { back('Type his handicap as a number.'); return; }
       if (gn1.toLowerCase() === 'ghost' || ((D().entry || {}).players || []).some(function (p) { return p.name.toLowerCase() === gn1.toLowerCase(); })) { back('That name is taken.'); return; }
       post({ op: 'guest', name: gn1, hcp: Number(gh1) }, function (err, j) {
         if (err) { back(err.message); return; }
@@ -600,7 +608,7 @@
       });
       return;
     }
-    if (k === 'finish') { if (!window.confirm || window.confirm('Finish the night? This saves the team result and posts tonight’s rounds to the Round Log.')) post({ op: 'finish', six: sixFinish(), ass: assFinish(), h2h: h2hFinish() }, function (err, j) { if (err) { note = err.message; noteErr = true; } else { note = 'Done. ' + j.posted + ' round' + (j.posted === 1 ? '' : 's') + ' posted' + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' already posted)' : '') + (j.teamSaved ? ', team result saved.' : '. No team result to save.'); noteErr = false; } renderSetup(); }); return; }
+    if (k === 'finish') { if (!window.confirm || window.confirm('Finish the night? This saves the team result and posts tonight’s rounds to the Round Log.')) post({ op: 'finish', six: sixFinish(), ass: assFinish(), h2h: h2hFinish(), money: moneyFinish() }, function (err, j) { if (err) { note = err.message; noteErr = true; } else { note = 'Done. ' + j.posted + ' round' + (j.posted === 1 ? '' : 's') + ' posted' + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' already posted)' : '') + (j.teamSaved ? ', team result saved.' : '. No team result to save.'); noteErr = false; } renderSetup(); }); return; }
     if (!S) return;
     var c = calc();
     if (k === 'back') { if (c.step === 0) { view = 'home'; } else S.step = c.step - 1; }

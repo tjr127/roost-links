@@ -136,7 +136,7 @@ function altHoles_(holesIn, teams, canon, curseOn) {
 function scrAgentHoles_(ss, holesIn, swings, names, lower, alias, curseOn) {
   try {
     var cfg = nightCfgNow_(ss);
-    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass') || !cfg.teams || !cfg.teams.length) return holesIn;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass' && cfg.fmt !== 'mix') || !cfg.teams || !cfg.teams.length) return holesIn;
     var canon = function (n) {
       var k = String(n || '').trim().toLowerCase(), r = lower.indexOf(k);
       if (r < 0 && alias[k]) r = lower.indexOf(alias[k]);
@@ -146,6 +146,15 @@ function scrAgentHoles_(ss, holesIn, swings, names, lower, alias, curseOn) {
       // Dec 5 (Ty): ASS = Alt Shot on holes 1-6, Scramble on 7-12, own ball (Shamble) on 13-18.
       var inR = function (a, b) { return (holesIn || []).filter(function (h) { var n = Number(h.hole); return n >= a && n <= b; }); };
       return altHoles_(inR(1, 6), cfg.teams, canon, curseOn).concat(scrHoles_(inR(7, 12), swings, cfg.teams, canon, curseOn), inR(13, 18));
+    }
+    if (cfg.fmt === 'mix') {
+      // Dec 24: Mix it up: each stretch by its own format (cfg.mix.segs). Shamble and own ball pass through.
+      var mixed = [];
+      ((cfg.mix || {}).segs || []).forEach(function (s) {
+        var hs = (holesIn || []).filter(function (h) { var n = Number(h.hole); return n >= s.from && n <= s.to; });
+        mixed = mixed.concat(s.fmt === 'alt' ? altHoles_(hs, cfg.teams, canon, curseOn) : s.fmt === 'scr' ? scrHoles_(hs, swings, cfg.teams, canon, curseOn) : hs);
+      });
+      return mixed;
     }
     return cfg.fmt === 'alt' ? altHoles_(holesIn, cfg.teams, canon, curseOn) : scrHoles_(holesIn, swings, cfg.teams, canon, curseOn);
   } catch (e) { console.error(e); return holesIn; }
@@ -196,8 +205,9 @@ function scrClearHcps_(t) { if (t.getMaxColumns() >= 32) t.getRange('AF8:AF25').
 function scrMates_(name, hole) {
   try {
     var cfg = nightCfgNow_();
-    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass')) return null;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass' && cfg.fmt !== 'mix')) return null;
     if (cfg.fmt === 'ass' && !(Number(hole) >= 1 && Number(hole) <= 12)) return null;
+    if (cfg.fmt === 'mix' && !((cfg.mix || {}).segs || []).some(function (s) { return (s.fmt === 'alt' || s.fmt === 'scr') && Number(hole) >= s.from && Number(hole) <= s.to; })) return null;
     for (var k = 0; k < (cfg.teams || []).length; k++) if (cfg.teams[k].indexOf(String(name)) >= 0) return cfg.teams[k];
   } catch (e) { console.error(e); }
   return null;

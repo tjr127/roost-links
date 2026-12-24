@@ -137,7 +137,7 @@
   function nightMoney(d, y) {
     var n = (d.cards || []).length, won = 0, paid = 0, parts = [], rows = [];
     if (!y || !(d.cards || []).some(function (c) { return c.name === y; })) return null;
-    function add(lab, w, pd) { if (!pd && !w) return; won += w; paid += pd; parts.push(lab); rows.push({ k: lab, net: w - pd }); }
+    function add(lab, w, pd) { if (!pd && !w) return; won += w; paid += pd; parts.push(lab); rows.push({ k: lab, net: w - pd, won: w, paid: pd }); }
     // Dec 23: bets over part of the round (cfg.over) and Mix it up come worked out from bets.js.
     var spn = window.spanBets ? spanBets(d) : {}, mxn = window.mixNight ? mixNight(d) : null;
     var bl = potOf(d, 'low');
@@ -179,7 +179,7 @@
   // Dec 23: the same numbers for everybody, game by game, for Settle up (bets.js). done = everyone has finished; ghost = still to be spun for.
   window.nightRows = function (d) {
     var by = {}, games = [];
-    (d.cards || []).forEach(function (c) { var m = nightMoney(d, c.name); ((m && m.rows) || []).forEach(function (r) { if (!by[r.k]) { by[r.k] = { k: r.k, net: {} }; games.push(by[r.k]); } by[r.k].net[c.name] = (by[r.k].net[c.name] || 0) + r.net; }); });
+    (d.cards || []).forEach(function (c) { var m = nightMoney(d, c.name); ((m && m.rows) || []).forEach(function (r) { if (!by[r.k]) { by[r.k] = { k: r.k, net: {}, won: {}, paid: {} }; games.push(by[r.k]); } var B = by[r.k]; B.net[c.name] = (B.net[c.name] || 0) + r.net; B.won[c.name] = (B.won[c.name] || 0) + r.won; B.paid[c.name] = (B.paid[c.name] || 0) + r.paid; }); });
     return { done: allFin(d) || !!d.posted, ghost: potOf(d, 'team') > 0 && ghostPending(d), games: games };
   };
   // Dec 23: a bet over part of the round, or as several: where the one being played stands; at the end, what you made on all of them.

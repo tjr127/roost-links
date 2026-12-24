@@ -92,12 +92,15 @@
       // pots and the tie rule come from that setup, and there's no putting pot.
       var cas = x.type === 'Casual', cfg = cas ? (b.team && b.team.cfg) : null;
       if (cas && !cfg) return;
+      // Dec 24: a casual night finished in the new setup brings its money along, bet by bet, the same as Settle up. Then nothing is worked out here.
+      var M = cas && b.team && b.team.money, put = M ? function () {} : add, miss = function () { if (!M) noTeam.push(x); };
+      if (M) ['net', 'team', 'sputt', 'h2h'].forEach(function (g) { Object.keys(M[g] || {}).forEach(function (p) { add(x.night, x.label, g, p, Number(M[g][p][0]) || 0, Number(M[g][p][1]) || 0); }); });
       var buyNet = cas ? Number((cfg.pots || {}).low) || 0 : BUY.net, buyTeam = cas ? Number((cfg.pots || {}).team) || 0 : BUY.team;
       var tbKeys = cas ? ((cfg.tie || {}).team === 'split' ? [] : (cfg.tb || []).filter(function (k) { return (k === 'net' && !oneBallFmt(cfg.fmt)) || k === 'putts'; })) : ['net', 'putts'];
       // low net
       var nets = f.filter(function (r) { return num(r.net) !== null; }), low = Math.min.apply(null, nets.map(function (r) { return num(r.net); }));
       var nw = nets.filter(function (r) { return num(r.net) === low; }).map(function (r) { return r.player; });
-      if (buyNet) names.forEach(function (p) { add(x.night, x.label, 'net', p, nw.indexOf(p) >= 0 ? buyNet * n / nw.length : 0, buyNet); });
+      if (buyNet) names.forEach(function (p) { put(x.night, x.label, 'net', p, nw.indexOf(p) >= 0 ? buyNet * n / nw.length : 0, buyNet); });
       var nm = NM[x.night] = { type: x.type, net: nw.length ? { low: low, winners: nw, pot: buyNet * n, each: buyNet && nw.length ? buyNet * n / nw.length : 0 } : null };
       // team game
       var tm = (b && b.team) || TEAM_FIX[x.night];
@@ -105,13 +108,13 @@
       else if (cas && cfg.sides === 'six') {
         // Dec 5 (Ty): Six-six-six: three six-hole bets; the result was saved at Finish the night (won / paid a man).
         var sx = tm && tm.six;
-        if (sx && sx.won) (cfg.six || []).forEach(function (p) { add(x.night, x.label, 'team', p, Number(sx.won[p]) || 0, Number(sx.paid) || buyTeam * 3); });
-        else noTeam.push(x);
+        if (sx && sx.won) (cfg.six || []).forEach(function (p) { put(x.night, x.label, 'team', p, Number(sx.won[p]) || 0, Number(sx.paid) || buyTeam * 3); });
+        else miss();
       } else if (cas && cfg.fmt === 'ass') {
         // Dec 5 (Ty): ASS: most points takes the pot; the result was saved at Finish the night (won / paid a man).
         var as = tm && tm.ass;
-        if (as && as.won) [].concat.apply([], cfg.teams || []).forEach(function (p) { add(x.night, x.label, 'team', p, Number(as.won[p]) || 0, Number(as.paid) || buyTeam); });
-        else noTeam.push(x);
+        if (as && as.won) [].concat.apply([], cfg.teams || []).forEach(function (p) { put(x.night, x.label, 'team', p, Number(as.won[p]) || 0, Number(as.paid) || buyTeam); });
+        else miss();
       } else if (tm && tm.teams && tm.teams.length) {
         var sc = tm.teams.map(function (t) { return num(t.score); }).filter(function (v) { return v !== null; }), low = tm.game && window.teamLowWins ? window.teamLowWins(tm.game, tm.scoring) : tm.lowWins !== false, best = low ? Math.min.apply(null, sc) : Math.max.apply(null, sc);
         var top = tm.teams.filter(function (t) { return num(t.score) === best; });
@@ -123,11 +126,11 @@
           var m = Math.min.apply(null, v); top = top.filter(function (t, i) { return v[i] === m; });
         });
         var share = {}; top.forEach(function (t) { var ps = String(t.players).split('/').map(function (p) { return p.trim(); }); ps.forEach(function (p) { share[p] = (share[p] || 0) + buyTeam * n / top.length / ps.length; }); });
-        names.forEach(function (p) { add(x.night, x.label, 'team', p, share[p] || 0, buyTeam); });
+        names.forEach(function (p) { put(x.night, x.label, 'team', p, share[p] || 0, buyTeam); });
         nm.team = { game: tm.game || '', scoring: tm.scoring || '', score: best, teams: top.map(function (t) { return String(t.players).split('/').map(function (p) { return p.trim(); }); }), pot: buyTeam * n, share: share };
-      } else noTeam.push(x);
+      } else miss();
       // Dec 23 (Ty): head-to-heads on a casual night; the result was saved at Finish the night (won / lost per man).
-      if (cas && cfg.h2h && b.team.h2h && b.team.h2h.won) names.forEach(function (p) { add(x.night, x.label, 'h2h', p, Number(b.team.h2h.won[p]) || 0, Number((b.team.h2h.lost || {})[p]) || 0); });
+      if (cas && cfg.h2h && b.team.h2h && b.team.h2h.won) names.forEach(function (p) { put(x.night, x.label, 'h2h', p, Number(b.team.h2h.won[p]) || 0, Number((b.team.h2h.lost || {})[p]) || 0); });
       // Dec 4 (Ty): putting side bets on a casual night (low putts / high putts, $ a man each from the setup).
       // Finished rounds only, a tie splits, no carryover; Scramble / Alt Shot: team putts, the winning team splits it.
       if (cas) ['lputt', 'hputt'].forEach(function (k) {
@@ -141,7 +144,7 @@
         var vs = units.map(function (u) { return num(u.r.putts); }), bv = (k === 'hputt' ? Math.max : Math.min).apply(null, vs);
         var win = units.filter(function (u) { return num(u.r.putts) === bv; }), sh = {};
         win.forEach(function (u) { u.who.forEach(function (p) { sh[p] = (sh[p] || 0) + buy * n / win.length / u.who.length; }); });
-        names.forEach(function (p) { add(x.night, x.label, 'sputt', p, sh[p] || 0, buy); });
+        names.forEach(function (p) { put(x.night, x.label, 'sputt', p, sh[p] || 0, buy); });
       });
       // nightly putting pot
       var pf = f.filter(function (r) { return num(r.putts) !== null; });

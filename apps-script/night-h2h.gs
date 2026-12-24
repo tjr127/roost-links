@@ -1,13 +1,8 @@
 // ===================================================================
-// Head-to-heads on a casual night (Dec 23, 2026). NOT LIVE YET: only the TEST app uses it (testapp/build.mjs copies this file as it is).
-// Mix it up and bets over part of the round: nightMix_ and nightOver_ below. Also needed on the server for 'mix' (besides allowing the fmt, pairs only,
-//   up to 12 men, no Team Game blocks and no counting for handicaps, all as for 'ass'): scrAgentHoles_ and scrMates_ by cfg.mix.segs instead of the fixed sixes.
-// To go live: paste into the web app, then in night-setup.gs apiNight_ 'save', before the cfg is stored:
-//     var h2h = nightH2h_(c.h2h, players, fmt, nine, (nightCfgNow_(ss) || {}).h2h);
-//     if (h2h && h2h.error) return { ok: false, error: h2h.error };      ...and after it:  if (h2h) cfg.h2h = h2h;
-//     var mix = nightMix_(c.mix, fmt, nine, teams); (same with .error)  if (mix) cfg.mix = mix;    cfg.over = nightOver_(c.over, nine);
-//   nightFinish_: keep b.h2h ({ won, paid }) in the night's snapshot, and save a snapshot when head-to-heads are the only game.
-//   getBoardData: d.nightH2h = true;   (turns the switch on in the app)
+// Casual-night bets from the app's Night setup (Dec 23-24, 2026): head-to-heads, Mix it up, bets over part of the round, + Guest,
+// and the money saved at Finish the night. The TEST app uses this same file (testapp/build.mjs copies it as it is).
+// Used by night-setup.gs (apiNight_, nightFinish_) and scramble.gs (scrAgentHoles_, scrMates_).
+// getBoardData: d.nightH2h = true; d.nightGuest = true;   (the switches for the app; take the first away to go back to the old setup)
 // ===================================================================
 /** Checks the app's head-to-head setup. null = none, { error } = say so, else what gets stored. prev = the stored one (keeps the ghost's draw). */
 function nightH2h_(h, players, fmt, nine, prev) {
@@ -52,4 +47,38 @@ function nightOver_(o, nine) {
   var out = {}; if (String(nine) !== '18') return out;
   ['team', 'low', 'lputt', 'hputt'].forEach(function (k) { if (['front', 'back', 'nassau', 'six1', 'six2', 'six3', 'sixes'].indexOf((o || {})[k]) >= 0) out[k] = o[k]; });
   return out;
+}
+/** Finish the night: { net|team|sputt|h2h: { player: [won, paid] } } from the app, numbers only, players on Tonight only. null = nothing usable. */
+function nightMoney_(m, t) {
+  if (!m || typeof m !== 'object') return null;
+  var names = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String), out = {}, any = false;
+  ['net', 'team', 'sputt', 'h2h'].forEach(function (k) {
+    if (!m[k] || typeof m[k] !== 'object') return;
+    var o = {}; names.forEach(function (p) { var v = m[k][p]; if (!Array.isArray(v)) return; var z = v.slice(0, 2).map(function (x) { return Math.max(0, Math.min(5000, Math.round((Number(x) || 0) * 100) / 100)); }); if (z[0] || z[1]) { o[p] = [z[0], z[1] || 0]; any = true; } });
+    out[k] = o;
+  });
+  return any ? out : null;
+}
+/** op 'guest' { name, hcp }: a guest on the Players tab (first empty row: Guest, Active, Long tees, Manual index). One who is already there
+ *  but switched off is switched back on with the new index. Row 'Guest' (one-time visitors) is left alone. Called with the lock held. */
+function nightGuest_(ss, b) {
+  var name = String(b.name || '').replace(/\s+/g, ' ').trim(), ix = Number(b.hcp);
+  if (!/^[A-Za-z][A-Za-z .'\-]{0,13}$/.test(name)) return { ok: false, error: 'Use letters only, 14 at most.' };
+  if (/^(ghost|guest)$/i.test(name)) return { ok: false, error: 'That name is taken.' };
+  if (b.hcp === '' || b.hcp === null || isNaN(ix) || ix < -10 || ix > 54) return { ok: false, error: 'Type his handicap as a number, 0 to 54.' };
+  ix = Math.round(ix * 10) / 10;
+  var sh = ss.getSheetByName('Players'), v = sh.getRange('A2:I40').getDisplayValues(), at = -1, free = -1;
+  v.forEach(function (r, i) { var n = String(r[0]).trim(); if (n.toLowerCase() === name.toLowerCase()) at = i; if (!n && free < 0) free = i; });
+  if (at >= 0 && v[at][2] === 'TRUE') return { ok: false, error: v[at][0] + ' is already on the list.' };
+  if (at >= 0 && v[at][1] !== 'Guest') return { ok: false, error: v[at][0] + ' is a league member who is switched off on the Players tab.' };
+  if (at < 0 && free < 0) return { ok: false, error: 'The Players tab is full.' };
+  var row = (at >= 0 ? at : free) + 2;
+  if (at >= 0) name = v[at][0];
+  sh.getRange(row, 1, 1, 6).setValues([[name, 'Guest', true, (at >= 0 && v[at][3]) || 'Long', 'Manual', ix]]);
+  // G:I (rounds, calculated, handicap index) are formulas; an empty row further down may not have them yet.
+  if (!sh.getRange(row, 9).getFormula() && row > 2) sh.getRange(row - 1, 7, 1, 3).copyTo(sh.getRange(row, 7, 1, 3), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false);
+  SpreadsheetApp.flush();
+  var got = sh.getRange(row, 9).getDisplayValue();
+  try { supabaseSync(); } catch (e) { console.error('guest sync: ' + e); }   // the live scores need him in Supabase too
+  return { ok: true, player: { name: name, guest: true }, hcp: { name: name, index: got === '' ? String(ix) : got, ch: '' } };
 }

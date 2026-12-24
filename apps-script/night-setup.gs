@@ -65,6 +65,7 @@ function apiNight_(b) {
         return { ok: true, night: null };
       }
       if (/^ghost(Ready|Spin|Undo|On|Off)$/.test(String(b.op))) return ghostOp_(ss, b, user);   // Dec 7: On / Off = league-night ghost
+      if (b.op === 'guest') return nightGuest_(ss, b);   // Dec 24: + Guest in the app
       if (b.op !== 'save') return { ok: false, error: 'Unknown night request' };
       var c = b.cfg || {};
       var players = (b.players || []).map(function (x) { return String(x).trim(); }).filter(String);
@@ -72,14 +73,15 @@ function apiNight_(b) {
       if (players.length < 2) return { ok: false, error: 'Pick at least 2 players.' };
       if (players.length > 16) return { ok: false, error: 'Tonight holds 16 players at most.' };
       if (!(t.getRange('B1').getValue() instanceof Date)) return { ok: false, error: 'Tonight has no date yet. Set the date and course on the Tonight tab first.' };
-      var fmt = ['own', 'sha', 'scr', 'alt', 'ass'].indexOf(c.fmt) >= 0 ? c.fmt : 'own';
+      var fmt = ['own', 'sha', 'scr', 'alt', 'ass', 'mix'].indexOf(c.fmt) >= 0 ? c.fmt : 'own';
       // Dec 4 (Ty): a team slot can hold the ghost ('Ghost'), a stand-in that fills an odd group (ghost-player.md).
       var teams = (b.teams || []).map(function (tm) { return (tm || []).map(String).filter(function (x) { return x === GHOST_ || players.indexOf(x) >= 0; }).slice(0, 4); })
-        .filter(function (tm) { return tm.length; }).slice(0, 5);
+        .filter(function (tm) { return tm.length; }).slice(0, 6);
+      if (teams.length > 5 && fmt !== 'mix') return { ok: false, error: 'The Team Game tab holds 5 teams. Make the teams bigger.' };   // Mix it up works from the scorecards (bets.js)
       var gT = -1, gN = 0;
       teams.forEach(function (tm, k) { tm.forEach(function (x) { if (x === GHOST_) { gN++; gT = k; } }); });
       if (gN > 1) return { ok: false, error: 'One ghost a night.' };
-      if (gN && (fmt === 'scr' || fmt === 'alt' || fmt === 'ass')) return { ok: false, error: 'The ghost only works when everyone plays his own ball (own ball or Shamble).' };
+      if (gN && (fmt === 'scr' || fmt === 'alt' || fmt === 'ass' || fmt === 'mix')) return { ok: false, error: 'The ghost only works when everyone plays his own ball (own ball or Shamble).' };
       if (gN && teams.length < 2) return { ok: false, error: 'The ghost needs at least 2 teams.' };
       // Dec 5 (Ty): Six-six-six = 4 players, own ball, 18 holes; partners swap every six holes (six.js in the app works
       // it out from the scorecards). c.six = the order A, B, C, D. No Team Game slots are used.
@@ -101,7 +103,7 @@ function apiNight_(b) {
         if ([4, 6, 8].indexOf(players.length) < 0) return { ok: false, error: 'ASS needs 4, 6 or 8 players.' };
         if (teams.some(function (tm) { return tm.length !== 2; }) || teams.length * 2 !== players.length) return { ok: false, error: 'ASS needs everyone in pairs.' };
       }
-      var game = sides === 'none' ? '' : (fmt === 'scr' || fmt === 'alt' || fmt === 'ass') ? 'Min' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
+      var game = sides === 'none' ? '' : (fmt === 'scr' || fmt === 'alt' || fmt === 'ass' || fmt === 'mix') ? 'Min' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
 
       var cur = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
       var hasScores = t.getRange('E10:V25').getDisplayValues().some(function (r) { return r.some(function (x) { return x !== ''; }); });
@@ -115,6 +117,12 @@ function apiNight_(b) {
       if (six && nine !== '18') return { ok: false, error: 'Six-six-six needs 18 holes.' };
       if (fmt === 'ass' && nine !== '18') return { ok: false, error: 'ASS needs 18 holes.' };
       if (hasScores && (!same || nine !== nineNow)) return { ok: false, error: 'Scores are already in for tonight, so the players and holes can\'t change. Clear tonight\'s scores first.' };
+      // Dec 24: head-to-heads, Mix it up and bets over part of the round (night-h2h.gs). Checked before anything is written.
+      var prevCfg = nightCfgNow_(ss), h2h = nightH2h_(c.h2h, players, fmt, nine, prevCfg && prevCfg.h2h);
+      if (h2h && h2h.error) return { ok: false, error: h2h.error };
+      var mix = nightMix_(c.mix, fmt, nine, teams);
+      if (mix && mix.error) return { ok: false, error: mix.error };
+      if (mix && teams.length * 2 !== players.length) return { ok: false, error: 'Mix it up needs everyone in pairs.' };
       if (!same) {
         var col = []; for (var i = 0; i < 16; i++) col.push([players[i] || '']);
         t.getRange('A10:A25').setValues(col);
@@ -123,16 +131,16 @@ function apiNight_(b) {
       t.getRange('B7').setValue('Casual');
 
       var hcp = c.hcp === 'gross' ? 'gross' : 'net';
-      var allow = hcp === 'gross' ? 0 : (fmt === 'scr' || fmt === 'alt' || fmt === 'ass') ? 1 : nightNum_(c.allow, 0, 1, 1);
+      var allow = hcp === 'gross' ? 0 : (fmt === 'scr' || fmt === 'alt' || fmt === 'ass' || fmt === 'mix') ? 1 : nightNum_(c.allow, 0, 1, 1);
       if (allow === 1) t.getRange('B8').clearContent(); else t.getRange('B8').setValue(allow);
       // Scramble, net: every teammate plays off the team handicap (scramble.gs). Anything else: no override.
       var thc = null;
       if ((fmt === 'scr' || fmt === 'alt') && hcp === 'net') thc = scrWriteHcps_(t, teams, fmt === 'alt'); else scrClearHcps_(t);
 
-      var stable = c.count === 'stable' && fmt !== 'scr' && fmt !== 'alt' && fmt !== 'ass' && !six;
+      var stable = c.count === 'stable' && fmt !== 'scr' && fmt !== 'alt' && fmt !== 'ass' && fmt !== 'mix' && !six;
       tg.getRange('B1').setValue(stable ? 'Stableford' : 'Net');
       tg.getRange('B2').setValue('Total');
-      if (game) tg.getRange('B3').setValue(game); else tg.getRange('B3').clearContent();
+      if (game && !mix) tg.getRange('B3').setValue(game); else tg.getRange('B3').clearContent();
       // Ghost: drawn now (the start of the round) from the players who aren't on the ghost's team. A save that keeps the
       // ghost on the same team keeps the same draw. His name goes in the ghost's slot on Team Game, so the sheet counts
       // his round for both teams.
@@ -147,7 +155,7 @@ function apiNight_(b) {
         else ghost = { team: gT, when: 'start', name: elig[Math.floor(Math.random() * elig.length)], at: new Date().toISOString(), by: user.name };
       }
       NIGHT_TEAM_ROWS_.forEach(function (row, k) {
-        var tm = (teams[k] || []).map(function (x) { return x === GHOST_ ? (ghost && ghost.name ? ghost.name : '') : x; }), v = [];
+        var tm = (mix ? [] : teams[k] || []).map(function (x) { return x === GHOST_ ? (ghost && ghost.name ? ghost.name : '') : x; }), v = [];
         for (var j = 0; j < 4; j++) v.push([tm[j] || '']);
         tg.getRange(row, 2, 4, 1).setValues(v);
       });
@@ -166,7 +174,10 @@ function apiNight_(b) {
       if (thc) cfg.thc = thc;
       if (ghost) cfg.ghost = ghost;
       if (six) cfg.six = six;
-      if (fmt === 'ass') cfg.sha = nightNum_(c.sha, 0.5, 1, 0.85);   // shamble % for holes 13-18
+      if (h2h) cfg.h2h = h2h;
+      if (mix) cfg.mix = mix;
+      cfg.over = nightOver_(c.over, nine);
+      if (fmt === 'ass' || mix) cfg.sha = nightNum_(c.sha, 0.5, 1, 0.85);   // shamble % for holes 13-18
       apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
       SpreadsheetApp.flush();
       return { ok: true, night: cfg };
@@ -181,14 +192,17 @@ function nightFinish_(ss, b) {
   var t = ss.getSheetByName('Tonight'), d = t.getRange('B1').getValue();
   var key = Utilities.formatDate(d, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
   var saved = false;
-  var tm = cfg.sides === 'six' || cfg.fmt === 'ass' ? null : faTeams_();
+  // Dec 24: every bet of the night as the app's Settle up has it, { game: { player: [won, paid] } }. Earnings uses it as it is.
+  var money = nightMoney_(b && b.money, t), h2 = cfg.h2h && b && b.h2h && b.h2h.won ? b.h2h : null;
+  var withMoney = function (s) { if (money) s.money = money; if (h2) s.h2h = { won: h2.won, lost: h2.lost || {}, list: (h2.list || []).slice(0, 12) }; s.cfg = cfg; return s; };
+  var tm = cfg.sides === 'six' || cfg.fmt === 'ass' || cfg.fmt === 'mix' ? null : faTeams_();
   // Dec 5 (Ty): Six-six-six has no Team Game teams; the app works out each six (six.js) and sends the result:
   // b.six = { won: { name: $ }, paid: $ a man, segs: [{ pairs, tot, res, win, stake }] }. Kept with the setup for Earnings.
   if (cfg.sides === 'six') {
     var sx = b && b.six, won = {}, okSix = sx && sx.won && typeof sx.won === 'object';
     if (okSix) (cfg.six || []).forEach(function (p) { won[p] = Math.max(0, Number(sx.won[p]) || 0); });
     if (okSix) {
-      teamSnapSave_(ss, key, { game: 'Six-six-six (' + cfg.game + ')', scoring: cfg.hcp === 'gross' ? 'Gross' : 'Net', six: { won: won, paid: Number(sx.paid) || 0, segs: (sx.segs || []).slice(0, 3) }, teams: [], cfg: cfg });
+      teamSnapSave_(ss, key, withMoney({ game: 'Six-six-six (' + cfg.game + ')', scoring: cfg.hcp === 'gross' ? 'Gross' : 'Net', six: { won: won, paid: Number(sx.paid) || 0, segs: (sx.segs || []).slice(0, 3) }, teams: [], cfg: cfg }));
       saved = true;
     }
   } else if (cfg.fmt === 'ass') {
@@ -199,7 +213,8 @@ function nightFinish_(ss, b) {
       teamSnapSave_(ss, key, { game: 'ASS', scoring: cfg.hcp === 'gross' ? 'Gross' : 'Net', ass: { won: aw, paid: Number(as.paid) || 0, pts: (as.pts || []).slice(0, 4), teams: cfg.teams, winners: as.winners || [], tb: as.tb || null, left: as.left || null, done: !!as.done }, teams: [], cfg: cfg });
       saved = true;
     }
-  } else if (tm && tm.snap) { tm.snap.cfg = cfg; teamSnapSave_(ss, key, tm.snap); saved = true; }
+  } else if (tm && tm.snap) { teamSnapSave_(ss, key, withMoney(tm.snap)); saved = true; }
+  else if (money || h2) { teamSnapSave_(ss, key, withMoney({ game: cfg.fmt === 'mix' ? 'Mix it up' : '', scoring: cfg.hcp === 'gross' ? 'Gross' : 'Net', teams: [] })); saved = true; }
   var posted = nightPost_(ss, cfg.fmt === 'own');
   return { ok: true, night: cfg, teamSaved: saved, posted: posted.posted, skipped: posted.skipped };
 }

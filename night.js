@@ -7,7 +7,7 @@
  *   Mix it up: cfg.fmt 'mix', cfg.mix = { segs: [{ fmt, game, w, from, to }], tie, tie2, pay }. ASS is its one-tap preset.
  */
 (function () {
-  var GH = 'Ghost', MAXT = 6, S = null;
+  var GH = 'Ghost', MAXT = 5, S = null;   // the Team Game tab holds 5 teams; Mix it up isn't on it and takes 6 pairs
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function D() { return window.data || {}; }
   function num(v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); }
@@ -55,7 +55,7 @@
   function splits() {
     if (S.fmt === 'tri') { var m = S.men.length, q = Math.ceil(m / 3), z = []; for (var w = 0; w < q && m > 4; w++) z.push(w < q - (q * 3 - m) ? 3 : 2); return z.length ? [z] : []; }   // threes, and twos when he's a man or two short
     var n = S.men.length + (S.ghost !== 'no' && ghOK() ? 1 : 0), o = [], lo = n === 3 && S.fmt === 'own' ? 1 : 2, hi = S.fmt === 'alt' || isMix() ? 2 : 4;
-    for (var k = Math.min(MAXT, Math.floor(n / lo)); k >= 2; k--) { var a = []; for (var i = 0; i < k; i++) a.push(Math.floor(n / k) + (i < n % k ? 1 : 0)); if (a.every(function (x) { return x >= lo && x <= hi; })) o.push(a); }
+    for (var k = Math.min(S.fmt === 'mix' ? 6 : MAXT, Math.floor(n / lo)); k >= 2; k--) { var a = []; for (var i = 0; i < k; i++) a.push(Math.floor(n / k) + (i < n % k ? 1 : 0)); if (a.every(function (x) { return x >= lo && x <= hi; })) o.push(a); }
     return o;
   }
   function splitName(a) { var c = {}; a.forEach(function (x) { c[x] = (c[x] || 0) + 1; }); return Object.keys(c).sort(function (x, y) { return y - x; }).map(function (s) { return c[s] + (c[s] > 1 ? ' teams' : ' team') + ' of ' + s; }).join(', '); }
@@ -189,7 +189,7 @@
       var n = S.men.length, lock = scoresIn();
       return (lock ? '<div class="su-warn">Scores are already in for tonight, so the players can’t change here.</div>' : '') + '<div class="nw-count"><b>' + n + '</b><span>playing<small>12 at most</small></span></div>' +
         '<div class="su-chips nw-chips">' + roster().map(function (p) { var on = S.men.indexOf(p.name) >= 0; return '<button type="button" class="su-pill' + (on ? ' on' : '') + '" data-ns="man:' + e(p.name) + '" aria-pressed="' + on + '"' + (lock || (!on && n >= 12) ? ' disabled' : '') + '>' + (on ? '<i aria-hidden="true">✓</i>' : '') + e(p.name) + '</button>'; }).join('') + (D().nightGuest && !lock ? '<button type="button" class="su-pill nw-add" data-ns="guest">+ Guest</button>' : '') + '</div>' +
-        (S.addG ? '<div class="card nw-guest"><label for="nwg">Guest’s name</label><input id="nwg" maxlength="14" autocomplete="off"><label for="nwh">Handicap for 18 holes</label><input id="nwh" inputmode="numeric" maxlength="2" placeholder="12"><div class="su-row2"><button type="button" class="su-btn2" data-ns="guestno">Cancel</button><button type="button" class="su-btn2 am" data-ns="guestok">Add him</button></div></div>' : '') +
+        (S.addG ? '<div class="card nw-guest"><label for="nwg">Guest’s name</label><input id="nwg" maxlength="14" autocomplete="off"><label for="nwh">His handicap index</label><input id="nwh" inputmode="decimal" maxlength="4" placeholder="12.4"><div class="su-row2"><button type="button" class="su-btn2" data-ns="guestno">Cancel</button><button type="button" class="su-btn2 am" data-ns="guestok">Add him</button></div></div>' : '') +
         (ghShow() ? '<div class="card nw-ghost"><b>\ud83d\udc7b ' + (n % 2 ? n + ' guys. Add a ghost?' : 'Ghost player') + '</b><small>He fills the empty spot in the team game. One man’s round counts twice, and he doesn’t pay in.</small><div class="nw-g">' + opt('gh:no', 'No ghost', '', S.ghost === 'no') + opt('gh:start', 'Draw him at the start', '', S.ghost === 'start') + opt('gh:end', 'Spin the wheel at the end', '', S.ghost === 'end') + '</div></div>' : n >= 4 ? '<button type="button" class="su-link" data-ns="anyg">\ud83d\udc7b Use a ghost anyway</button>' : '');
     },
     game: function () {
