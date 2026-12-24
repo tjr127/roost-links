@@ -84,7 +84,7 @@
       if (tab === 'adminbbb') { x = window.bbbAdminInfo && bbbAdminInfo(); return x && x.on ? ['$' + x.pot + ' pot', true] : ['Off']; }
       if (tab === 'adminctp') { x = window.ctpInfo && ctpInfo(); return x && x.on ? [x.hole ? 'On hole ' + x.hole : 'Running', true] : ['Off']; }
       if (tab === 'adminproducer') { x = window.prodInfo && prodInfo(); return !x ? [''] : x.waiting ? [x.waiting + ' waiting', true] : [x.booth ? 'Listening' : 'Booth is off']; }
-      if (tab === 'admininterview') { x = window.ivInfo && ivInfo(); return !x ? [''] : x.live ? [x.player + ' is on', true] : [!x.booth ? 'Booth is off' : x.mic ? 'Ready' : 'No mic']; }
+      if (tab === 'admininterview') { x = window.ivInfo && ivInfo(); return !x ? [''] : x.live ? [x.player + ' is on', true] : x.bio ? ['Check ' + x.bio + '\'s bio', true] : [!x.booth ? 'Booth is off' : x.mic ? 'Ready' : 'No mic']; }
       if (tab === 'admintv') { x = now(); return [x ? x.tvName : '']; }
       if (tab === 'adminself') { var pl = ((d.entry || {}).players || []).filter(function (p) { return !p.admin; }), on = pl.filter(function (p) { return !!d.entry.on[p.name]; }).length; return !pl.length ? [''] : [on ? on + ' of ' + pl.length : 'Off']; }
       if (tab === 'adminhio') return [(window.hioStatus ? String(hioStatus()) : '').split(' \u00b7 ')[0]];

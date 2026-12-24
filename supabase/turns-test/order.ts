@@ -110,5 +110,6 @@ export function booth(s: State, rows: Row[], now: number, b: any) {
   if (b.done) act(s, rows, now, { op: "done", name: String(b.done.name), hole: b.done.hole });
   if (b.shot) { const h = Number(b.shot.hole); const v = view(s, rows, now); if (v.hole === h && s.orders[h]) s.locks[h] = true; }
   if (b.stop) { s.stop = { note: String(b.stop).slice(0, 160), at: now }; }
+  if (TVS.includes(b.tv)) s.tv = b.tv;   // Dec 23: the scoreboard buttons on the booth panel
   if (typeof b.right === "boolean") { s.watch.n++; if (b.right) s.watch.ok++; }
 }
