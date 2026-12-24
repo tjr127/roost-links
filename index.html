@@ -232,7 +232,7 @@
 <link rel="stylesheet" href="app.css?v=261">
 <link rel="stylesheet" href="theme.css?v=276">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=247"></script>
+<script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
 <script src="bets.js?v=276"></script>
@@ -2166,7 +2166,7 @@ function teamAllHtml(td, o) {
   var hint = anyPl ? '<div class="tall-hint">Tap a team to see each player.</div>' : '';
   out = out.indexOf('@@ALLBTN@@') >= 0 ? out.replace('@@ALLBTN@@', allBtn).replace('@@HINT@@', hint) : (allBtn ? '<div class="tall-9 solo">' + allBtn + '</div>' + hint : '') + out;
   var thruN = 0; td.teams.forEach(function (t) { var n = (t.team || []).filter(function (v) { return tdNum(v) !== null; }).length; if (n > thruN) thruN = n; });
-  var stand = '<div class="tall-ts"><div class="tall-sh">Standings' + (thruN ? (thruN >= td.holes.length ? ' · final' : ' · thru ' + thruN) : '') + '</div>' + tots + '</div>';
+  var stand = '<div class="tall-ts"><div class="tall-sh">Standings' + (td.run ? (td.run.label ? ' so far · ' + esc(td.run.label.toLowerCase()) : '') : thruN ? (thruN >= td.holes.length ? ' · final' : ' · thru ' + thruN) : '') + '</div>' + tots + '</div>';
   return '<div class="card tall-c">' + stand + out +
     '<div class="tall-k">' + (teamMarks || td.teams.some(function (t) { return teamAll.exp[t.name]; }) ? '<span><i class="gs b1 k2"></i>birdie</span><span><i class="gs e2 k2"></i>eagle</span><span><i class="gs g1 k2"></i>bogey</span><span><i class="gs g2 k2"></i>double+</span>' : '') + '<span><i class="k best"></i>best on hole</span>' + (td.game === 'Money Ball' && td.teams.some(function (t) { return teamAll.exp[t.name]; }) ? '<span><i class="mb-k"></i>money ball (counts double)</span>' : '') + (anyPl && data && data.night && data.roundType === 'Casual' && data.night.fmt === 'sha' && td.game === 'Min' ? '<span><i class="cnt-k"></i>counted for the team</span>' : '') + '</div></div>';
 }
@@ -2438,7 +2438,7 @@ function renderTeams(d) {
     html = '<div class="card tlb">' + o.list.map(function (t) {
       var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
       var th = tThru(t), h = tHcp(t), g = r && th ? tdGapText(r) : '';
-      var right = th ? '<span class="score" data-fx="t|' + esc(t.name) + '">' + scoreOf(t) + '</span><small>thru ' + th + '</small>'
+      var right = th ? '<span class="score" data-fx="t|' + esc(t.name) + '">' + scoreOf(t) + '</span><small>' + (td.run ? esc(td.run.label) : 'thru ' + th) + '</small>'
         : '<small>Not started</small>';
       return '<div class="tlb-row tap' + (r && r.place === 1 && th ? ' first' : '') + (open ? ' open' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         '<span class="tlb-pl">' + (r && th ? esc(tdPlaceText(r).replace(/(st|nd|rd|th)$/, '')) : '<i></i>') + '</span>' +
@@ -2446,7 +2446,7 @@ function renderTeams(d) {
         '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
     }).join('') + '</div>';
   }
-  listEl.innerHTML = thead + cnt + allBtn + html + ghostCard(d) + (anyOpen && !(nc && (nc.fmt === 'sha' || oneBallFmt(nc.fmt))) ? teamLegend(td.game) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
+  listEl.innerHTML = thead + cnt + allBtn + html + ghostCard(d) + (anyOpen && !(nc && (nc.fmt === 'sha' || oneBallFmt(nc.fmt))) ? teamLegend(td.game, td.run) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
   teamJust = '';
   var tb = document.getElementById('tallbtn'); if (tb) tb.addEventListener('click', function () { teamAll.open = !teamAll.open; renderTeams(data); });
   var tp = document.getElementById('tallpl'); if (tp) tp.addEventListener('click', function () { var on = tp.getAttribute('data-all') === '1'; td.teams.forEach(function (t) { teamAll.exp[t.name] = on; }); renderTeams(data); });
@@ -2469,7 +2469,8 @@ document.addEventListener('click', function (ev) {
   store('teamView', b.getAttribute('data-tv')); teamSel = ''; store('team', '');
   if (data) renderTeams(data);
 });
-function teamLegend(game) {
+function teamLegend(game, run) {
+  if (run) return '<div class="tleg"><b>So far:</b> the first man\u2019s net goes in the hundreds. With two men in, the low goes in the hundreds and the high in the tens. The third man finishes the number. A hole moves up once every team has its next man in.</div>';
   return '<div class="tleg"><span class="sw use"></span> counts for the team' +
     (/Vegas|Daytona/.test(game) ? ' · <b>L</b> low, <b>H</b> high' + (game === '3 Man Vegas' ? ', <b>M</b> middle' : '') : '') +
     (game === 'Daytona' ? ' · <b>Flipped</b>: nobody made net par, so high goes first' : '') +
@@ -2567,7 +2568,7 @@ function teamDetailHtml(td, t, o, thru, inline) {
       ptCell = '<td class="n">' + (pAll && done ? pS : '') + '</td>';
     }
     return '<tr><td class="n hn">' + h.hole + '</td><td class="n par">' + esc(h.par) + '</td>' + cells +
-      '<td class="n tv">' + esc(tdVal(game, teamV)) + (u && u.tag ? '<div class="ttag' + (u.tag === 'Flipped' ? ' flip' : '') + '">' + esc(u.tag) + '</div>' : '') + '</td>' +
+      '<td class="n tv">' + esc(tdVal(game, teamV)) + (td.run && td.run.men[x.i] < 3 && teamV !== '' ? '<div class="ttag">' + (td.run.men[x.i] === 1 ? '1 man' : '2 men') + '</div>' : u && u.tag ? '<div class="ttag' + (u.tag === 'Flipped' ? ' flip' : '') + '">' + esc(u.tag) + '</div>' : '') + '</td>' +
       ptCell + '<td class="n pos">' + (rr ? '<b>' + tdPlaceText(rr) + '</b><div>' + esc(tdGapText(rr)) + '</div>' : '') + '</td></tr>';
   }).join('');
   var ptot = t.players.map(function (p) {
@@ -3213,7 +3214,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=276"></script>
+<script src="tonight.js?v=277"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=265"></script>

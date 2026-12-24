@@ -288,7 +288,7 @@
   function ghostPending(d) { var g = window.ghostOf ? ghostOf(d) : null; return !!(g && g.when === 'end' && !g.name); }
   function teamResult(d) {
     var td = d.teamDetail, teams = (td && td.teams) || []; if (!teams.length || !window.tdOrder) return null;
-    if (ghostPending(d)) return null;
+    if (ghostPending(d) || td.run) return null;   // Dec 24: a 3 Man Vegas number still building has a leader, not a winner
     var r = tdOrder(td).rank, top = teams.filter(function (t) { return r[t.name] && r[t.name].place === 1; });
     if (!top.length) return null;
     // Ty, Nov 24: everyone on Tonight pays $5 once, even if the numbers put someone on two teams.

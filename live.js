@@ -232,7 +232,38 @@
       });
       t.total = !elig[k] ? '' : any ? String(game === 'Low Ball/Low Total' ? rnd(total, 2) : rnd(total, 6)) : '';
     });
+    vegasRun(d, by, num);
     td.liveSource = 'supabase';
+  }
+
+  // Dec 24 (Ty): 3 Man Vegas on a three-group league night (one man from each team in each group). The number builds as the
+  // groups come in: first man's net in the hundreds; second man in, low in the hundreds and high in the tens; the third man
+  // finishes it, and that is the usual low-middle-high. Every team is scored with the same number of men on a hole, so the
+  // totals always compare. Same rule as Vegas-Run in the booth (RoostCommentary-Panel.ps1): change both or neither.
+  function vegasRun(d, by, num) {
+    var td = d.teamDetail; td.run = null;
+    if (String(td.game) !== '3 Man Vegas' || String(td.scoring) !== 'Net' || d.roundType === 'Casual' || (d.cards || []).length < 9) return;
+    if (td.teams.length < 2 || !td.teams.every(function (t) { return (t.players || []).length === 3; })) return;
+    var played = function (n) { var m = by[n] || {}; return Object.keys(m).filter(function (k) { return m[k].gross !== null && m[k].gross !== undefined; }).length; };
+    var inn = td.teams.map(function (t) {   // per hole: the nets in, the man furthest round first
+      var ps = t.players.map(function (p, j) { return { p: p, j: j, n: played(p.name) }; }).sort(function (a, b) { return b.n - a.n || a.j - b.j; });
+      return td.holes.map(function (h, i) { return ps.map(function (x) { return num((x.p.scores || [])[i]); }).filter(function (v) { return v !== null; }); });
+    });
+    var men = td.holes.map(function (h, i) { return Math.min.apply(null, inn.map(function (t) { return t[i].length; })); });
+    if (men.every(function (k) { return k === 3; })) return;   // everyone is in: the usual numbers above are final
+    td.teams.forEach(function (t, k) {
+      var total = 0, any = false;
+      t.team = td.holes.map(function (h, i) {
+        var v = inn[k][i].slice(0, men[i]).sort(function (a, b) { return a - b; });
+        if (!v.length) return '';
+        var x = v.reduce(function (a, q, j) { return a + q * [100, 10, 1][j]; }, 0);
+        if (h.counted) { total += x; any = true; }
+        return String(x);
+      });
+      t.total = any ? String(total) : '';
+    });
+    var top = Math.max.apply(null, men), at = men.filter(function (k) { return k === top; }).length;
+    td.run = { men: men, label: !top ? '' : at === men.length ? top + ' of 3 men in' : ['First', 'Second', 'Third'][top - 1] + ' men thru ' + at };
   }
 
   function badge(on) {
