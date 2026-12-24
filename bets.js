@@ -22,6 +22,8 @@
     six1: [['Front 6', 1, 6]], six2: [['Middle 6', 7, 12]], six3: [['Back 6', 13, 18]], sixes: [['Front 6', 1, 6], ['Middle 6', 7, 12], ['Back 6', 13, 18]] };
   function spansOf(over, is18) { return is18 ? OVER[over] || OVER.all : OVER.all; }
   function share(amt, others) { return Math.max(1, Math.round(amt / Math.max(1, others))); }   // each man's part of the ghost's bet, whole dollars
+  // Both sides of a ghost match in words: man plays for the others' parts added up. bets: how many bets are in the match.
+  function ghostSay(man, part, others, bets) { return (bets > 1 ? 'On each of the ' + bets + ' bets, ' : '') + man + ' plays for $' + part * others + ', win or lose. The other ' + others + ' guys put in $' + part + ' each.'; }
   // Most one man can lose. men: how many are playing.
   function risk(h, men, is18) {
     var x = spansOf(h.over, is18).length, all = h.who === 'all', c = all ? men * (men - 1) / 2 : Math.ceil(men / 2), g = !all && men % 2 ? share(h.amt, men - 1) : 0;
@@ -69,7 +71,7 @@
         pay(a, s.cents);
         if (gho) others.forEach(function (p) { pay(p, -s.lead * part * 100); }); else pay(b, -s.cents);
       });
-      return { a: a, b: b, ghost: gho, part: part, rows: rows, spans: spans, done: spans.every(function (s) { return s.done; }),
+      return { a: a, b: b, ghost: gho, part: part, others: others.length, rows: rows, spans: spans, done: spans.every(function (s) { return s.done; }),
         strokes: gho ? 'Both use their own strokes' : mp ? (dif ? hi + ' gets ' + Math.abs(dif) : 'No strokes') : 'Full strokes for both', to: hi, n: Math.abs(dif) };
     });
     return { cfg: h, mp: mp, amt: amt, men: men, list: list, money: money, won: won, lost: lost, done: list.every(function (m) { return m.done; }), risk: risk({ over: h.over, who: h.who, amt: amt }, men.length, is18) };
@@ -252,7 +254,7 @@
     return '<div class="card hb-h"><b>' + (r.mp ? 'Match play' : 'Stableford') + '</b><span>' + '$' + r.amt + (k.bets > 1 ? ' on each of three bets: ' + e(ov.toLowerCase()) : ' a match' + (ov ? ', ' + e(ov.toLowerCase()) : '')) + '. ' + (r.mp ? 'Win a hole, go 1 up.' : 'Most points wins.') + (r.cfg.who === 'all' ? ' Everyone plays everyone.' : '') + '</span></div>' +
       L.map(function (w) {
         var m = w.m, key = m.a + '|' + m.b, O = !!open[key], st = m.rows.some(function (x) { return x.on; });
-        return '<div class="card hb-m' + (w.o ? '' : ' mine') + '"><div class="hb-v"><b>' + e(m.a) + '</b><i>v</i><b>' + (m.ghost ? '👻 Ghost' : e(m.b)) + '</b></div><div class="hb-k">' + e(m.strokes) + (m.ghost ? '. The others each cover $' + m.part + '.' : '') + '</div>' + m.spans.map(function (s) { return spanLine(m, s, y); }).join('') +
+        return '<div class="card hb-m' + (w.o ? '' : ' mine') + '"><div class="hb-v"><b>' + e(m.a) + '</b><i>v</i><b>' + (m.ghost ? '👻 Ghost' : e(m.b)) + '</b></div><div class="hb-k">' + e(m.strokes) + (m.ghost ? '. ' + e(ghostSay(m.a, m.part, m.others, m.spans.length)) : '') + '</div>' + m.spans.map(function (s) { return spanLine(m, s, y); }).join('') +
           (st ? '<button type="button" class="hb-o" data-hb="' + e(key) + '" aria-expanded="' + O + '">' + (O ? 'Hide the holes' : 'Hole by hole') + '</button>' + (O ? table(m, r.mp) : '') : '') + '</div>';
       }).join('');
   };
@@ -283,5 +285,5 @@
     k = t.getAttribute('data-hbpaid'); var pk = 'roostPaid:' + dayKey(window.data), p = {}; try { p = JSON.parse(ls(pk) || '{}') || {}; } catch (x) {}
     if (p[k]) delete p[k]; else p[k] = 1; ls(pk, JSON.stringify(p)); renderSettle();
   });
-  window.mixNight = mixNight; window.spanBets = spanBets; window.betsCount = betsCount; window.betsHalf = hf; window.h2hBets = h2hBets; window.h2hBetsOn = on; window.settleUp = settleUp; window.settleOn = hasMoney; window.betsPay = betsPay; window.betsRisk = risk; window.betsSpans = spansOf; window.betsShare = share;
+  window.mixNight = mixNight; window.spanBets = spanBets; window.betsCount = betsCount; window.betsHalf = hf; window.h2hBets = h2hBets; window.h2hBetsOn = on; window.settleUp = settleUp; window.settleOn = hasMoney; window.betsPay = betsPay; window.betsRisk = risk; window.betsSpans = spansOf; window.betsShare = share; window.betsGhostSay = ghostSay;
 })();

@@ -191,7 +191,7 @@
       return fine('Tap a name, then tap another to swap them.') + L.map(function (i) {
         var a = S.pairs[i], x = S.pairs[i + 1], dif = x ? ch0(x) - ch0(a) : 0, k = Math.abs(dif);
         return '<div class="card su-team"><div class="su-row2">' + name(a, 'sw:pairs:' + i, S.sel === i) + (x ? name(x, 'sw:pairs:' + (i + 1), S.sel === i + 1) : '<div class="su-pl gh"><b>\ud83d\udc7b Ghost</b></div>') + '</div>' +
-          fine(!x ? 'On every hole the ghost gets the score of one of the other guys, drawn at random when you save. Both use their own strokes. The others each cover $' + betsShare(b.amt, S.men.length - 1) + ' of it, win or lose.' : S.hcp === 'gross' ? 'No strokes tonight' : b.way !== 'match' ? 'Both get their full strokes' : dif ? e(dif > 0 ? x : a) + ' gets ' + k + (k === 1 ? ' stroke' : ' strokes') + ', on the hardest holes' : 'No strokes') + '</div>';
+          fine(!x ? 'On every hole the ghost gets the score of one of the other guys, drawn at random when you save. Both use their own strokes. ' + e(betsGhostSay(a, betsShare(b.amt, S.men.length - 1), S.men.length - 1, parts(b).length)) : S.hcp === 'gross' ? 'No strokes tonight' : b.way !== 'match' ? 'Both get their full strokes' : dif ? e(dif > 0 ? x : a) + ' gets ' + k + (k === 1 ? ' stroke' : ' strokes') + ', on the hardest holes' : 'No strokes') + '</div>';
       }).join('') + '<div class="su-row2"><button type="button" class="su-btn2" data-ns="close">Closest handicaps</button><button type="button" class="su-btn2" data-ns="mixup:pairs">Shuffle</button></div>' + est();
     },
     teams: function () {
