@@ -28,7 +28,7 @@ function apiGuestDraft_(req) {
   var cols = gbioCols_(b), got = {}, by = 'Claude';
   try { got = gbioClaude_(talk, name, cols, b.rows.map(function (r) { return r.name; })); }
   catch (e) { console.error('guest bio: ' + e); return { ok: false, error: 'Couldn\'t write the draft just now. What he said is saved, so try again in a minute.' }; }
-  return { ok: true, player: name, exists: !!gbioFind_(b, name), by: by,
+  return { ok: true, player: name, exists: !!gbioFind_(b, name), by: by, left: got._left || [],
     sections: cols.map(function (c) { return { key: c.key, label: c.label, text: gbioClean_(got[c.key]) }; }) };
 }
 
@@ -44,9 +44,12 @@ function gbioClaude_(talk, name, cols, others) {
     'He is a grown man, so whatever he says about himself as he is now (what he brags about, drinks, likes or does) goes in too, however crude, written as his own words: Says he ... ' +
     'The one exception: leave out completely, without a hint, any sexual story from his past in which he or anybody else was a child or a teenager, or was growing up, or could have been. ' +
     'Every other story he tells goes in, one line each, also the ones about his work or about other people. A story that fits no section goes in disasters. ' +
+    'Judge every part of an answer on its own: when he names two drinks or two habits, one you would rather not write down never takes the other with it. ' +
+    'If his own words are too strong for you, tell it in milder words that still make clear what he said; do not drop it. ' +
     'Before you answer, go through the GUEST lines one by one: everything he told about himself has to be somewhere in the bio, apart from that exception and what he wants left alone. ' +
     'If he asked for something to be left alone, put it in offlimits and nowhere else. ' +
-    'Reply with JSON only: {"sections":{"<key>":"<text>"}}';
+    'Anything he said about himself that you still did not put in goes in left, one short line each saying which answer it was, so the man who checks the bio can decide. An empty list if nothing was. ' +
+    'Reply with JSON only: {"sections":{"<key>":"<text>"},"left":["<line>"]}';
   var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
@@ -55,7 +58,7 @@ function gbioClaude_(talk, name, cols, others) {
   if (res.getResponseCode() !== 200) throw new Error('Claude ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   var t = (JSON.parse(res.getContentText()).content || []).map(function (c) { return c.text || ''; }).join(''), m = t.match(/\{[\s\S]*\}/);
   if (!m) throw new Error('no JSON');
-  var s = JSON.parse(m[0]).sections || {}, out = {};
+  var j = JSON.parse(m[0]), s = j.sections || {}, out = { _left: [].concat(j.left || []).map(function (x) { return gbioClean_(x, 200); }).filter(String).slice(0, 8) };
   cols.forEach(function (c) { var v = s[c.key]; if (v != null) out[c.key] = Array.isArray(v) ? v.join('\n') : String(v); });
   return out;
 }

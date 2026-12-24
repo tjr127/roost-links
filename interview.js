@@ -50,16 +50,16 @@
       '<div class="pin-hint">About 10 questions, just Scarlett and him. She tells him the booth will use his answers. Do it somewhere quiet, before he tees off: a shot in the round ends it. You check the bio before it saves.</div><div class="esw-msg" id="ivmsg" role="status"></div></div>';
   }
   // ---- The bio draft ----
-  function keep() { try { localStorage.setItem('ivBio', JSON.stringify({ id: rv.id, player: rv.player, exists: rv.exists, sections: rv.sections })); } catch (x) {} }
+  function keep() { try { localStorage.setItem('ivBio', JSON.stringify({ id: rv.id, player: rv.player, exists: rv.exists, sections: rv.sections, left: rv.left })); } catch (x) {} }
   function review(g) {
     if (rv && rv.id === g.id) return;
     rv = { id: g.id, player: cap(g.player), sections: null, busy: false, err: '' };
-    try { var k = JSON.parse(localStorage.getItem('ivBio') || 'null'); if (k && k.id === g.id) { rv.player = cap(k.player); rv.exists = k.exists; rv.sections = k.sections; } } catch (x) {}
+    try { var k = JSON.parse(localStorage.getItem('ivBio') || 'null'); if (k && k.id === g.id) { rv.player = cap(k.player); rv.exists = k.exists; rv.sections = k.sections; rv.left = k.left; } } catch (x) {}
     if (!rv.sections) makeDraft(g);
   }
   function makeDraft(g) {
     var a = user(), me = rv; me.busy = true; me.err = '';
-    RL.post({ action: 'guestdraft', token: a.token, player: g.player, turns: g.turns }).then(function (r) { me.sections = r.sections; me.exists = r.exists; if (rv === me) keep(); }, function (x) { me.err = x.message || 'Couldn\'t write the draft. Try again.'; })
+    RL.post({ action: 'guestdraft', token: a.token, player: g.player, turns: g.turns }).then(function (r) { me.sections = r.sections; me.exists = r.exists; me.left = r.left; if (rv === me) keep(); }, function (x) { me.err = x.message || 'Couldn\'t write the draft. Try again.'; })
       .then(function () { me.busy = false; view = ''; draw(); });
   }
   function saveBio() {
@@ -82,6 +82,7 @@
       (rv.busy ? '' : '<button type="button" class="en-save" data-iv="redraft">Try again</button><div class="iv-two"><button type="button" data-iv="later">Later</button><button type="button" data-iv="drop">Throw it away</button></div>') + '</div>' + said;
     var dis = rv.busy ? ' disabled' : '';
     return '<div class="card esw msg iv-rev"><div class="iv-who">Check his bio</div><p class="st-note">Names are the likeliest thing to be wrong. [?] marks the ones to check.' + (rv.exists ? ' <b>' + e(rv.player) + ' already has a bio, so this gets added to it.</b>' : '') + '</p>' +
+      (rv.left && rv.left.length ? '<div class="st-note"><b>Not in the draft.</b> Type it in below if you want it.<ul>' + rv.left.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul></div>' : '') +
       '<label class="msg-k" for="ivname">What the booth calls him</label><input id="ivname" class="msg-in" maxlength="24" autocomplete="off" value="' + e(rv.player) + '"' + dis + '>' +
       rv.sections.map(function (s, n) { var full = s.key === 'full'; return '<label class="msg-k" for="ivs' + n + '">' + e(s.label) + '</label>' + (full ? '<input id="ivs' + n + '" class="msg-in" data-ivs="' + n + '" maxlength="80" autocomplete="off" value="' + e(s.text) + '"' + dis + '>' :
         '<textarea id="ivs' + n + '" class="msg-in" data-ivs="' + n + '" maxlength="1500" rows="' + Math.min(8, Math.max(2, s.text.split('\n').length + Math.floor(s.text.length / 45))) + '"' + dis + '>' + e(s.text) + '</textarea>'); }).join('') +
