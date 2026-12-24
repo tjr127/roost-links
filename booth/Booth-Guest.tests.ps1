@@ -52,6 +52,8 @@ Is 'come back works' ($seen -join ',') 'name,life,crew,game,worst,rivals,brags,v
 $q = New-GuestRun; while ($q.Topic.key -ne 'likes') { [void](Guest-Advance $q) }; $p = Guest-Plan $q 'Can we come back to that?'; Is 'nothing in between: move on' "$($p.topic.key) $($p.later)" 'off False'
 Is 'crude' (Guest-Crude 'I was having oral sex with this girl') $true; Is 'not crude' (Guest-Crude 'Cocktails, a dickens of a slice, Essex, and the Middlesex club') $false
 $q = New-GuestRun; [void](Guest-Advance $q); [void](Guest-Advance $q); Is 'no follow-up on crude' (Guest-MayFollow $q ('one two three four five six seven eight nine ten eleven sex twelve')) $false
+$t9 = @(1..8 | ForEach-Object { Guest-Tmi }); Is 'eight different remarks' @($t9 | Select-Object -Unique).Count 8; Is 'then it starts over' ([bool](Guest-Tmi)) $true
+Is 'her remarks pass her own filter' @($GuestTmis | Where-Object { Guest-Crude $_ }).Count 0
 Is 'name out' (Guest-NoName 'A dean, Jimmy, so you keep them in line. Jim, what do you drink, jimmy?' 'jim') 'A dean, so you keep them in line. What do you drink?'
 Is 'name kept inside words' (Guest-NoName 'Is it a Jimson weed, or do you know Jim Beam?' 'jim') 'Is it a Jimson weed, or do you know Jim Beam?'
 Is 'name rule' ((Guest-Order @{mode='next';topic=(Guest-Topic 'game')} $false 4) -match 'does not use his name') $false
