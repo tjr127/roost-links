@@ -155,7 +155,7 @@
     else if (asm && bt > 0 && y in asm.won) add('ASS', asm.won[y] || 0, asm.paid);
     else if (bt > 0 && teams.length && (d.teams || []).length) {
       var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0];
-      if (tr) add('team', (mine && tr.winners.indexOf(mine) >= 0 ? tr.share : 0) + ghostShare(d, tr, y), bt);
+      if (tr) add('team', (mine && tr.winners.indexOf(mine) >= 0 ? tr.each(mine) : 0) + ghostShare(d, tr, y), bt);
     }
     ['lputt', 'hputt'].forEach(function (k) { if (spn[k]) { add(k === 'hputt' ? 'high putts' : 'low putts', spn[k].won[y] || 0, spn[k].paid); return; } var r = sideResult(d, k); if (r) add(r.hi ? 'high putts' : 'low putts', r.share[y] || 0, r.buy); });
     // Dec 23: head-to-heads on a casual night (bets.js): what his wins brought in and his losses cost.
@@ -282,7 +282,7 @@
   // Ghost player (Dec 4): if the ghost's team wins, the drawn player gets the ghost's share on top of his own.
   function ghostShare(d, tr, y) {
     var g = window.ghostOf ? ghostOf(d) : null; if (!g || g.name !== y || !tr) return 0;   // Dec 7: league nights too
-    return tr.winners.some(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); }) ? tr.share : 0;
+    var gt = tr.winners.filter(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); })[0]; return gt ? tr.each(gt) : 0;
   }
   // Dec 7 (Ty): a ghost still to be spun for = no team winner yet (his team has no score until the wheel lands).
   function ghostPending(d) { var g = window.ghostOf ? ghostOf(d) : null; return !!(g && g.when === 'end' && !g.name); }
@@ -302,8 +302,9 @@
       var best = Math.min.apply(null, v); vals = { label: k[1], list: top.map(function (t, i) { return { t: t, v: v[i] }; }) };
       top = top.filter(function (t, i) { return v[i] === best; }); how = k[1];
     });
-    var size = top.length ? (top[0].players || []).length : 1;
-    return { winners: top, how: how, vals: vals, pot: pot, share: pot / top.length / Math.max(1, size), tiedTop: Object.keys(r).filter(function (n) { return r[n].place === 1; }).length };
+    // Dec 24: tied teams split the pot evenly, then each splits its part by its own size (a three can tie a two).
+    var each = function (t) { return pot / top.length / Math.max(1, (t.players || []).length); };
+    return { winners: top, how: how, vals: vals, pot: pot, share: top.length ? each(top[0]) : 0, each: each, even: top.every(function (t) { return each(t) === each(top[0]); }), tiedTop: Object.keys(r).filter(function (n) { return r[n].place === 1; }).length };
   }
   function teamNames(t) { return (t.players || []).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; }).join(' & '); }
 
@@ -432,12 +433,12 @@
         if (tr) {
           var iWon = tr.winners.indexOf(mine) >= 0, tbNote = tr.how ? 'Won on ' + tr.how + ' tiebreak' : '', gs = ghostShare(d, tr, y);
           if (gs) tbNote = (tbNote ? tbNote + ' · ' : '') + '+' + money(gs) + ' as the \ud83d\udc7b ghost';
-          if (iWon) out.push(tile('team', 'Team game', '1st · won ' + money(tr.share + gs), (tbNote ? tbNote + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game) + (tr.winners.length > 1 ? ' · split' : ''), 'win'));
+          if (iWon) out.push(tile('team', 'Team game', '1st · won ' + money(tr.each(mine) + gs), (tbNote ? tbNote + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game) + (tr.winners.length > 1 ? ' · split' : ''), 'win'));
           else {
             var lostTb = r && r.place === 1 && tr.how;
             out.push(tile('team', 'Team game', lostTb ? 'T1 · lost tiebreak' : (r ? e(tdPlaceText(r)) : '–') + ' of ' + teams.length,
               gs ? 'But you won ' + money(gs) + ' as the \ud83d\udc7b ghost for ' + e(teamNames(tr.winners.filter(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); })[0])) :
-              tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + ' won ' + money(tr.share) + ' each' + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), gs ? 'win' : lostTb ? 'loss' : ''));
+              tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + (tr.even ? ' won ' + money(tr.share) + ' each' : ' split ' + money(tr.pot)) + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), gs ? 'win' : lostTb ? 'loss' : ''));
           }
         } else if (!done && window.tdSkinsState && tdSkinsState(td) && tdSkinsState(td).next) {
           // Dec 4 (Ty): Team Skins during the round: the hole being decided and what it's worth, then your team's skins.
