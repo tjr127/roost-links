@@ -13,10 +13,10 @@ const TEES: [string, string, number, number, number[]][] = [   // tee, color, ra
   ["Long", "Green", 74.3, 137, [425, 351, 157, 420, 382, 502, 426, 159, 526, 375, 194, 456, 517, 391, 465, 195, 398, 522]],
   ["Medium", "White", 71.4, 129, [411, 329, 146, 383, 325, 449, 386, 137, 483, 351, 165, 414, 489, 356, 395, 180, 375, 480]],
   ["Short", "Yellow", 67.5, 120, [353, 286, 108, 351, 315, 423, 375, 91, 432, 296, 108, 373, 413, 276, 343, 147, 340, 412]]];
-const MEDIUM = ["Donnie", "Sunderman", "Walty", "Nick", "Chad"], SHORT = ["Tom"];   // the Players tab; Chad is a guess until Ty has his tees
+const MEDIUM = ["Donnie", "Sunderman", "Walty", "Nick"], SHORT = ["Tom", "Chad"];   // the Players tab (Ty, Dec 24: Chad on the short tees with Tom)
 const GROUPS = [["Jeff", "Clint", "Walty", "Nick"], ["Ty", "Mike", "KOB", "Tom"], ["Donnie", "Sunderman", "Ryan", "Chad"]];   // made up: Ty sets the real ones the week before
 const teeOf = (n: string) => TEES.find((t) => t[0] === (SHORT.includes(n) ? "Short" : MEDIUM.includes(n) ? "Medium" : "Long"))!;
-const idx = (men: Man[], n: string) => men.find((m) => m.name === n)?.index ?? 12;   // Chad isn't on the Players tab yet
+const idx = (men: Man[], n: string) => men.find((m) => m.name === n)?.index ?? 12;
 export const nine = (r: S): number[] => (r.prom.back ? [10, 11, 12, 13, 14, 15, 16, 17, 18] : [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const pts = (net: number, par: number) => Math.max(0, Math.min(5, 2 - (net - par)));
 /** Course handicap for these nine holes: half the 18-hole one. */
