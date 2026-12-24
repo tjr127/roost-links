@@ -304,15 +304,14 @@
     return '<div class="su-sub">' + h('How a match is won') + '<div class="su-row2">' + opt('hway:match', 'Match play', 'Hole by hole', x.way === 'match') + opt('hway:stable', 'Stableford', 'Points, like league night', x.way === 'stable') + '</div>' +
       '<div class="su-fine">' + (c.gross ? 'No strokes tonight.' : x.way === 'match' ? 'The higher handicap gets the full difference, on the hardest holes.' : 'Everybody gets his full strokes.') + '</div>' +
       h('Who plays whom') + '<div class="su-row2">' + opt('hwho:pairs', 'Pick the pairs', c.realN % 2 ? 'The odd man plays a ghost' : 'You set them on the last step', x.who === 'pairs') + opt('hwho:all', 'Everyone v everyone', few ? '3 to 5 players' : c.realN * (c.realN - 1) / 2 + ' matches', x.who === 'all', few) + '</div>' +
-      (S.nine === '18' ? h('Over which holes') + OVERS.map(function (r) { return '<div class="su-row' + r.length + '">' + r.map(function (o) { return opt('hover:' + o[0], o[1], o[2] || '', x.over === o[0]); }).join('') + '</div>'; }).join('') : '') + h2hMoney(c) + '</div>';
+      (S.nine === '18' ? h('Over which holes') + OVERS.map(function (r) { return '<div class="su-row' + r.length + ' su-over">' + r.map(function (o) { return opt('hover:' + o[0], o[1], o[2] || '', x.over === o[0]); }).join('') + '</div>'; }).join('') : '') + h2hMoney(c) + '</div>';
   }
   // The amount, each bet in it and the total, so a "$5" that is really $15 shows as $15.
   function h2hMoney(c) {
     var x = c.h2h, sp = window.betsSpans ? betsSpans(x.over, S.nine === '18') : [['']], r = x.risk, many = sp.length > 1;
     return '<div class="card su-money"><div class="su-mrow"><div class="su-mtop"><span><b>Head-to-head</b><small>The loser pays the winner</small></span>' + stepper('h2h', x.amt, many ? 'each bet' : 'a match') + '</div>' +
       (many ? '<div class="su-parts">' + sp.map(function (s) { return '<div><span>' + e(s[0]) + '</span><span>$' + x.amt + '</span></div>'; }).join('') + '<div class="t"><b>Total for a match</b><b>$' + x.amt * sp.length + '</b></div></div>' : '') +
-      '<div class="su-tie"><span>All square:</span>' + pill('x', 'No money', true) + '</div>' +
-      (r ? '<div class="su-fine">' + r.matches + (r.matches === 1 ? ' match' : ' matches') + (r.each > 1 ? ', ' + r.each + ' for each man' : '') + '. Most you can lose is $' + r.most + '.</div>' : '') + '</div></div>';
+      (r ? '<div class="su-fine">' + r.matches + (r.matches === 1 ? ' match' : ' matches') + (r.each > 1 ? ', ' + r.each + ' for each man' : '') + '. Most you can lose is $' + r.most + '. If a match ends all square, no money changes hands.</div>' : '') + '</div></div>';
   }
   function scrPairs(c) {
     var x = c.h2h, L = [], hp = x.hp;

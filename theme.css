@@ -2483,3 +2483,4 @@ b.up { color: var(--win); } b.dn { color: var(--loss, #F28B7C); }
 .hb-p { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 8px; } .hb-p > span { flex: 1; min-width: 0; } .hb-p span b { display: block; font-size: 16px; } .hb-p small { font-size: 14px; color: var(--muted); }
 .hb-c { font: 700 22px var(--num); color: var(--amber); } .hb-c.ok { color: var(--win); }
 .hb-a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .hb-a small { display: block; font-size: 14px; line-height: 1.45; color: var(--muted); } .hb-a small b { font-weight: 600; white-space: nowrap; } .hb-a > b { font: 700 18px var(--num); flex: none; white-space: nowrap; }
+.su-over.su-row3 .su-opt { padding-left: 8px; padding-right: 8px; } .su-over.su-row3 .su-opt b { white-space: nowrap; font-size: 14px; } .su-over.su-row3 .su-opt .su-tick { display: none; }

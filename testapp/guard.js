@@ -125,7 +125,7 @@
     var M = window.MadeUp && MadeUp.state(), bt = document.getElementById('testbtns');
     var bh = !M ? '<button type="button" data-mu="start">Try a casual night</button>' : (!M.set ? '<button type="button" data-mu="setup">Set it up</button>' : M.thru < M.holes ? '<button type="button" data-mu="play">Play a hole</button><button type="button" data-mu="all">Finish</button>' : '') + (M.thru ? '<button type="button" data-mu="fresh">New scores</button>' : '') + '<button type="button" data-mu="stop">Quit</button>';
     if (bt && bt.innerHTML !== bh) bt.innerHTML = bh;   // only when it changed, so a tap is never lost
-    if (M) { el.className = 'tb-on'; el.children[1].textContent = 'Made-up night, ' + (!M.set ? 'not set up yet' : !M.thru ? 'on the first tee' : M.thru < M.holes ? 'thru ' + M.thru : 'finished') + '. Nothing is saved.'; return; }
+    if (M) { el.className = 'tb-on'; el.children[1].textContent = 'Made-up night, ' + (!M.set ? 'not set up' : !M.thru ? 'on the first tee' : M.thru < M.holes ? 'thru ' + M.thru : 'finished'); return; }
     el.className = 'tb-' + state;
     el.children[1].textContent = state === 'on' ? 'Practice night. Nothing is saved.' : state === 'off' ? 'No practice night on. Showing the real league, view only.' : state === 'down' ? 'Can\'t reach the test server.' + (view && view.on ? ' Scores may be old.' : '') : 'Loading the practice night…';
   }
