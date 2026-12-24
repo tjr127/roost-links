@@ -23,13 +23,25 @@ function apiGuestDraft_(req) {
   if (!user || !user.admin) return { ok: false, code: 'auth', error: 'Only Ty can do this. Sign in again if you\'re Ty.' };
   var name = gbioClean_(req.player, 24), b = bioRead_(gbioBook_());
   if (!b) return { ok: false, error: 'The Commentary Bios tab is missing.' };
-  var talk = (req.turns || []).slice(0, 60).map(function (t) { return (t.who === req.player ? 'GUEST: ' : 'SCARLETT: ') + gbioClean_(t.text, 3000).replace(/\n/g, ' '); }).join('\n');
-  if (!name || talk.indexOf('GUEST: ') < 0) return { ok: false, error: 'He didn\'t say anything to make a bio from.' };
+  var said = [], talk = (req.turns || []).slice(0, 60).map(function (t) {
+    var x = gbioClean_(t.text, 3000).replace(/\n/g, ' ');
+    return t.who === req.player ? 'GUEST ' + said.push(x) + ': ' + x : 'SCARLETT: ' + x;
+  }).join('\n');
+  if (!name || !said.length) return { ok: false, error: 'He didn\'t say anything to make a bio from.' };
   var cols = gbioCols_(b), got = {}, by = 'Claude';
   try { got = gbioClaude_(talk, name, cols, b.rows.map(function (r) { return r.name; })); }
   catch (e) { console.error('guest bio: ' + e); return { ok: false, error: 'Couldn\'t write the draft just now. What he said is saved, so try again in a minute.' }; }
-  return { ok: true, player: name, exists: !!gbioFind_(b, name), by: by, left: got._left || [],
+  return { ok: true, player: name, exists: !!gbioFind_(b, name), by: by, left: gbioLeft_(said, got),
     sections: cols.map(function (c) { return { key: c.key, label: c.label, text: gbioClean_(got[c.key]) }; }) };
+}
+
+/** His answers that are in no section, in his own words, so Ty can decide. Counted here: the writer once dropped an answer and said it had not. */
+function gbioLeft_(said, got) {
+  return said.filter(function (x, i) {
+    var u = [].concat((got._used || {})[i + 1] || []).map(String);
+    if (u.indexOf('none') >= 0 || u.indexOf('exception') >= 0) return false;
+    return !u.some(function (k) { return k.charAt(0) !== '_' && gbioClean_(got[k]); });
+  }).map(function (x) { return x.length > 200 ? x.slice(0, 197) + '...' : x; });
 }
 
 function gbioClaude_(talk, name, cols, others) {
@@ -48,8 +60,9 @@ function gbioClaude_(talk, name, cols, others) {
     'If his own words are too strong for you, tell it in milder words that still make clear what he said; do not drop it. ' +
     'Before you answer, go through the GUEST lines one by one: everything he told about himself has to be somewhere in the bio, apart from that exception and what he wants left alone. ' +
     'If he asked for something to be left alone, put it in offlimits and nowhere else. ' +
-    'Anything he said about himself that you still did not put in goes in left, one short line each saying which answer it was, so the man who checks the bio can decide. An empty list if nothing was. ' +
-    'Reply with JSON only: {"sections":{"<key>":"<text>"},"left":["<line>"]}';
+    'Then account for every GUEST line by its number in used: the keys of the sections it went into, or "none" if it holds no fact about him (he did not know, or asked to come back to it), ' +
+    'or "exception" for a story the exception keeps out, or "left" if you did not put it in. ' +
+    'Reply with JSON only: {"sections":{"<key>":"<text>"},"used":{"1":["<key>"],"2":["none"]}}';
   var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
@@ -58,7 +71,7 @@ function gbioClaude_(talk, name, cols, others) {
   if (res.getResponseCode() !== 200) throw new Error('Claude ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   var t = (JSON.parse(res.getContentText()).content || []).map(function (c) { return c.text || ''; }).join(''), m = t.match(/\{[\s\S]*\}/);
   if (!m) throw new Error('no JSON');
-  var j = JSON.parse(m[0]), s = j.sections || {}, out = { _left: [].concat(j.left || []).map(function (x) { return gbioClean_(x, 200); }).filter(String).slice(0, 8) };
+  var j = JSON.parse(m[0]), s = j.sections || {}, out = { _used: j.used || {} };
   cols.forEach(function (c) { var v = s[c.key]; if (v != null) out[c.key] = Array.isArray(v) ? v.join('\n') : String(v); });
   return out;
 }
