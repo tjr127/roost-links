@@ -73,7 +73,7 @@
   }
   function makeDraft(g) {
     var a = user(), me = rv; me.busy = true; me.err = '';
-    RL.post({ action: 'guestdraft', token: a.token, player: g.player, about: g.topic || '', turns: g.turns }).then(function (r) { me.sections = r.sections; me.exists = r.exists; me.left = r.left; if (rv === me) keep(); }, function (x) { me.err = x.message || 'Couldn\'t write the draft. Try again.'; })
+    RL.post({ action: 'guestdraft', token: a.token, player: g.player, about: g.topic || '', turns: g.turns }, { ms: 100000, tries: 1 }).then(function (r) { me.sections = r.sections; me.exists = r.exists; me.left = r.left; if (rv === me) keep(); }, function (x) { me.err = x.message || 'Couldn\'t write the draft. Try again.'; })
       .then(function () { me.busy = false; view = ''; draw(); });
   }
   function saveBio() {
@@ -96,7 +96,7 @@
       (rv.busy ? '' : '<button type="button" class="en-save" data-iv="redraft">Try again</button><div class="iv-two"><button type="button" data-iv="later">Later</button><button type="button" data-iv="drop">Throw it away</button></div>') + '</div>' + said;
     var dis = rv.busy ? ' disabled' : '';
     return '<div class="card esw msg iv-rev"><div class="iv-who">' + (rv.about ? 'More on ' + e(rv.player) + ', from ' + e(rv.by) : 'Check his bio') + '</div><p class="st-note">Names are the likeliest thing to be wrong. [?] marks the ones to check.' + (rv.about ? ' <b>This gets added under what\'s already in ' + e(rv.player) + '\'s bio.</b>' : rv.exists ? ' <b>' + e(rv.player) + ' already has a bio, so this gets added to it.</b>' : '') + '</p>' +
-      (rv.left && rv.left.length ? '<div class="st-note"><b>Not in the draft.</b> Type it in below if you want it.<ul>' + rv.left.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (rv.left && rv.left.length ? '<div class="st-note"><b>' + rv.left.length + (rv.left.length === 1 ? ' answer isn\'t' : ' answers aren\'t') + ' in the draft.</b> Too private, or not sure where to put it. Type it in below if you want it.<ul>' + rv.left.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul></div>' : '') +
       (rv.about ? '' : '<label class="msg-k" for="ivname">What the booth calls him</label><input id="ivname" class="msg-in" maxlength="24" autocomplete="off" value="' + e(rv.player) + '"' + dis + '>') +
       rv.sections.map(function (s, n) { var full = s.key === 'full'; return '<label class="msg-k" for="ivs' + n + '">' + e(s.label) + '</label>' + (full ? '<input id="ivs' + n + '" class="msg-in" data-ivs="' + n + '" maxlength="80" autocomplete="off" value="' + e(s.text) + '"' + dis + '>' :
         '<textarea id="ivs' + n + '" class="msg-in" data-ivs="' + n + '" maxlength="1500" rows="' + Math.min(8, Math.max(2, s.text.split('\n').length + Math.floor(s.text.length / 45))) + '"' + dis + '>' + e(s.text) + '</textarea>'); }).join('') +

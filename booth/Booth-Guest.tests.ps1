@@ -42,7 +42,7 @@ Is 'follow-ups capped' $f 4
 Is 'asked with follow-ups' $r.Asked 14
 $r = New-GuestRun; [void](Guest-Advance $r); $p = Guest-Plan $r $long; Is 'no follow-up on the name' "$($p.mode) $($p.topic.key) $($r.Asked)" 'next life 1'
 Guest-Commit $r $p; $p = Guest-Plan $r $long; Is 'plan a follow-up' "$($p.mode) $($p.topic.key)" 'follow life'; Guest-Commit $r $p; Is 'then move on' (Guest-Plan $r $long).topic.key 'crew'
-foreach ($t in 'Boy, can we come back to that one at the end? Let me think about it','Skip that one.','Ask me later.','Let me think about that','Can you get back to me on that? Go back to it later, save that for the end') { Is "later: $t" (Guest-WantsLater $t) $true }
+foreach ($t in 'Boy, can we come back to that one at the end? Let me think about it','Ask me later.','Let me think about that','Can you get back to me on that? Go back to it later, save that for the end') { Is "later: $t" (Guest-WantsLater $t) $true }
 foreach ($t in 'I went back to that course twice','I come back to Hershey every year.','He never let me forget it','We skipped school') { Is "not later: $t" (Guest-WantsLater $t) $false }
 Is 'thinking out loud waits' (Guest-Unfinished 'Boy. Let me think about that.') $true
 Is 'Jim, word for word' (Guest-Unfinished 'Boy, can we come back to that one at the end? Let me think about it') $false
@@ -81,5 +81,26 @@ Is 'about: she has his bio' ($j.prompt -match 'WHAT THE BOOTH HAS ON Benny: Bio 
 Is 'about: neither of them is in the others' ($j.prompt -match 'The others: KOB\.') $true
 Start-Guest @{ player = 'Jim'; topic = ''; questions = 10 }; $j = $S.Jobs.Dequeue(); Is 'new guest as before' "$($j.about)|$($j.prompt -match 'A NEW GUEST, Jim\.')" '|True'
 $script:GuestAbout = ''; Is 'new guest: topics as before' (New-GuestRun).Queue[0] 'name'
+# Dec 25 review: real answers from Benny, Cole and Lily
+foreach ($t in 'Just skip that one. Skip that one. Don''t want to beat myself. Bar''s low','What does that mean? Like you''re 60. You say skip it. Skip','Let me think. This is a hard question. Skip. That''s too deep.','Pass.') { Is "skip: $t" (Guest-WantsSkip $t) $true }
+foreach ($t in 'We skipped school','I pass the ball a lot','Can we skip that and come back to it later?') { Is "not skip: $t" (Guest-WantsSkip $t) $false }
+foreach ($t in 'What does that mean?','Huh? What do you mean?','What was the last question?','Sorry, say that again?') { Is "lost: $t" (Guest-Lost $t) $true }
+foreach ($t in 'What does that mean? Laugh it off','What does that mean? Do you have time to talk about? No','I like music. I don''t remember the last question you asked','That is what it means to me') { Is "not lost: $t" (Guest-Lost $t) $false }
+foreach ($t in 'Yes. Let me think real quick.','Let me think. This is a hard question.','Let me think for a second') { Is "still thinking: $t" (Guest-Unfinished $t) $true }
+foreach ($t in 'Say you''re a student. I go to St. Joe''s University.','I do online school.','Student at St. Joe''s University; lives in dorm','She is a senior in high school') { Is "student: $t" (Guest-IsYoung $t) $true }
+foreach ($t in 'I work at Gettysburg College, and I am a dean of student affairs there','I had a student come up to me','I went to Penn State','I sell insurance') { Is "not a student: $t" (Guest-IsYoung $t) $false }
+$r = New-GuestRun; while ($r.Topic.key -ne 'rivals') { [void](Guest-Advance $r) }
+$p = Guest-Plan $r 'Just skip that one.'; Is 'skip drops it' "$($p.mode) $($p.topic.key) $($p.pass) $($p.later)" 'next brags True False'; Guest-Commit $r $p; Is 'and never comes back' ($r.Queue -join ',') 'vices,likes,off'
+$q0 = $r.Asked; $p = Guest-Plan $r 'What does that mean?'; Is 'lost: asked another way' "$($p.mode) $($p.topic.key)" 'reword brags'; Guest-Commit $r $p; Is 'counted' $r.Asked ($q0 + 1); Is 'only once' (Guest-Plan $r 'What does that mean?').mode 'next'
+$r = New-GuestRun; while ($r.Topic.key -ne 'worst') { [void](Guest-Advance $r) }
+Is 'short story gets a follow-up' (Guest-MayFollow $r 'His roommate steals his socks.') $true; Is 'no idea gets none' (Guest-MayFollow $r 'I really do not, I don''t know') $false; Is 'one word gets none' (Guest-MayFollow $r 'Laughed.') $false
+$script:GuestYoung = $true; Is 'student: no drinks' ((Guest-Topic 'vices').ask -match 'glass|drink') $false; Is 'student: order' ((Guest-Order @{mode='next';topic=(Guest-Topic 'vices')} $false 1) -match 'nothing about alcohol') $true
+$script:GuestYoung = $false; Is 'grown man: as before' ((Guest-Topic 'vices').about -match 'drink') $true
+Is 'echo cut' (Guest-NoEcho 'Fidgeting and a twitching leg, so the poor chair never gets a moment''s peace. Now, what does he brag about most?' 'He doesn''t stop fidgeting and twitching his leg') 'What does he brag about most?'
+Is 'own remark stays' (Guest-NoEcho 'I would have left him there. What does he brag about?' 'He fell in the lake') 'I would have left him there. What does he brag about?'
+$Bios = @{ Cole = [pscustomobject]@{ disasters = "Kiss cam at a basketball game with Lily while both families were in the stands; the room laughed`nLily says it was worse"; brags = 'Maintains a 4.0 GPA at St. Joe''s'; vices = ''; game = 'Trusts his 60-degree wedge most; driving makes him wince' } }
+$sl = @(Guest-SideLines 'Cole' 'Lily'); Is 'side: her own words are out' (@($sl | Where-Object { $_ -match 'says' }).Count) 0
+Is 'side: first story' ((Guest-SidePick $sl 'I met him at school') -match '^Kiss cam') $true
+Is 'side: not one she told already' ((Guest-SidePick $sl 'Well, that kiss cam experience at the basketball game was horrible') -match 'Kiss cam') $false
 if ((Get-Content "$PSScriptRoot/Booth-Guest.ps1" -Raw) -match '[^\x00-\x7F]') { $script:bad++; 'FAIL not ASCII' }
 "$($script:n) checks, $($script:bad) failed"; if ($script:bad) { exit 1 }
