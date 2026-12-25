@@ -65,5 +65,21 @@ Is 'name kept inside words' (Guest-NoName 'Is it a Jimson weed, or do you know J
 Is 'name rule' ((Guest-Order @{mode='next';topic=(Guest-Topic 'game')} $false 4) -match 'does not use his name') $false
 Is 'all of it' ((Guest-Order @{mode='next';topic=(Guest-Topic 'life')} $false 1) -match 'ALL of these') $true
 $r.Queue.Clear(); Is 'then goodbye' (Guest-Plan $r '').mode 'bye'
+# Dec 25: somebody who knows a player
+$script:GuestAbout = 'Benny'; $r = New-GuestRun; $seen = @(); $txt = ''
+while ($t = Guest-Advance $r) { $seen += $t.key; $txt += "$($t.about) $($t.ask) $($t.again) " }
+Is 'about: order' ($seen -join ',') 'tie,real,story,side,golf,habits,brags,needle,good,off'
+Is 'about: no hole left for the name' ($txt -match '\{') $false
+Is 'about: every question ends in a question or asks' (@(Guest-List | Where-Object { -not (Guest-Asks $_.ask) -or -not (Guest-Asks $_.again) }).Count) 0
+Is 'about: his name is in the order' ((Guest-Order @{mode='next';topic=(Guest-Topic 'habits')} $false 1) -match 'habits of Benny') $true
+$r = New-GuestRun; [void](Guest-Advance $r); Is 'about: may follow up on how they met' (Guest-MayFollow $r $long) $true
+$Bios = @{ Ty = 1; Benny = 1; KOB = 1 }; $LogFile = [IO.Path]::GetTempFileName(); $S = @{ Jobs = (New-Object Collections.Queue) }
+function Bump-News {}; function Say($a, $b) {}; function Bio($n) { "Bio of $n | Drinks: lemonade" }
+Start-Guest @{ player = 'Janie'; topic = 'Benny'; questions = 10 }; $j = $S.Jobs.Dequeue()
+Is 'about: job' "$($j.guest) $($j.player) $($j.about)" 'True Janie Benny'
+Is 'about: she has his bio' ($j.prompt -match 'WHAT THE BOOTH HAS ON Benny: Bio of Benny') $true
+Is 'about: neither of them is in the others' ($j.prompt -match 'The others: KOB\.') $true
+Start-Guest @{ player = 'Jim'; topic = ''; questions = 10 }; $j = $S.Jobs.Dequeue(); Is 'new guest as before' "$($j.about)|$($j.prompt -match 'A NEW GUEST, Jim\.')" '|True'
+$script:GuestAbout = ''; Is 'new guest: topics as before' (New-GuestRun).Queue[0] 'name'
 if ((Get-Content "$PSScriptRoot/Booth-Guest.ps1" -Raw) -match '[^\x00-\x7F]') { $script:bad++; 'FAIL not ASCII' }
 "$($script:n) checks, $($script:bad) failed"; if ($script:bad) { exit 1 }

@@ -2228,7 +2228,7 @@ table.tall tr.pl td.mbc { background: rgba(245,177,60,.22); }
 .iv-last p b { color: var(--muted); font-weight: 600; margin-right: 4px; }
 .iv-last p.him { color: var(--ink); }
 .iv-last p.him b { color: var(--amber); }
-.esw-all.iv-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 12px; }
+.esw-all.iv-mode { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 12px; }
 .iv-rev .st-note { margin: 8px 0 0; }
 .iv-owed { all: unset; box-sizing: border-box; width: 100%; min-height: 48px; line-height: 48px; margin: 0 0 12px; border-radius: 12px; text-align: center; font-weight: 700; color: #FFD27A; box-shadow: inset 0 0 0 1.5px var(--amber); cursor: pointer; }
 .iv-owed:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }

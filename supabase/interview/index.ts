@@ -61,10 +61,11 @@ Deno.serve(async (req) => {
   const who = await adminName(String(b.token ?? ""));
   if (!who) return out({ ok: false, code: "auth", error: "Only Ty can run interviews. Sign in again if you're Ty." });
   if (route === "start") {
-    const guest = b.kind === "guest", player = clean(b.player, guest ? 24 : 60), n = guest ? 10 : Math.round(Number(b.questions) || 3);
+    const guest = b.kind === "guest", player = clean(b.player, guest ? 24 : 60), about = guest ? clean(b.about, 24) : "", n = guest ? 10 : Math.round(Number(b.questions) || 3);
     if (!player) return out({ ok: false, error: guest ? "Type his name." : "Pick a player." });
+    if (about && about.toLowerCase() === player.toLowerCase()) return out({ ok: false, error: "He can't be the one on the mic. Pick somebody who knows him." });
     if (!guest && (n < 1 || n > 6)) return out({ ok: false, error: "Pick 2 to 5 questions." });
-    return call("interview_start", { p_player: player, p_topic: guest ? "" : clean(b.topic, 300), p_questions: n, p_by: who, p_kind: guest ? "guest" : "player" });
+    return call("interview_start", { p_player: player, p_topic: guest ? about : clean(b.topic, 300), p_questions: n, p_by: who, p_kind: guest ? "guest" : "player" });
   }
   if (route === "tap") {
     const what = String(b.what ?? "");

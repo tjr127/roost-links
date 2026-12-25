@@ -1,3 +1,4 @@
+param([string]$Who='Jim',[string]$About='')   # Dec 25: -Who Janie -About Benny runs the interview with somebody who knows him
 $ErrorActionPreference='Stop'; $src=[IO.File]::ReadAllText('/home/claude/booth/new.ps1')
 function Block($name){ $i=$src.IndexOf("`n`$$name = {"); $i=$src.IndexOf('{',$i); $j=$src.IndexOf("`n}`n",$i); return $src.Substring($i+1,$j-$i-1) }
 $m=[regex]::Match($src,"(?s)if \(-not \('RoostTalk' -as \[type\]\)\) \{\s*Add-Type -TypeDefinition @'\n(.*?)\n'@"); Add-Type -TypeDefinition $m.Groups[1].Value
@@ -18,8 +19,8 @@ $aud='while(-not $S.Stop){$i=$null;if($S.Audio.TryDequeue([ref]$i)){$S.Speaking=
 $w=@((Start-W $aud),(Start-W (Block 'WriterWorker')),(Start-W (Block 'TalkWorker')))
 function Sql($q){ Invoke-RestMethod -Method Post http://127.0.0.1:8999/x -Body (@{sql=$q}|ConvertTo-Json) }
 Start-Sleep 6; "GuestOk $($S.GuestOk)"
-. /home/claude/roost-links/booth/Booth-Guest.ps1; $Bios=@{Ty=1;KOB=1}; $LogFile=$S.LogFile; function Say($a,$b){}; function Bump-News{}
-$st=Sql "interview_start('Jim','',10,'Ty','guest')"; "start ok=$($st.ok) err=$($st.error)"; $id=$st.iv.id
+. /home/claude/roost-links/booth/Booth-Guest.ps1; $Bios=@{Ty=1;KOB=1;Benny=1}; function Bio($n){ "Drinks lemonade" }; $LogFile=$S.LogFile; function Say($a,$b){}; function Bump-News{}
+$st=Sql "interview_start('$Who','$About',10,'Ty','guest')"; "start ok=$($st.ok) err=$($st.error)"; $id=$st.iv.id
 $x=$null; while(-not $S.TalkAsk.TryDequeue([ref]$x)){Start-Sleep -Milliseconds 100}; "kind guest: $($x.guest)"; Start-Guest $x
 $did=@{more=1;skip=1;done=1}; $t0=Get-Date
 while(((Get-Date)-$t0).TotalSeconds -lt 400){ Start-Sleep -Milliseconds 250; $v=(Sql "interview_state()").iv; if(@('waiting','live') -notcontains $v.state){break}
