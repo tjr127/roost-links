@@ -89,6 +89,8 @@ foreach ($t in 'What does that mean? Laugh it off','What does that mean? Do you 
 foreach ($t in 'Yes. Let me think real quick.','Let me think. This is a hard question.','Let me think for a second') { Is "still thinking: $t" (Guest-Unfinished $t) $true }
 foreach ($t in 'Say you''re a student. I go to St. Joe''s University.','I do online school.','Student at St. Joe''s University; lives in dorm','She is a senior in high school') { Is "student: $t" (Guest-IsYoung $t) $true }
 foreach ($t in 'I work at Gettysburg College, and I am a dean of student affairs there','I had a student come up to me','I went to Penn State','I sell insurance') { Is "not a student: $t" (Guest-IsYoung $t) $false }
+foreach ($t in 'Is 21. Student at St. Joe''s University','I''m 22 and I''m a student') { Is "21 or over: $t" (Guest-IsYoung $t) $false }
+Is 'nineteen is a student' (Guest-IsYoung 'I am 19, I''m a student') $true
 $r = New-GuestRun; while ($r.Topic.key -ne 'rivals') { [void](Guest-Advance $r) }
 $p = Guest-Plan $r 'Just skip that one.'; Is 'skip drops it' "$($p.mode) $($p.topic.key) $($p.pass) $($p.later)" 'next brags True False'; Guest-Commit $r $p; Is 'and never comes back' ($r.Queue -join ',') 'vices,likes,off'
 $q0 = $r.Asked; $p = Guest-Plan $r 'What does that mean?'; Is 'lost: asked another way' "$($p.mode) $($p.topic.key)" 'reword brags'; Guest-Commit $r $p; Is 'counted' $r.Asked ($q0 + 1); Is 'only once' (Guest-Plan $r 'What does that mean?').mode 'next'

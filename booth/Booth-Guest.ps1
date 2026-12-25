@@ -38,7 +38,9 @@ $GuestAboutTopics = @(
 )
 # Dec 25: Cole is a student, and she asked him what he drinks. A student may be under 21: nothing about drinking or romance from her.
 $GuestYoungVices = @{ key='vices'; about='a harmless guilty pleasure or a bad habit (never alcohol)'; ask='What''s a guilty pleasure or a bad habit you''ll admit to?'; again='What do you do that your friends make fun of?' }
-function Guest-IsYoung([string]$Text) { return [bool]($Text -match '(?i)\b(i''?m|i am|he''?s|she''?s|is|you''?re) (still )?(a |an )?([\w-]+ )?student\b|\bstudent at\b|\b(a|my|the) dorm\b|\bonline school\b|\bin high school\b|\b(i|he|she) goe?s? to ([\w.'']+ ){0,4}(university|college|high school)\b|\b(high school|college) (senior|junior|sophomore|freshman)\b') }
+# Known to be 21 or over ("Is 21" in his bio, or he says so): the rule is off (Ty, Dec 25: Cole is 21).
+function Guest-Is21([string]$Text) { return [bool]($Text -match '(?i)\b(i''?m|i am|he''?s|she''?s|is|aged?|turned) (2[1-9]|[3-9]\d)\b(?! (minutes|miles|hours|yards|handicap|percent))') }
+function Guest-IsYoung([string]$Text) { return [bool](-not (Guest-Is21 $Text) -and $Text -match '(?i)\b(i''?m|i am|he''?s|she''?s|is|you''?re) (still )?(a |an )?([\w-]+ )?student\b|\bstudent at\b|\b(a|my|the) dorm\b|\bonline school\b|\bin high school\b|\b(i|he|she) goe?s? to ([\w.'']+ ){0,4}(university|college|high school)\b|\b(high school|college) (senior|junior|sophomore|freshman)\b') }
 $GuestAboutOpening = 'Hi {0}, I''m Scarlett. I''m collecting stories about {1}, and I hear you know him. Fair warning: the booth will use what you tell me, and they will say it came from you. Take all the time you need.'
 if ($S -is [hashtable]) { $S.GuestVer = 3 }   # the booth tells the app it can do these
 function Guest-List {
@@ -235,7 +237,7 @@ function Start-Guest($t) {
   }
   $terms = @(@($Bios.Keys) + @($n, $ab, 'Scarlett', 'Rusty', 'Gordon', 'Roost', 'Hershey', 'Hummelstown', 'Southern Meadows', 'mulligan') | Where-Object { $_ -and "$_" -notmatch '[<>{}\[\]\\]' -and "$_".Length -lt 50 } | Select-Object -Unique -First 60)
   Bump-News; $S.Busy = $true; $S.TalkOver = $null; $S.TalkLive = $true
-  $S.Jobs.Enqueue(@{ kind = 'talk'; guest = $true; system = $sys; prompt = $prompt; created = (Get-Date); maxAge = 0; player = $n; topic = ''; about = $ab; side = $(if ($ab) { @(Guest-SideLines $ab $n) } else { @() }); young = $(if ($ab) { Guest-IsYoung $have } else { $false }); questions = [int]$t.questions; terms = $terms; night = ''; spare = @(); bits = @(); flirt = 0 })
+  $S.Jobs.Enqueue(@{ kind = 'talk'; guest = $true; system = $sys; prompt = $prompt; created = (Get-Date); maxAge = 0; player = $n; topic = ''; about = $ab; side = $(if ($ab) { @(Guest-SideLines $ab $n) } else { @() }); young = $(if ($ab) { Guest-IsYoung $have } else { $false }); is21 = $(if ($ab) { Guest-Is21 $have } else { $false }); questions = [int]$t.questions; terms = $terms; night = ''; spare = @(); bits = @(); flirt = 0 })
   Say "  (Scarlett is interviewing $(if ($ab) { "$n about $ab" } else { "a new guest: $n" }). The booth stays quiet until she is done.)" 'DarkCyan'
   Add-Content -Path $LogFile -Value ("{0} [talk] new guest interview with {1}" -f (Get-Date -Format 'HH:mm:ss'), $(if ($ab) { "$n, about $ab" } else { $n }))
 }
@@ -331,13 +333,14 @@ function Guest-Listen([int]$q, $job, [hashtable]$gs, [hashtable]$run, [bool]$rew
 }
 function Guest-Keep([string]$pl, [string]$text, [bool]$add = $false) {
   Msg ("{0,-12} {1}" -f $pl.ToUpper(), $text) 'White'; Talk-Log "${pl} (himself): $text"
-  if (-not $script:GuestYoung -and (Guest-IsYoung $text)) { $script:GuestYoung = $true; Talk-Log '(he is a student: no questions about drinking)' }
+  if (Guest-Is21 $text) { $script:GuestYoung = $false; $script:Guest21 = $true }
+  if (-not $script:GuestYoung -and -not $script:Guest21 -and (Guest-IsYoung $text)) { $script:GuestYoung = $true; Talk-Log '(he is a student: no questions about drinking)' }
   $t = @($S.TalkTurns)
   if ($add) { for ($i = $t.Count - 1; $i -ge 0; $i--) { if ($t[$i].who -eq $pl) { $t[$i] = @{ who = $pl; text = ([string]$t[$i].text + ' ' + $text) }; $S.TalkTurns = $t; return } } }
   $S.TalkTurns = $t + @(@{ who = $pl; text = $text }); $script:GuestPrev = $true
 }
 function Run-Guest($job) {
-  $pl = [string]$job.player; $script:GuestAbout = [string]$job.about; $script:GuestYoung = [bool]$job.young; $gs = Guest-Set; $run = New-GuestRun $gs; $state = 'done'; $bad = ''; $blank = 0; $off = 0; $script:GuestPrev = $false; $script:GuestNudgeWav = $null
+  $pl = [string]$job.player; $script:GuestAbout = [string]$job.about; $script:GuestYoung = [bool]$job.young; $script:Guest21 = [bool]$job.is21; $gs = Guest-Set; $run = New-GuestRun $gs; $state = 'done'; $bad = ''; $blank = 0; $off = 0; $script:GuestPrev = $false; $script:GuestNudgeWav = $null
   $script:TyVoice = $false; $script:SoftBad = $false; $script:AckSaid = ''; $S.TalkMoreDone = [int]$S.TalkMoreN
   try {
     $S.TalkPhase = 'talking'

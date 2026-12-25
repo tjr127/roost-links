@@ -10,6 +10,7 @@ var GBIO_MAX_ = 1500;
 var GBIO_MODELS_ = ['claude-sonnet-5-5', BIO_MODEL_];   // Dec 25: the small one dropped 6 of Lily's 10 facts about Cole and didn't say so
 // A student may be under 21. (Same test as Guest-IsYoung in the booth.)
 var GBIO_YOUNG_ = /\b(i'?m|i am|he'?s|she'?s|is|you'?re) (still )?(a |an )?([\w-]+ )?student\b|\bstudent at\b|\b(a|my|the) dorm\b|\bonline school\b|\bin high school\b|\b(i|he|she) goe?s? to ([\w.']+ ){0,4}(university|college|high school)\b|\b(high school|college) (senior|junior|sophomore|freshman)\b/i;
+var GBIO_21_ = /\b(i'?m|i am|he'?s|she'?s|is|aged?|turned) (2[1-9]|[3-9]\d)\b(?! (minutes|miles|hours|yards|handicap|percent))/i;   // known to be 21 or over: the student rule is off
 
 function gbioCols_(b) {
   var c = b.cols.map(function (x) { return { key: x.key, label: x.label, desc: x.key === 'full' ? 'His full name, nothing else.' : x.desc, col: x.col }; });
@@ -34,7 +35,7 @@ function apiGuestDraft_(req) {
   if (!name || !said.length) return { ok: false, error: 'He didn\'t say anything to make a bio from.' };
   var cols = gbioCols_(b).filter(function (c) { return !about || c.key !== 'full'; }), got = {}, by = 'Claude';
   var have = hit ? cols.map(function (c) { var v = String(b.sh.getRange(hit.row, c.col).getDisplayValue() || '').trim(); return v ? '- ' + c.key + ': ' + v.replace(/\n/g, ' / ') : ''; }).filter(String).join('\n') : '';
-  var young = GBIO_YOUNG_.test(said.join(' ') + ' ' + have);
+  var facts = said.join(' ') + ' ' + have, young = GBIO_YOUNG_.test(facts) && !GBIO_21_.test(facts);
   try { got = gbioFacts_(talk, said, name, cols, b.rows.map(function (r) { return r.name; }), about, have, young); }
   catch (e) { console.error('guest bio: ' + e); return { ok: false, error: 'Couldn\'t write the draft just now. What he said is saved, so try again in a minute.' }; }
   return { ok: true, player: about || name, exists: !!gbioFind_(b, about || name), by: by, left: got._left,
