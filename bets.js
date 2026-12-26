@@ -1,5 +1,5 @@
 /*
- * Casual-night bets (Ty, Dec 23, 2026): head-to-head matches and Settle up. Rules: project doc casual-and-pickup-rounds.md.
+ * Casual-night bets (Ty, Dec 23, 2026): head-to-head matches, and Settle up (casual and, since Dec 26, league nights). Rules: project doc casual-and-pickup-rounds.md.
  *   d.night.h2h = { way: 'match' | 'stable', who: 'pairs' | 'all', men: [names], pairs: [[a, b], ...], odd: name or '', gh: { hole: name },
  *                   over: 'all' | 'front' | 'back' | 'nassau' | 'six1' | 'six2' | 'six3' | 'sixes', amt: $ a bet }   (night-h2h.gs)
  *   Match play: the higher course handicap gets the full difference, on the hardest holes of the night. Stableford: everyone's own strokes.
@@ -7,7 +7,7 @@
  *   Odd man out: he plays the ghost. On each hole the ghost's score is one of the others', drawn when the night is saved (gh); both play off
  *   their own strokes. The others each cover an even part of the bet in whole dollars, win or lose.
  * h2hBets(d) -> null or { cfg, list, money: { name: cents }, won, lost, done, risk }.   Works from the scorecards on the board.
- * settleUp(d) -> who pays whom over every bet of the night, closest to the pin included, in the fewest payments; settlePast(night) = an earlier night.   betsPay(totals) is that part alone.
+ * settleUp(d) -> who pays whom over every bet of the night, in the fewest payments (closest to the pin is settled on its own: Ty, Dec 26); settlePast(night) = an earlier night.   betsPay(totals) is that part alone.
  */
 (function () {
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -199,15 +199,6 @@
     return pay.sort(function (a, b) { return b.c - a.c; });
   }
 
-  // Dec 26 (Ty): closest to the pin counts too, also for a man who wasn't in the round. Its games come from the sheet's CTP Games tab
-  // (?api=ctp&games=1), one row per finished game. for=settle is only a mark for the TEST app's made-up night.
-  var CG = { games: null, at: 0, busy: false, err: false, on: false };
-  function ctpLoad(d) {
-    var on = !!(window.ctpOn && ctpOn()); if (CG.on && !on) { CG.games = null; CG.at = 0; } CG.on = on;   // a game just ended: read it before showing a total
-    if (CG.busy || !window.RL || !RL.get || Date.now() - CG.at < 30000) return;
-    CG.busy = true;
-    RL.get('ctp', '&games=1&for=settle').then(function (j) { CG.games = j.games || []; CG.err = false; }, function () { CG.err = true; }).then(function () { CG.busy = false; CG.at = Date.now(); if (window.h2hSync) h2hSync(); var s = document.getElementById('settle'); if (s && !s.classList.contains('hide')) renderSettle(); });
-  }
   // The night's date (yyyy-mm-dd). Until 5 AM it's still last night.
   function isoNow() { return new Date(Date.now() - 18000000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); }
   function nightIso(d) {
@@ -216,22 +207,17 @@
     var y = Number(m[3]) || Number(now.slice(0, 4)), f = function (q) { return q + '-' + ('0' + (k + 1)).slice(-2) + '-' + ('0' + m[2]).slice(-2); };
     return !m[3] && f(y) > now && k > 9 ? f(y - 1) : f(y);
   }
-  function ctpNet(d) {   // { name: dollars } over the night's finished games, or null
-    var n = nightIso(d), t = {}, any = false;
-    (CG.games || []).forEach(function (g) { if ((window.ctpNightOf ? ctpNightOf(g) : g.night) !== n) return; Object.keys(g.net || {}).forEach(function (p) { var v = Number(g.net[p]) || 0; t[p] = (t[p] || 0) + v; if (v) any = true; }); });
-    return any ? t : null;
-  }
-  function ctpNow(d) { return !!(window.ctpOn && ctpOn()) && nightIso(d) === isoNow(); }
   function garbOn() { return !!(window.bbbOn && bbbOn()); }
 
-  // Bets { k, net: { name: dollars } } brought to whole cents that come to zero. One that doesn't (a Garbage pot that carries, nobody
-  // finished) is left out and named in `held`. A Garbage pot won with money carried in: tonight's dollars count, the rest is `extra`.
+  // Bets { k, net: { name: dollars } } brought to whole cents that come to zero. One that doesn't (a Garbage or putting pot that
+  // carries, nobody finished) is left out and named in `held`. A pot won with money carried in: tonight's dollars count, the rest is `extra`.
+  var CARRY = /^(garb|putt)/i;
   function tally(men, list) {
     men = men.slice(); list.forEach(function (g) { Object.keys(g.net).forEach(function (p) { if (men.indexOf(p) < 0) men.push(p); }); });
     var games = [], held = [], extra = [], tot = {}; men.forEach(function (p) { tot[p] = 0; });
     list.forEach(function (g) {
       var c = {}, sum = 0; men.forEach(function (p) { c[p] = Math.round((g.net[p] || 0) * 100); sum += c[p]; });
-      if (sum > men.length && /^garb/i.test(g.k)) { var w = men.filter(function (p) { return c[p] > 0; }); if (w.length === 1 && c[w[0]] >= sum) { c[w[0]] -= sum; extra.push({ p: w[0], c: sum }); sum = 0; } }
+      if (sum > men.length && CARRY.test(g.k)) { var w = men.filter(function (p) { return c[p] > 0; }); if (w.length === 1 && c[w[0]] >= sum) { c[w[0]] -= sum; extra.push({ k: g.k, p: w[0], c: sum }); sum = 0; } }
       if (Math.abs(sum) > men.length) { held.push({ k: g.k, c: -sum }); return; }   // more than rounding: that money isn't anybody's tonight
       men.filter(function (p) { return c[p] > 0; }).forEach(function (p) { if (sum) { var s = sum > 0 ? 1 : -1; c[p] -= s; sum -= s; } });
       men.forEach(function (p) { if (sum) { var s = sum > 0 ? 1 : -1; c[p] -= s; sum -= s; } });
@@ -239,18 +225,21 @@
     });
     return { men: men, games: games, held: held, extra: extra, tot: tot, pay: betsPay(tot) };
   }
-  // Every bet of the night (tonight.js nightRows: the same numbers as the Money tile), plus closest to the pin.
+  // Every bet of the night (tonight.js nightRows: the same numbers as the Money tile). League nights: low net, team, the putting pot, Garbage.
+  // Once the night is posted, what was saved counts (settlePast), so a handicap that moves later can't change who owes whom.
   function settleUp(d) {
-    if (!d || d.roundType !== 'Casual' || !window.nightRows) return null;
-    var R = nightRows(d), ct = ctpNet(d), round = hasMoney(d) || garbOn(), L = R.games.map(function (g) { return { k: g.k, net: g.net }; }); if (ct) L.push({ k: 'ctp', net: ct });
-    var r = tally(round ? (d.cards || []).map(function (c) { return c.name; }) : [], L);
-    r.done = !round || R.done; r.ghost = R.ghost; r.wait = ctpNow(d) ? 'on' : CG.games || CG.err ? '' : 'load'; r.miss = CG.err && !CG.games; r.garbWait = garbOn() && window.bbbState && !bbbState().final;
+    if (!d || !window.nightRows) return null;
+    var gb = garbOn() || !!(d.garbage && d.garbage.on && window.bbbLoaded && !bbbLoaded()), q = d.posted ? settlePast(d.posted) : null;
+    if (q && q.games.length && !q.noTeam && (!gb || q.games.concat(q.held).some(function (g) { return /^garb/i.test(g.k); }))) return q;
+    var R = nightRows(d), r = tally((d.cards || []).map(function (c) { return c.name; }), R.games.map(function (g) { return { k: g.k, net: g.net }; }));
+    r.done = R.done; r.ghost = R.ghost; r.garbWait = gb && !(garbOn() && window.bbbState && bbbState().final);
+    r.noTeam = d.roundType !== 'Casual' && !R.games.some(function (g) { return g.k === 'team'; });
     return r;
   }
-  // A past casual night, from what was saved (earnings.js): the same numbers as Season > Earnings. null = still loading.
+  // A past night, from what was saved (earnings.js): the same numbers as Season > Earnings, without closest to the pin. null = still loading.
   function settlePast(n) {
     var q = window.nightLedger ? nightLedger(n) : null; if (!q) return null;
-    var r = tally(q.men, q.games); r.done = true; r.miss = q.noCtp; r.noTeam = q.noTeam; r.err = q.err; return r;
+    var r = tally(q.men, q.games); r.done = true; r.noTeam = q.noTeam; r.err = q.err; return r;
   }
 
   // ---- screens ----
@@ -272,8 +261,8 @@
       (r.rows.length ? '<div class="card hb-m mx-h"><div class="hb-n">In this order: ' + e(r.teams.map(function (t, i) { return r.name(i); }).join(' v ')) + '</div>' + r.rows.slice().reverse().map(function (q) { return '<div><b>' + q.h + '</b><span>' + q.res.map(function (x) { return '<small>' + (x.lab ? x.lab.charAt(0).toUpperCase() + x.lab.slice(1) : '') + x.v.join(' v ') + ': ' + (x.sp ? '<b>' + e(x.sp.map(r.name).join(' / ')) + '</b>, ' + hf(x.worth / 2) + ' each' : x.w < 0 ? (r.halve ? 'halved' : 'tied') : '<b>' + e(r.name(x.w)) + '</b>, ' + x.worth + (x.worth === 1 ? ' point' : ' points')) + '</small>'; }).join('') + '</span>' + (q.ride ? '<i>' + q.ride + ' riding</i>' : '') + '</div>'; }).join('') + '</div>' : '');
   };
   function hasMoney(d) { var n = d && d.roundType === 'Casual' && d.night; if (!n) return false; var p = n.pots || {}; return !!(Number((n.h2h || {}).amt) || Number(p.team) || Number(p.low) || Number(p.lputt) || Number(p.hputt)); }
-  // Is there money to settle on this casual night? A bet from Night setup, Garbage, or closest to the pin.
-  function settleOn(d) { if (!d || d.roundType !== 'Casual') return false; ctpLoad(d); return hasMoney(d) || garbOn() || ctpNow(d) || !!ctpNet(d); }
+  // Is there a Settle up tab? Casual: a bet from Night setup, or Garbage. League (Ty, Dec 26): only once everybody has finished.
+  function settleOn(d) { if (!d) return false; if (d.roundType === 'Casual') return hasMoney(d) || garbOn(); return !!(d.cards || []).length && !!window.nightRows && nightRows(d).done; }
   var open = {};
   function overText(h, is18) { var s = spansOf(h.over, is18); return s.length > 1 ? s.map(function (x) { return x[0]; }).join(', ') : s[0][0]; }
   function spanLine(m, s, y, fun) {
@@ -303,7 +292,7 @@
       }).join('');
   };
   var GL = { 'low net': 'Low net', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
-    ctp: 'Closest to the pin', net: 'Low net', sputt: 'Putts', h2h: 'Matches', garb: 'Garbage' };
+    putts: 'Putting pot', putt: 'Putting pot', net: 'Low net', sputt: 'Putts', h2h: 'Matches', garb: 'Garbage' };
   var PK = '';   // where the paid marks of the night on screen are kept
   window.renderSettle = function (d) {
     var el = document.getElementById('settlebody'); if (!el) return;
@@ -318,7 +307,7 @@
       r = settleUp(d); if (!r) { el.innerHTML = ''; return; }
       if (!r.done) { say('This fills in when everybody has finished.'); return; }
       if (r.ghost) { say('Spin for the ghost first, then this shows who pays whom.'); return; }
-      if (r.wait) { say(r.wait === 'on' ? 'Closest to the pin is still going. This fills in when that game ends.' : 'Adding up closest to the pin…'); return; }
+if (r.garbWait) { say('Garbage isn’t final yet. This fills in when it is.'); return; }
       PK = 'roostPaid:' + nightIso(d);
     }
     var paid = {}; try { paid = JSON.parse(ls(PK) || '{}') || {}; } catch (x) {}
@@ -333,10 +322,9 @@
         var parts = r.games.filter(function (g) { return g.money[p]; }).map(function (g) { return e(GL[g.k] || g.k) + ' <b class="' + cl(g.money[p]) + '">' + sg(g.money[p]) + '</b>'; });
         return '<div class="hb-a"><span><b>' + e(p) + '</b><small>' + (parts.join(' · ') || 'Even on everything') + '</small></span><b class="' + cl(r.tot[p]) + '">' + sg(r.tot[p]) + '</b></div>';
       }).join('') +
-      r.held.map(function (h) { return '<p class="hb-n">' + e(GL[h.k] || h.k) + ' isn’t in here: ' + (/^garb/i.test(h.k) ? (r.garbWait ? 'it isn’t final yet.' : 'it tied, so the ' + usd(h.c) + ' put in carries over.') : h.k === 'ctp' ? 'its money doesn’t add up. Check the CTP Games tab.' : 'it has no winner yet.') + '</p>'; }).join('') +
-      r.extra.map(function (x) { return '<p class="hb-n">' + e(x.p) + ' also gets the ' + usd(x.c) + ' of Garbage money carried in from earlier nights.</p>'; }).join('') +
-      (r.noTeam ? '<p class="hb-n">The team game isn’t in here: its result wasn’t saved.</p>' : '') +
-      (r.miss ? '<p class="hb-n">Couldn’t check closest to the pin, so it may be missing.</p>' : '');
+      r.held.map(function (h) { var n = e(GL[h.k] || h.k); return '<p class="hb-n">' + (CARRY.test(h.k) ? 'The ' + n.replace(/^Putting/, 'putting').replace(/^Garbage$/, 'Garbage pot') + ' tied, so the ' + usd(h.c) + ' put in ' + (past ? 'that night carried' : 'tonight carries') + ' over. It isn’t in the payments.' : n + ' isn’t in here: it has no winner yet.') + '</p>'; }).join('') +
+      r.extra.map(function (x) { return '<p class="hb-n">' + e(x.p) + ' also gets the ' + usd(x.c) + ' of ' + (/^putt/i.test(x.k) ? 'putting pot' : 'Garbage') + ' money carried in from earlier nights.</p>'; }).join('') +
+      (r.noTeam ? '<p class="hb-n">The team game isn’t in here: ' + (past ? 'its result wasn’t saved.' : 'it has no result.') + '</p>' : '');
   };
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('[data-hb],[data-hbpaid]'); if (!t) return;
@@ -345,5 +333,5 @@
     k = t.getAttribute('data-hbpaid'); var pk = PK, p = {}; try { p = JSON.parse(ls(pk) || '{}') || {}; } catch (x) {}
     if (p[k]) delete p[k]; else p[k] = 1; ls(pk, JSON.stringify(p)); renderSettle();
   });
-  window.mixNight = mixNight; window.spanBets = spanBets; window.betsCount = betsCount; window.betsHalf = hf; window.h2hBets = h2hBets; window.h2hBetsOn = on; window.settleUp = settleUp; window.settleOn = settleOn; window.settlePast = settlePast; window.ctpRecheck = function () { CG.at = 0; }; window.betsTally = tally; window.betsPay = betsPay; window.betsRisk = risk; window.betsSpans = spansOf; window.betsShare = share; window.betsFun = isFun; window.betsGhostSay = ghostSay;
+  window.mixNight = mixNight; window.spanBets = spanBets; window.betsCount = betsCount; window.betsHalf = hf; window.h2hBets = h2hBets; window.h2hBetsOn = on; window.settleUp = settleUp; window.settleOn = settleOn; window.settlePast = settlePast; window.betsTally = tally; window.betsPay = betsPay; window.betsRisk = risk; window.betsSpans = spansOf; window.betsShare = share; window.betsFun = isFun; window.betsGhostSay = ghostSay;
 })();

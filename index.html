@@ -235,7 +235,7 @@
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=283"></script>
+<script src="bets.js?v=284"></script>
 <script src="night.js?v=281"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
@@ -443,7 +443,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   function entryOn(n) { var e = data && data.entry; return !e || !e.on ? true : !!e.on[n]; }
   function canSelfEnter() { var a = window.RL && RL.user(); return !!a && entryOn(a.name); }  // Nov 13: admins follow their own switch too
   function boardPicked() { var p = null; try { p = JSON.parse(store('boardPick') || 'null'); } catch (e) {} return p && data && p.n === data.title ? p.t : ''; }
-  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (cas && ((bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data))))) bp = ''; if (!cas && bp === 'settle') bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
+  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if ((cas && bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data)))) bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
   function resolveTab(tab) {
     if (tab === 'board') return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
@@ -2747,7 +2747,7 @@ function renderField() {
     var hb = document.querySelector('.subnav[data-for="board"] [data-tab="tonight"]'), off = !!(data && data.roundType === 'Casual' && !bp.night), offM = off && !(window.h2hBetsOn && h2hBetsOn(data));
     if (hb) hb.classList.toggle('hide', offM);   // Dec 23: a casual night can have head-to-heads (bets.js)
     if (offM && curTab === 'tonight') showTab(boardDefault(), true);
-    var sp = document.getElementById('settlepill'), pq = bp.night && window.settlePast ? settlePast(bp.night) : null, onS = bp.night ? !!(pq && (pq.games.length || pq.held.length)) : !!(off && window.settleOn && settleOn(data)), wt = !!(bp.night && !pq);   // Dec 26 (Ty): past casual nights too
+    var sp = document.getElementById('settlepill'), pq = bp.night && window.settlePast ? settlePast(bp.night) : null, onS = bp.night ? !!(pq && (pq.games.length || pq.held.length)) : !!(window.settleOn && settleOn(data)), wt = bp.night ? !pq : !window.nightRows;   // Dec 26 (Ty): past nights, and league nights once the round is over
     if (sp) sp.classList.toggle('hide', !onS);
     if (!onS && !wt && curTab === 'settle') showTab(bp.night ? 'field' : boardDefault(), true);
     var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = !!(off && data.night && oneBallFmt(data.night.fmt));
@@ -3219,13 +3219,13 @@ function renderField() {
 <script src="tonight.js?v=281"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
-<script src="bbb.js?v=265"></script>
+<script src="bbb.js?v=284"></script>
 <script src="hio.js?v=228"></script>
 <script src="producer.js?v=265"></script>
 <script src="interview.js?v=280"></script>
 <script src="turn.js?v=265"></script>
 <script src="setup.js?v=281"></script>
-<script src="earnings.js?v=283"></script>
+<script src="earnings.js?v=284"></script>
 <script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

@@ -43,7 +43,7 @@
   function vis(id) { var s = document.getElementById(id); return !!s && !s.classList.contains('hide'); }
   if (!timer) timer = setInterval(function () {   // while a Garbage night is running, keep up with it
     if (document.hidden || !G || !G.on || G.final || busyLocal()) return;
-    if (vis('bbb') || vis('field') || vis('tonight') || vis('teams') || document.body.classList.contains('adm')) load(false);
+    if (vis('bbb') || vis('field') || vis('tonight') || vis('teams') || vis('settle') || document.body.classList.contains('adm')) load(false);
   }, 15000);
 
   // server state -> what the page draws (bi / ba / bo = FO / CTP / LP)
@@ -62,6 +62,7 @@
       left: g.left || 0, final: !!g.final, pot: g.pot || 0, carry: g.carry || 0, bonus: g.bonus || null, pushed: g.pushed || 0, label: g.label || '', nb: g.nb || {}, best: g.nightBest || {} };
   }
   window.bbbOn = function () { return !!(G && G.on && (G.players || []).length >= 2); };
+  window.bbbLoaded = function () { return !!G; };   // Settle up waits for this
   window.bbbState = function () { return adapt(G || {}); };
   // Ties split the point (Ty, Nov 28): points can be 0.5, 0.33…; show them as fractions.
   function fp(n) {
@@ -407,6 +408,8 @@
     if (typeof window.renderField === 'function' && !document.body.classList.contains('bpast')) window.renderField();
     if (typeof window.renderTonightCard === 'function') window.renderTonightCard(window.data);
     if (vis('bbb')) renderPage();
+    if (window.h2hSync) window.h2hSync();   // Dec 26: Settle up follows Garbage going on, off or final
+    if (vis('settle') && window.renderSettle) window.renderSettle();
   }
 
   document.addEventListener('click', function (ev) {
