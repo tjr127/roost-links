@@ -205,7 +205,7 @@
     if (d.posted) return d.posted;
     var m = /([A-Z][a-z]{2})[a-z]* (\d{1,2})(?:, (\d{4}))?/.exec(dayKey(d)), k = m ? 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3 : -1, now = isoNow(); if (k < 0 || k % 1) return now;
     var y = Number(m[3]) || Number(now.slice(0, 4)), f = function (q) { return q + '-' + ('0' + (k + 1)).slice(-2) + '-' + ('0' + m[2]).slice(-2); };
-    return !m[3] && f(y) > now && k > 9 ? f(y - 1) : f(y);
+    if (m[3]) return f(y); return f(y) > now && k > 9 ? f(y - 1) : k < 3 && now.slice(5, 7) > '09' ? f(y + 1) : f(y);   // no year in the title: December seen in January, January seen in December
   }
   function garbOn() { return !!(window.bbbOn && bbbOn()); }
 
@@ -302,6 +302,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   };
   var GL = { 'low net': 'Low net', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
     putts: 'Putting pot', putt: 'Putting pot', net: 'Low net', sputt: 'Putts', h2h: 'Matches', garb: 'Garbage' };
+  var SETTLED = '2026-12-25';   // Dec 26 (Ty): every night up to this one has been settled, so it shows as paid on every phone
   var PK = '';   // where the paid marks of the night on screen are kept
   window.renderSettle = function (d) {
     var el = document.getElementById('settlebody'); if (!el) return;
@@ -319,14 +320,14 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
 if (r.garbWait) { say('Garbage isn’t final yet. This fills in when it is.'); return; }
       PK = 'roostPaid:' + nightIso(d);
     }
-    var paid = {}; try { paid = JSON.parse(ls(PK) || '{}') || {}; } catch (x) {}
+    var old = PK.slice(10) <= SETTLED, paid = {}; try { paid = JSON.parse(ls(PK) || '{}') || {}; } catch (x) {}
     var sg = function (c) { return c > 0 ? '+' + usd(c) : c < 0 ? '−' + usd(c) : '0'; }, cl = function (c) { return c > 0 ? 'up' : c < 0 ? 'dn' : ''; };
     var order = r.men.slice().sort(function (a, b) { return (a === ROOST) - (b === ROOST) || r.tot[b] - r.tot[a]; });
-    el.innerHTML = '<h2>Settle up</h2><p class="hb-n">' + (r.pay.length ? r.pay.length + (r.pay.length === 1 ? ' payment' : ' payments') + ' and everybody’s square.' : 'Nobody owes anybody.') + '</p>' +
+    el.innerHTML = '<h2>Settle up</h2><p class="hb-n">' + (old && r.pay.length ? 'This night is all settled.' : r.pay.length ? r.pay.length + (r.pay.length === 1 ? ' payment' : ' payments') + ' and everybody’s square.' : 'Nobody owes anybody.') + '</p>' +
       r.pay.map(function (p) {
-        var k = p.from + '>' + p.to + '>' + p.c, on = !!paid[k];
-        return '<div class="card hb-p' + (p.from === y || p.to === y ? ' mine' : '') + '"><span><b>' + e(p.from) + '</b><small>pays ' + e(p.to) + '</small></span><b class="hb-c' + (on ? ' ok' : '') + '">' + usd(p.c) + '</b><button type="button" class="su-pill' + (on ? ' on' : '') + '" data-hbpaid="' + e(k) + '" aria-pressed="' + on + '">' + (on ? 'Paid' : 'Mark paid') + '</button></div>';
-      }).join('') + (r.pay.length ? '<p class="hb-n">Paid marks are only on this phone.</p>' : '') +
+        var k = p.from + '>' + p.to + '>' + p.c, on = old || !!paid[k];
+        return '<div class="card hb-p' + (p.from === y || p.to === y ? ' mine' : '') + '"><span><b>' + e(p.from) + '</b><small>pays ' + e(p.to) + '</small></span><b class="hb-c' + (on ? ' ok' : '') + '">' + usd(p.c) + '</b>' + (old ? '<em class="su-pill on" style="cursor:default">Paid</em>' : '<button type="button" class="su-pill' + (on ? ' on' : '') + '" data-hbpaid="' + e(k) + '" aria-pressed="' + on + '">' + (on ? 'Paid' : 'Mark paid') + '</button>') + '</div>';
+      }).join('') + (r.pay.length && !old ? '<p class="hb-n">Paid marks are only on this phone.</p>' : '') +
       '<h2>How it adds up</h2>' + order.map(function (p) {
         var parts = r.games.filter(function (g) { return g.money[p]; }).map(function (g) { return e(GL[g.k] || g.k) + ' <b class="' + cl(g.money[p]) + '">' + sg(g.money[p]) + '</b>'; });
         return '<div class="hb-a"><span><b>' + e(p) + '</b><small>' + (parts.join(' · ') || 'Even on everything') + '</small></span><b class="' + cl(r.tot[p]) + '">' + sg(r.tot[p]) + '</b></div>';
