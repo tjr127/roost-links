@@ -3,6 +3,7 @@ import { act, booth, fresh, type Row, type State, view } from "./order.ts";
 import { league, lgStrokes, start as startLeague } from "./league.ts";
 import { groupOf, nextGroup, prom, startProm, strokes as promStrokes } from "./prom.ts";
 import { casual, lastHole, startCasual, strokes as casStrokes, wants } from "./casual.ts";
+import { assHoles } from "./ass.ts";
 export type Man = { name: string; gspro: string[]; index: number };
 // Made-up stroke index per hole (1-18), so net honors differ from gross. Not a real course's.
 const SI = [7, 13, 3, 17, 9, 1, 15, 5, 11, 8, 14, 4, 18, 10, 2, 16, 6, 12];
@@ -75,16 +76,19 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
     return { ...look(r, men, now), players: r.players };
   }
   if (route === "agent") {
-    const res: State[] = [], holes = (Array.isArray(b.holes) ? b.holes : []).slice(0, 200);
+    const res: State[] = []; let holes = (Array.isArray(b.holes) ? b.holes : []).slice(0, 200);
+    const ass = !!r.casual?.ass, asRound = holes.length ? Number(holes[0].round) : NaN;
+    if (ass) holes = assHoles(holes, Array.isArray(b.swings) ? b.swings.slice(0, 200) : null, r.casual.teams, (x: unknown) => sheetName(x, men));   // team holes, as the real server does it
     if (r.prom && holes.length) {
       const names = holes.map((h: any) => sheetName(h.player, men)), g = nextGroup(r, names); if (g >= 0) seat(r, g);
       // An older group's round sent again (its men aren't up any more): keep the scores, leave the order alone.
       const gs = names.map((n: string) => groupOf(r, n)).filter((x: number) => x >= 0);
       if (gs.length && Math.max(...gs) < r.prom.at) { for (const h of holes) res.push({ player: h.player, hole: h.hole, text: h.text ?? "", status: book(r, sheetName(h.player, men), h) ? "saved" : "same" }); return { ok: true, test: true, results: res, notes: r.notes || [] }; }
     }
-    const rd = holes.length ? Number(holes[0].round) : NaN;
+    const rd = asRound;
     if (r.prom && Number.isFinite(rd) && rd !== r.round) {   // this group's round is new (or loaded again): its men start over
       const again = r.round !== null; if (again) seat(r, r.prom.at); for (const n of r.players) delete r.prom.book[n]; r.round = rd;
+    } else if (ass) { if (Number.isFinite(rd)) r.round = rd;   // three GSPro rounds make one ASS night: the scores stay
     } else if (Number.isFinite(rd) && rd !== r.round) {   // a new GSPro round: new scores, same men if they were given
       if (r.round !== null) { const keep = r.set ? r.players : [], mode = r.turn.mode, n = r.n + 1; Object.assign(r, blank(n)); r.lg = {}; r.turn.mode = mode; r.players = keep; r.set = keep.length > 0; r.want = keep.length; }
       r.round = rd;
