@@ -61,6 +61,12 @@
     var b = {}; try { b = JSON.parse(init.body) || {}; } catch (x) {}
     if (path === 'producer/list') return { ok: true, booth: false, boothVer: 2, notes: [], co: null };
     if (path === 'interview/state') return { ok: true, booth: false, mic: false, iv: null };
+    // Dec 26: Settle up's paid marks. Here they stay on this phone; the real app shares them.
+    if (path === 'settle/list' || path === 'settle/mark') {
+      var sk = 'roostTestPaid:' + b.night, sl = []; try { sl = JSON.parse(ls(sk) || '[]') || []; } catch (x) {}
+      if (path === 'settle/mark') { var me = JSON.parse(ls('roostAuth') || '{}'); sl.unshift({ id: sl.length + 1, from: b.from, to: b.to, c: b.c, paid: b.paid === true, by: me.name || '?', at: new Date().toISOString() }); ls(sk, JSON.stringify(sl)); }
+      return { ok: true, marks: sl };
+    }
     if (path !== 'turns/tap' || (b.op !== 'state' && b.op !== 'tv' && b.op !== 'mode')) return null;
     if (b.op === 'tv') pick.tv = b.tv; if (b.op === 'mode') pick.mode = b.mode;
     var t = new Date(), day = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);

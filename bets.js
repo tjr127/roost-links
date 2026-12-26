@@ -303,7 +303,40 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   var GL = { 'low net': 'Low net', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
     putts: 'Putting pot', putt: 'Putting pot', net: 'Low net', sputt: 'Putts', h2h: 'Matches', garb: 'Garbage' };
   var SETTLED = '2026-12-25';   // Dec 26 (Ty): every night up to this one has been settled, so it shows as paid on every phone
-  var PK = '';   // where the paid marks of the night on screen are kept
+  // ---- paid marks everybody sees (Ty, Dec 26): kept on Supabase (Edge Function "settle"), one line per tap with who and when ----
+  // PN = the night on screen. PM[night] = { L: newest first or null (not loaded yet), at, busy, err }. Anybody signed in can mark; the man who marked it or Ty can take it back.
+  var SETTLE_URL = 'https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/settle/', PN = '', PM = {}, asking = '', saving = '', sayAt = '', sayText = '', logOpen = false;
+  function pm(n) { return PM[n] || (PM[n] = { L: null, at: 0, busy: false, err: false }); }
+  function settleShown() { var s = document.getElementById('settle'); return !!s && !s.classList.contains('hide') && !document.hidden; }
+  function settlePost(route, b) {
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+    return fetch(SETTLE_URL + route, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); return j; }, function (x) { clearTimeout(t); throw x; });
+  }
+  function takeMarks(n, L) { var m = pm(n), was = JSON.stringify(m.L), e0 = m.err; m.L = L; m.at = Date.now(); m.err = false; return e0 || was !== JSON.stringify(L); }
+  function marksLoad(n) {
+    var m = pm(n); if (!n || n <= SETTLED || m.busy || saving) return; m.busy = true; var sq = m.sq = (m.sq || 0) + 1;
+    settlePost('list', { night: n }).then(function (j) { if (!j || !j.ok || !j.marks) throw new Error('no answer'); m.busy = false; if (sq === m.sq && takeMarks(n, j.marks) && n === PN) renderSettle(); },
+      function () { m.busy = false; m.at = Date.now(); if (!m.err) { m.err = true; if (n === PN) renderSettle(); } });
+  }
+  function payKey(p) { return p.from + '>' + p.to + '>' + p.c; }
+  function marksOf(n) { var o = {}; (pm(n).L || []).forEach(function (x) { var k = payKey(x); if (!(k in o)) o[k] = x; }); return o; }   // the newest tap counts
+  function markAt(iso) {
+    var d = new Date(iso); if (isNaN(d)) return ''; var z = { timeZone: 'America/New_York' }, day = function (x) { return x.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }); };
+    return (day(d) === day(new Date()) ? '' : day(d) + ', ') + d.toLocaleTimeString('en-US', { timeZone: z.timeZone, hour: 'numeric', minute: '2-digit' });
+  }
+  function markPay(p, paid) {
+    var a = window.RL && RL.user && RL.user(), k = payKey(p), n = PN, m = pm(n); if (saving) return;
+    if (!a) { sayAt = k; sayText = 'Sign in to mark this paid.'; renderSettle(); return; }
+    asking = sayAt = ''; saving = k; m.sq = (m.sq || 0) + 1; renderSettle();
+    settlePost('mark', { token: a.token, night: n, from: p.from, to: p.to, c: p.c, paid: paid }).then(function (j) {
+      saving = ''; if (j && j.marks) takeMarks(n, j.marks); if (!j || !j.ok) { sayAt = k; sayText = (j && j.error) || 'That didn’t save. Try again.'; } renderSettle();
+    }, function () { saving = ''; sayAt = k; sayText = 'That didn’t save. Check your signal and try again.'; renderSettle(); });
+  }
+  setInterval(function () { if (PN && settleShown() && Date.now() - pm(PN).at > 7000) marksLoad(PN); }, 2000);
+  document.addEventListener('visibilitychange', function () { if (PN && settleShown()) marksLoad(PN); });
+  var shown = [];
+  function setNight(n) { if (n !== PN) { PN = n; asking = sayAt = ''; } if (n > SETTLED && !pm(n).at) marksLoad(n); }
   window.renderSettle = function (d) {
     var el = document.getElementById('settlebody'); if (!el) return;
     var say = function (t) { el.innerHTML = '<div class="card empty">' + t + '</div>'; }, past = window.pastBoardNight ? pastBoardNight() : '', y = me(), r;
@@ -311,23 +344,35 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
       r = settlePast(past); if (!r) { say('Adding up that night…'); return; }
       if (r.err) { say('Couldn’t load that night. Try again in a moment.'); return; }
       if (!r.games.length && !r.held.length) { say('No bets to settle that night.'); return; }
-      PK = 'roostPaid:' + past;
+      setNight(past);
     } else {
       d = d || window.data; if (!d || !settleOn(d)) { say('No bets to settle.'); return; }
       r = settleUp(d); if (!r) { el.innerHTML = ''; return; }
       if (!r.done) { say('This fills in when everybody has finished.'); return; }
       if (r.ghost) { say('Spin for the ghost first, then this shows who pays whom.'); return; }
-if (r.garbWait) { say('Garbage isn’t final yet. This fills in when it is.'); return; }
-      PK = 'roostPaid:' + nightIso(d);
+      if (r.garbWait) { say('Garbage isn’t final yet. This fills in when it is.'); return; }
+      setNight(nightIso(d));
     }
-    var old = PK.slice(10) <= SETTLED, paid = {}; try { paid = JSON.parse(ls(PK) || '{}') || {}; } catch (x) {}
+    var old = PN <= SETTLED, M = pm(PN), paid = marksOf(PN), n = r.pay.length, got = r.pay.filter(function (p) { return (paid[payKey(p)] || {}).paid; }).length, all = !old && n > 0 && got === n, a = window.RL && RL.user && RL.user();
+    var line = function (x) { return e(x.from) + ' pays ' + e(x.to) + ' ' + usd(x.c); }, focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute('data-hbk') : null;
+    shown = r.pay;
     var sg = function (c) { return c > 0 ? '+' + usd(c) : c < 0 ? '−' + usd(c) : '0'; }, cl = function (c) { return c > 0 ? 'up' : c < 0 ? 'dn' : ''; };
     var order = r.men.slice().sort(function (a, b) { return (a === ROOST) - (b === ROOST) || r.tot[b] - r.tot[a]; });
-    el.innerHTML = '<h2>Settle up</h2><p class="hb-n">' + (old && r.pay.length ? 'This night is all settled.' : r.pay.length ? r.pay.length + (r.pay.length === 1 ? ' payment' : ' payments') + ' and everybody’s square.' : 'Nobody owes anybody.') + '</p>' +
-      r.pay.map(function (p) {
-        var k = p.from + '>' + p.to + '>' + p.c, on = old || !!paid[k];
-        return '<div class="card hb-p' + (p.from === y || p.to === y ? ' mine' : '') + '"><span><b>' + e(p.from) + '</b><small>pays ' + e(p.to) + '</small></span><b class="hb-c' + (on ? ' ok' : '') + '">' + usd(p.c) + '</b>' + (old ? '<em class="su-pill on" style="cursor:default">Paid</em>' : '<button type="button" class="su-pill' + (on ? ' on' : '') + '" data-hbpaid="' + e(k) + '" aria-pressed="' + on + '">' + (on ? 'Paid' : 'Mark paid') + '</button>') + '</div>';
-      }).join('') + (r.pay.length && !old ? '<p class="hb-n">Paid marks are only on this phone.</p>' : '') +
+    el.innerHTML = '<div class="hb-top"><h2>Settle up</h2>' + (!old && n && M.L ? '<b class="' + (all ? 'up' : '') + '">' + got + ' of ' + n + ' paid</b>' : '') + '</div>' +
+      (!old && n && M.L ? '<div class="hb-bar"><i style="width:' + Math.round(got / n * 100) + '%"></i></div>' : '') +
+      (all ? '<div class="card hb-all"><b>All settled</b><small>Everybody’s square.</small></div>' : '<p class="hb-n">' + (old && n ? 'This night is all settled.' : n ? n + (n === 1 ? ' payment' : ' payments') + ' and everybody’s square.' : 'Nobody owes anybody.') + '</p>') +
+      (!old && n && M.err ? '<p class="hb-n hb-warn">' + (M.L ? 'Can’t reach the paid marks right now. These may be old.' : 'Couldn’t load who’s paid. Trying again.') + '</p>' : '') +
+      r.pay.map(function (p, i) {
+        var k = payKey(p), x = paid[k], on = old || !!(x && x.paid), sv = saving === k, may = x && a && (a.name === x.by || a.admin);
+        return '<div class="card hb-pw' + (p.from === y || p.to === y ? ' mine' : '') + '"><div class="hb-p"><span><b>' + e(p.from) + '</b><small>pays ' + e(p.to) + '</small></span><b class="hb-c' + (on ? ' ok' : '') + '">' + usd(p.c) + '</b>' +
+          (old ? '<em class="su-pill hb-paid" style="cursor:default">Paid</em>' : !M.L ? '<em class="su-pill off">' + (M.err ? 'No signal' : 'Checking…') + '</em>' :
+            '<button type="button" class="su-pill' + (on ? ' hb-paid' : '') + '" data-hbpaid="' + i + '" data-hbk="' + e(k) + '"' + (sv ? ' disabled' : '') + ' aria-pressed="' + on + '" aria-label="' + (on ? 'Paid: ' : 'Mark paid: ') + line(p) + '">' + (sv ? 'Saving…' : on ? '✓ Paid' : 'Mark paid') + '</button>') + '</div>' +
+          (on && x ? '<div class="hb-by">Marked paid by <b>' + e(x.by) + '</b>, ' + markAt(x.at) + '</div>' : '') +
+          (asking === k && on ? (may ? '<div class="hb-ask"><button type="button" class="su-pill" data-hbkeep="1">Leave it paid</button><button type="button" class="su-pill hb-un" data-hbun="' + i + '">Not paid yet</button></div>' : '<div class="hb-say">' + (a ? 'Only ' + e(x.by) + (x.by === 'Ty' ? '' : ' or Ty') + ' can take this back.' : 'Sign in to change this.') + '</div>') : '') +
+          (sayAt === k ? '<div class="hb-say" role="alert">' + e(sayText) + '</div>' : '') + '</div>';
+      }).join('') + (n && !old && M.L ? '<p class="hb-n">Everybody sees these marks.</p>' : '') +
+      (!old && M.L && M.L.length ? '<div class="card hb-log"><button type="button" data-hblog="1" data-hbk="log" aria-expanded="' + logOpen + '"><span>Who marked what</span><span>' + (logOpen ? 'Hide' : 'Show') + '</span></button>' +
+        (logOpen ? M.L.map(function (x) { return '<div><small>' + markAt(x.at) + '</small><span><b>' + e(x.by) + '</b> <i class="' + (x.paid ? 'up' : 'dn') + '">' + (x.paid ? 'marked paid' : 'took it back') + '</i><small>' + line(x) + '</small></span></div>'; }).join('') : '') + '</div>' : '') +
       '<h2>How it adds up</h2>' + order.map(function (p) {
         var parts = r.games.filter(function (g) { return g.money[p]; }).map(function (g) { return e(GL[g.k] || g.k) + ' <b class="' + cl(g.money[p]) + '">' + sg(g.money[p]) + '</b>'; });
         return '<div class="hb-a"><span><b>' + e(p) + '</b><small>' + (parts.join(' · ') || 'Even on everything') + '</small></span><b class="' + cl(r.tot[p]) + '">' + sg(r.tot[p]) + '</b></div>';
@@ -335,13 +380,18 @@ if (r.garbWait) { say('Garbage isn’t final yet. This fills in when it is.'); r
       r.roost.map(function (x) { var n = /^putt/i.test(x.k) ? 'putting pot' : 'Garbage pot'; return '<p class="hb-n">' + (x.c > 0 ? 'The ' + n + ' tied. The Roost holds that ' + usd(x.c) + ' until somebody wins it.' : e(x.p) + ' won the ' + n + '. ' + usd(x.c) + ' of it was carried over from earlier nights, so that part comes from The Roost.') + '</p>'; }).join('') +
       r.held.map(function (h) { return '<p class="hb-n">' + e(GL[h.k] || h.k) + ' isn’t in here: it has no winner yet.</p>'; }).join('') +
       (r.noTeam ? '<p class="hb-n">The team game isn’t in here: ' + (past ? 'its result wasn’t saved.' : 'it has no result.') + '</p>' : '');
+    if (focus) { var fb = [].filter.call(el.querySelectorAll('[data-hbk]'), function (q) { return q.getAttribute('data-hbk') === focus; })[0]; if (fb) fb.focus({ preventScroll: true }); }
   };
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest && ev.target.closest('[data-hb],[data-hbpaid]'); if (!t) return;
+    var t = ev.target.closest && ev.target.closest('[data-hb],[data-hbpaid],[data-hbkeep],[data-hbun],[data-hblog]'); if (!t) return;
     var k = t.getAttribute('data-hb');
     if (k !== null) { open[k] = !open[k]; var box = document.getElementById('matches'); if (box) box.innerHTML = h2hBetsHtml(window.data); var b = [].filter.call(document.querySelectorAll('[data-hb]'), function (x) { return x.getAttribute('data-hb') === k; })[0]; if (b) b.focus({ preventScroll: true }); return; }
-    k = t.getAttribute('data-hbpaid'); var pk = PK, p = {}; try { p = JSON.parse(ls(pk) || '{}') || {}; } catch (x) {}
-    if (p[k]) delete p[k]; else p[k] = 1; ls(pk, JSON.stringify(p)); renderSettle();
+    if (t.hasAttribute('data-hblog')) { logOpen = !logOpen; renderSettle(); return; }
+    if (t.hasAttribute('data-hbkeep')) { asking = ''; renderSettle(); return; }
+    var un = t.getAttribute('data-hbun'), p = shown[Number(un !== null ? un : t.getAttribute('data-hbpaid'))]; if (!p) return; k = payKey(p);
+    if (un !== null) { markPay(p, false); return; }
+    if ((marksOf(PN)[k] || {}).paid) { sayAt = ''; asking = asking === k ? '' : k; renderSettle(); return; }
+    markPay(p, true);
   });
   window.mixNight = mixNight; window.spanBets = spanBets; window.betsCount = betsCount; window.betsHalf = hf; window.h2hBets = h2hBets; window.h2hBetsOn = on; window.settleUp = settleUp; window.settleOn = settleOn; window.settlePast = settlePast; window.betsTally = tally; window.betsPay = betsPay; window.betsRisk = risk; window.betsSpans = spansOf; window.betsShare = share; window.betsFun = isFun; window.betsGhostSay = ghostSay;
 })();
