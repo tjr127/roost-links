@@ -2503,7 +2503,9 @@ b.up { color: var(--win); } b.dn { color: var(--loss, #F28B7C); }
 .nw-steps button[disabled] { cursor: not-allowed; }
 .nw-steps button:focus-visible, .nw-quick button:focus-visible, .nw-pick:focus-visible, .nw-more:focus-visible, .nw-w button:focus-visible, .bbb-sw:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .nw-count { display: flex; align-items: baseline; gap: 10px; } .nw-count > b { font: 700 40px/1 var(--num); color: var(--amber); } .nw-count span { font-size: 16px; font-weight: 600; } .nw-count small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 8px; }
-.nw-chips .su-pill { min-height: 48px; border-radius: 24px; padding: 0 16px; } .nw-chips .su-pill.on { background: var(--amber); border-color: var(--amber); color: #101412; } .nw-chips .su-pill.on i { font-weight: 800; }
+/* Dec 26 (Ty): the check mark sits in the pill's own margin, so a name keeps its size when it's tapped and the others don't move. */
+.su-chips .su-pill { position: relative; padding: 0 20px; } .su-chips .su-pill i { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); line-height: 1; }
+.nw-chips .su-pill { min-height: 48px; border-radius: 24px; padding: 0 21px; } .nw-chips .su-pill i { left: 6px; } .nw-chips .su-pill.on { background: var(--amber); border-color: var(--amber); color: #101412; } .nw-chips .su-pill.on i { font-weight: 800; }
 .nw-chips .su-pill[disabled] { opacity: .5; cursor: not-allowed; } .nw-chips .nw-add { background: none; border-style: dashed; border-color: #6B776F; color: var(--amber); }
 .nw-ghost, .nw-guest, .nw-ask { padding: 14px; display: flex; flex-direction: column; gap: 10px; } .nw-ghost > b, .nw-ask > b { font-size: 16px; } .nw-ghost > small { font-size: 13px; line-height: 1.4; color: var(--muted); margin-top: -4px; }
 .nw-ghost { border-color: #8A6A2B; } .nw-g { display: grid; gap: 8px; } .nw-g .su-opt { min-height: 46px; }
