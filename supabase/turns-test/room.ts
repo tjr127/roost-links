@@ -2,6 +2,7 @@
 import { act, booth, fresh, type Row, type State, view } from "./order.ts";
 import { league, lgStrokes, start as startLeague } from "./league.ts";
 import { groupOf, nextGroup, prom, startProm, strokes as promStrokes } from "./prom.ts";
+import { casual, lastHole, startCasual, strokes as casStrokes, wants } from "./casual.ts";
 export type Man = { name: string; gspro: string[]; index: number };
 // Made-up stroke index per hole (1-18), so net honors differ from gross. Not a real course's.
 const SI = [7, 13, 3, 17, 9, 1, 15, 5, 11, 8, 14, 4, 18, 10, 2, 16, 6, 12];
@@ -35,10 +36,10 @@ function dropGhosts(r: State, teed: number) {
 function sawHole(r: State, h: number) { if (!(h >= 1 && h <= 18)) return; if (r.start === null || h < r.start) r.start = h; if (r.last === null || h > r.last) r.last = h; }
 export function rows(r: State, men: Man[]): Row[] {
   if (r.start === null) return [];
-  const end = r.start >= 10 || r.last >= 10 ? 18 : 9, out: Row[] = [];
+  const end = r.casual ? lastHole(r) : r.start >= 10 || r.last >= 10 ? 18 : 9, out: Row[] = [];
   for (const n of r.players) for (let h = r.start; h <= end; h++) {
     const g = r.scores[n]?.[h] ?? null;
-    out.push({ name: n, hole: h, par: r.par[h] ?? null, gross: g, net: g === null ? null : g - (r.prom ? promStrokes(men, n, h) : r.league ? lgStrokes(men, n, h) : strokes(men.find((m) => m.name === n)?.index ?? 0, h)) });
+    out.push({ name: n, hole: h, par: r.par[h] ?? null, gross: g, net: g === null ? null : g - (r.prom ? promStrokes(men, n, h) : r.casual ? casStrokes(r, men, n, h) : r.league ? lgStrokes(men, n, h) : strokes(men.find((m) => m.name === n)?.index ?? 0, h)) });
   }
   return out;
 }
@@ -61,14 +62,16 @@ function book(r: State, n: string, h: any): boolean {
 export function handle(route: string, r: State, men: Man[], now: number, b: any): State {
   if (route === "setup") {   // a clean slate: players in tee order (may be empty: then they're added as they show up)
     const mode = ["off", "watch", "on"].includes(b.mode) ? b.mode : r.turn.mode, n = r.n + 1, wasProm = r.prom ?? null;
-    Object.assign(r, blank(n)); r.turn.mode = mode; r.prom = null; r.league = null; r.lg = {};
+    Object.assign(r, blank(n)); r.turn.mode = mode; r.prom = null; r.league = null; r.casual = null; r.lg = {};
     if (b.prom) {   // Dec 24: the Prom rehearsal, three groups one after the other
       const bad = startProm(r, wasProm, b, now); if (bad) return { ok: false, error: bad };
       seat(r, r.prom.at); return { ...look(r, men, now), players: r.players, groups: r.prom.groups };
     }
     for (const p of (Array.isArray(b.players) ? b.players : []).slice(0, 8)) add(r, sheetName(p, men));
     r.set = r.players.length > 0; r.want = r.players.length;
-    if (b.league && r.players.length >= 2) startLeague(r, men);   // Dec 22: a pretend league night
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
+    if (b.league && r.players.length >= 2 && wants(r, day)) startCasual(r);   // Dec 25: a casual night with matches, see casual.ts
+    else if (b.league && r.players.length >= 2) startLeague(r, men);   // Dec 22: a pretend league night
     return { ...look(r, men, now), players: r.players };
   }
   if (route === "agent") {
@@ -94,12 +97,13 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       r.scores[name] ??= {};
       o.status = r.scores[name][hole] === gross ? "same" : "saved"; r.scores[name][hole] = gross; res.push(o);
       if (r.prom) book(r, name, h);
-      if (r.league) { r.lg ??= {}; r.lg[name] ??= {}; r.lg[name][hole] = { g: gross, putts: Number(h.putts) || 0, mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }; }
+      if (r.league || r.casual) { r.lg ??= {}; r.lg[name] ??= {}; r.lg[name][hole] = { g: gross, putts: Number(h.putts) || 0, mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }; }
     }
     dropGhosts(r, 0); look(r, men, now);
     return { ok: true, test: true, results: res, notes: r.notes || [] };
   }
   if (route === "league" && r.prom) return prom(r, men, String(b.today ?? "").slice(0, 10), b.kind === "garbage" ? "garbage" : "data");
+  if (route === "league" && r.casual) return casual(r, men, String(b.today ?? "").slice(0, 10), b.kind === "garbage" ? "garbage" : "data");
   if (route === "league") return league(r, men, String(b.today ?? "").slice(0, 10), b.kind === "garbage" ? "garbage" : "data");
   if (route === "poll") {
     const q = { ...b };

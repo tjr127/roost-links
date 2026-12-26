@@ -9,6 +9,7 @@ const PAR = [4, 5, 3, 4, 5, 4, 3, 4, 4, 4, 5, 3, 4, 4, 4, 5, 3, 4], IDX = [15, 7
 const TEES = [["Tips", "Blue", [409, 529, 180, 448, 570, 361, 205, 452, 413, 357, 557, 137, 385, 355, 461, 537, 221, 489]],
   ["Long", "White", [361, 509, 153, 404, 528, 343, 185, 397, 371, 301, 512, 102, 331, 314, 417, 478, 165, 415]],
   ["Short", "Red", [315, 440, 109, 355, 460, 269, 127, 336, 347, 284, 476, 88, 314, 257, 355, 410, 128, 366]]] as [string, string, number[]][];
+export { IDX as COURSE_IDX, PAR as COURSE_PAR, TEES as COURSE_TEES };   // casual.ts plays the same course
 const POOL = ["Clint", "Donnie", "Walty", "Nick", "Schertzer", "Mike", "Stonesniffer", "Sunderman", "Tom", "KOB"];
 const teeOf = (n: string) => (n === "Ty" ? "Tips" : "Long");
 const nine = (r: S) => ((r.start ?? 10) >= 10 ? [10, 11, 12, 13, 14, 15, 16, 17, 18] : [1, 2, 3, 4, 5, 6, 7, 8, 9]);
