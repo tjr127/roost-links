@@ -1,0 +1,62 @@
+// A PRETEND CASUAL NIGHT for robot rounds (Dec 25, 2026): head-to-head matches (and a team game, low net, low putts) on the robots' real
+// scores, shaped like the real feed on a casual night, so the booth, the bar TV and the TEST app show it as they would. Whistling Straits
+// (GSPro: DPC Lake Michigan). Everybody on the card is a robot. Pure, no database, never saved anywhere but test_room.
+// What to play comes from state.plan in test_room (today's only), read when the launcher asks for a league night (league=on):
+//   { day: "2026-12-25", nine: "18" | "Front" | "Back", h2h: { way, who, over, amt }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
+import { COURSE_IDX as IDX, COURSE_PAR as PAR, COURSE_TEES as TEES, type Man } from "./league.ts";
+type S = Record<string, any>;
+const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18] };
+const span = (r: S) => SP[r.casual.nine] ?? SP["18"];
+export const lastHole = (r: S): number => span(r)[1];
+const holesOf = (r: S) => { const [a, b] = span(r); return Array.from({ length: b - a + 1 }, (_, i) => a + i); };
+const rd = (x: number) => Math.round(Math.round(x * 1000) / 1000) + 0;
+const teeOf = (n: string) => (n === "Ty" ? "Tips" : "Long");
+export const hcp = (r: S, men: Man[], n: string) => rd((men.find((m) => m.name === n)?.index ?? 12) * holesOf(r).length / 18);
+/** Strokes on a hole: the course handicap over tonight's holes, hardest first. */
+export function strokes(r: S, men: Man[], n: string, hole: number): number {
+  const c = Math.max(0, hcp(r, men, n)), hs = holesOf(r).sort((a, b) => IDX[a - 1] - IDX[b - 1]), k = hs.length;
+  return Math.floor(c / k) + (hs.indexOf(hole) < c % k ? 1 : 0);
+}
+export const wants = (r: S, today: string) => !!(r.plan && r.plan.day === today);
+/** At setup. Same rules as nightH2h_ in apps-script/night-h2h.gs: pairs two by two in tee order, the odd man plays the ghost. */
+export function startCasual(r: S) {
+  const p = r.plan, men: string[] = r.players.slice(), nine = SP[p.nine] ? p.nine : "18", c: S = { nine, day: p.day, low: Number(p.low) || 0, lputt: Number(p.lputt) || 0, team: 0, teams: [], game: "Min", h2h: null };
+  if (p.h2h) {
+    const who = p.h2h.who === "all" && men.length >= 3 ? "all" : "pairs";
+    const h: S = { way: p.h2h.way === "stable" ? "stable" : "match", who, over: nine === "18" ? p.h2h.over || "all" : "all", amt: Math.max(1, Math.min(50, Math.round(Number(p.h2h.amt) || 5))), men, pairs: [], odd: "" };
+    if (who === "pairs") {
+      for (let i = 0; i + 1 < men.length; i += 2) h.pairs.push([men[i], men[i + 1]]);
+      if (men.length % 2) { h.odd = men[men.length - 1]; h.gh = {}; const o = men.slice(0, -1); for (let k = SP[nine][0]; k <= SP[nine][1]; k++) h.gh[k] = o[Math.floor(Math.random() * o.length)]; }
+    }
+    c.h2h = h;
+  }
+  if (Array.isArray(p.teams) && p.teams.length > 1 && p.teams.flat().every((n: string) => men.includes(n))) { c.teams = p.teams; c.team = Number(p.team) || 0; }
+  r.casual = c;
+}
+const pts = (net: number, par: number) => Math.max(0, Math.min(5, 2 - (net - par)));
+/** Everything the booth and the TEST app read. kind: "data" or "garbage" (off tonight). */
+export function casual(r: S, men: Man[], today: string, kind: string): S {
+  if (kind === "garbage") return { ok: true, garbage: { on: false, rev: 1 } };
+  const C = r.casual, hs = holesOf(r), all: string[] = r.players, hole = (n: string, h: number) => r.lg?.[n]?.[h] ?? null;
+  const net = (n: string, h: number): number | null => { const x = hole(n, h); return x ? x.g - strokes(r, men, n, h) : null; };
+  const played = (n: string) => hs.filter((h) => hole(n, h)), thru = (n: string) => { const k = played(n).length; return k >= hs.length ? "F" : k ? "Thru " + k : ""; };
+  const cards = all.map((n) => ({ name: n, tees: teeOf(n), hcp: String(hcp(r, men, n)), holes: hs.map((h) => { const x = hole(n, h), s = strokes(r, men, n, h), par = PAR[h - 1];
+    return { hole: h, par: String(par), idx: String(IDX[h - 1]), g: x ? String(x.g) : "", s: String(s), n: x ? String(x.g - s) : "", p: x ? String(pts(x.g - s, par)) : "", m: "", pen: "", cz: "", pt: x ? x.putts : "" }; }) }));
+  const total = (n: string, f: (h: number) => number) => String(played(n).reduce((a, h) => a + f(h), 0));
+  const field = all.filter((n) => played(n).length).map((n) => ({ player: n, thru: String(played(n).length), gross: total(n, (h) => hole(n, h).g), net: total(n, (h) => net(n, h)!), pts: total(n, (h) => pts(net(n, h)!, PAR[h - 1])), putts: total(n, (h) => hole(n, h).putts) }));
+  // Net best ball, once the whole team is in on a hole
+  const teams = (C.teams as string[][]).map((t, k) => { const by = hs.map((h) => { const v = t.map((n) => net(n, h)); return v.some((x) => x === null) ? "" : String(Math.min(...(v as number[]))); }), any = by.some((x) => x !== "");
+    return { team: "Team " + (k + 1), names: t, by, score: any ? String(by.reduce((a, x) => a + Number(x), 0)) : "" }; });
+  const day = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
+  const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + " 9");
+  return { ok: true, data: {
+    title, roundType: "Casual", live: true, prom: false, lg: null, matches: [], nightH2h: true, sixHoles: true, cards, field, cursed: { on: false }, ctp: { on: false, rev: 0 },
+    night: { night: title, fmt: "own", hcp: "net", allow: 1, sides: C.teams.length ? "fixed" : "none", game: C.teams.length ? C.game : "", count: "net", pots: { team: C.team, low: C.low, lputt: C.lputt, hputt: 0 },
+      tie: { team: "tb", low: "split" }, tb: ["putts", "split"], teams: C.teams, over: {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}) },
+    teams: teams.map((t) => ({ team: t.team, score: t.score, game: C.game, players: t.names.join(", "), members: t.names.map((n) => ({ name: n, thru: thru(n) })) })), teamGame: C.teams.length ? { scoring: "Net", game: C.game, desc: "" } : {},
+    teamDetail: !C.teams.length ? null : { game: C.game, scoring: "Net", counted: "Total", desc: "", minPlayers: 1, lowWins: true, holes: hs.map((h, i) => ({ col: i + 4, hole: h, par: String(PAR[h - 1]), counted: true })),
+      teams: teams.map((t) => ({ name: t.team, players: t.names.map((n) => ({ name: n, scores: hs.map((h) => { const v = net(n, h); return v === null ? "" : String(v); }) })), team: t.by, birdie: hs.map(() => false), total: t.score, eligible: true })) },
+    teeTimes: { night: today, label: "", type: "Casual", course: "Whistling Straits", state: "open", times: {}, confirmed: null, casual: true, guests: [] },
+    teeInfo: { course: "Whistling Straits", nine: C.nine === "18" ? "" : C.nine, tees: TEES.map(([tee, color, y]) => ({ tee, color, yards: hs.reduce((a, h) => a + y[h - 1], 0), total: y.reduce((a, b) => a + b, 0), holes: y })) },
+    putts: { mode: "Low", night: "", tonight: false, carry: 0, lastWin: null, next: "", players: all.length, pot: 0 }, garbage: { on: false, rev: 1 }, agentStats: { players: [], longest: 0 } } };
+}
