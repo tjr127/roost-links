@@ -86,6 +86,7 @@
         if (api === 'data') return url.searchParams.get('rebuild') ? Promise.resolve(reply({ ok: true })) : board();
         if (api === 'garbage' && plain && window.MadeUp && MadeUp.on()) return Promise.resolve(reply({ ok: true, garbage: { on: false, rev: 1 } }));
         if (api === 'garbage' && plain) return getView().then(function (v) { return v && v.on ? reply({ ok: true, garbage: v.garbage }) : real(input, init); });
+        if (api === 'ctp' && url.searchParams.get('for') === 'settle' && window.MadeUp && MadeUp.on()) return Promise.resolve(reply({ ok: true, games: MadeUp.ctpGames() }));
         if (api === 'ctp' && plain) return Promise.resolve(reply({ ok: true, ctp: { on: false, rev: 0 } }));
         if (READS[api]) return real(input, init);
       }
@@ -123,7 +124,7 @@
   function mark() {
     var el = document.getElementById('testbar'); if (!el) return;
     var M = window.MadeUp && MadeUp.state(), bt = document.getElementById('testbtns');
-    var bh = !M ? '<button type="button" data-mu="start">Try a casual night</button>' : (!M.set ? '<button type="button" data-mu="setup">Set it up</button>' : M.thru < M.holes ? '<button type="button" data-mu="play">Play a hole</button><button type="button" data-mu="all">Finish</button>' : '') + (M.thru ? '<button type="button" data-mu="fresh">New scores</button>' : '') + '<button type="button" data-mu="stop">Quit</button>';
+    var bh = !M ? '<button type="button" data-mu="start">Try a casual night</button>' : (!M.set ? '<button type="button" data-mu="setup">Set it up</button>' : M.thru < M.holes ? '<button type="button" data-mu="play">Play a hole</button><button type="button" data-mu="all">Finish</button>' : '') + (M.thru ? '<button type="button" data-mu="fresh">New scores</button>' : '') + (M.ctp ? '' : '<button type="button" data-mu="ctp">Add a CTP game</button>') + '<button type="button" data-mu="stop">Quit</button>';
     if (bt && bt.innerHTML !== bh) bt.innerHTML = bh;   // only when it changed, so a tap is never lost
     if (M) { el.className = 'tb-on'; el.children[1].textContent = 'Made-up night, ' + (!M.set ? 'not set up' : !M.thru ? 'on the first tee' : M.thru < M.holes ? 'thru ' + M.thru : 'finished'); return; }
     el.className = 'tb-' + state;
@@ -140,7 +141,7 @@
         ls('roostAuth', JSON.stringify({ name: 'Ty', token: '', admin: true, shared: true })); ls('roostBrowse', null); ls('me', 'Ty'); ls('tab', 'adminsetup'); ls('roostTestGo', '1'); location.reload(); return;
       }
       if (k === 'stop') { if (!window.confirm('Quit the made-up night?')) return; M.stop(); location.reload(); return; }
-      if (k === 'play') M.play(1); else if (k === 'all') M.play(18); else if (k === 'fresh') M.fresh();
+      if (k === 'play') M.play(1); else if (k === 'all') M.play(18); else if (k === 'fresh') M.fresh(); else if (k === 'ctp') { M.ctp(); if (window.ctpRecheck) ctpRecheck(); }
       mark(); if (typeof window.load === 'function') window.load();
     });
     if (ls('roostTestGo')) { ls('roostTestGo', null); var n = 0, t = setInterval(function () { if (window.data && window.showTab) { clearInterval(t); showTab('adminsetup'); } else if (++n > 100) clearInterval(t); }, 200); }

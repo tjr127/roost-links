@@ -235,7 +235,7 @@
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=281"></script>
+<script src="bets.js?v=283"></script>
 <script src="night.js?v=281"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
@@ -2747,9 +2747,9 @@ function renderField() {
     var hb = document.querySelector('.subnav[data-for="board"] [data-tab="tonight"]'), off = !!(data && data.roundType === 'Casual' && !bp.night), offM = off && !(window.h2hBetsOn && h2hBetsOn(data));
     if (hb) hb.classList.toggle('hide', offM);   // Dec 23: a casual night can have head-to-heads (bets.js)
     if (offM && curTab === 'tonight') showTab(boardDefault(), true);
-    var sp = document.getElementById('settlepill'), onS = !!(off && window.settleOn && settleOn(data));
+    var sp = document.getElementById('settlepill'), pq = bp.night && window.settlePast ? settlePast(bp.night) : null, onS = bp.night ? !!(pq && (pq.games.length || pq.held.length)) : !!(off && window.settleOn && settleOn(data)), wt = !!(bp.night && !pq);   // Dec 26 (Ty): past casual nights too
     if (sp) sp.classList.toggle('hide', !onS);
-    if (!onS && curTab === 'settle') showTab(boardDefault(), true);
+    if (!onS && !wt && curTab === 'settle') showTab(bp.night ? 'field' : boardDefault(), true);
     var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = !!(off && data.night && oneBallFmt(data.night.fmt));
     if (fb) fb.classList.toggle('hide', offF);
     if (offF && curTab === 'field') showTab('teams', true);
@@ -2834,6 +2834,7 @@ function renderField() {
     var t = ['tonight', 'teams', 'field'].filter(function (k) { return has[k]; })[0];
     if (t) showTab(t, true);
   }
+  window.pastBoardNight = function () { return bp.night; };
   window.renderBoardPast = function () {
     bpList(); h2hSync();
     var sel = document.getElementById('bnsel');
@@ -2846,6 +2847,7 @@ function renderField() {
     if (bp.night && !opts.some(function (o) { return o.v === bp.night; })) bp.night = '';
     sel.value = bp.night;
     document.body.classList.toggle('bpast', !!bp.night);
+    if (curTab === 'settle' && window.renderSettle) try { renderSettle(data); } catch (x) { console.error(x); }
     if (!bp.night) { bp.defFor = ''; pastPills(null); var pn0 = data && data.posted, pd0 = pn0 ? bpGet(pn0) : null; renderNightSums(pn0 && pd0 && !pd0.err ? pn0 : '', pd0); teamPostedCheck(data); return; }
     var d = bpGet(bp.night), h = document.getElementById('pastH2H'), t = document.getElementById('pastTeam'), f = document.getElementById('pastField');
     renderNightSums(d && !d.err ? bp.night : '', d); if (d && !d.err) pastPills(d);
@@ -3223,7 +3225,7 @@ function renderField() {
 <script src="interview.js?v=280"></script>
 <script src="turn.js?v=265"></script>
 <script src="setup.js?v=281"></script>
-<script src="earnings.js?v=276"></script>
+<script src="earnings.js?v=283"></script>
 <script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

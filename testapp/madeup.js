@@ -102,8 +102,11 @@
     keep(); return { ok: true, night: N.cfg };
   }
   window.MadeUp = {
-    on: function () { return !!N; }, state: function () { return N ? { thru: N.thru, holes: holes().length, set: !!N.cfg } : null; }, board: board, post: post,
+    on: function () { return !!N; }, state: function () { return N ? { thru: N.thru, holes: holes().length, set: !!N.cfg, ctp: !!N.ctp } : null; }, board: board, post: post,
     start: function () { N = { players: ['Ty', 'KOB', 'Donnie', 'Clint', 'Walty', 'Nick', 'Sunderman', 'Stonesniffer'], nine: '18', cfg: null, thru: 0, seed: String(Math.random()) }; keep(); },
+    // Dec 26: a made-up closest-to-the-pin game: four men from the round and one who wasn't in it. $1 a hole each, whole pots.
+    ctp: function () { var men = N.players.slice(0, 4).concat(['Tom', 'Jeff', 'Mike'].filter(function (p) { return N.players.indexOf(p) < 0; }).slice(0, 1)), net = {}; men.forEach(function (p) { net[p] = -6; }); for (var i = 0; i < 6; i++) net[men[Math.floor(Math.random() * men.length)]] += men.length; N.ctp = { id: String(Date.now()), net: net }; keep(); },
+    ctpGames: function () { return N && N.ctp ? [{ id: N.ctp.id, night: '', net: N.ctp.net }] : []; },
     play: function (n) { N.thru = Math.min(holes().length, N.thru + n); keep(); },
     fresh: function () { N.thru = 0; N.seed = String(Math.random()); keep(); }, stop: function () { N = null; keep(); }
   };

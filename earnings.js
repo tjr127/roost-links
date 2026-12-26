@@ -168,8 +168,8 @@
     var fed = {};
     (st.ctpg || []).forEach(function (g) {
       fed[g.id] = true;
-      var lab = (st.labels || {})[g.night] || ('CTP game · ' + g.night);
-      Object.keys(g.net || {}).forEach(function (p) { add(g.night, lab, 'ctp', p, Number((g.won || {})[p]) || 0, Number((g.paid || {})[p]) || 0); });
+      var lab = (st.labels || {})[ctpNightOf(g)] || ('CTP game · ' + ctpNightOf(g));
+      Object.keys(g.net || {}).forEach(function (p) { add(ctpNightOf(g), lab, 'ctp', p, Number((g.won || {})[p]) || 0, Number((g.paid || {})[p]) || 0); });
     });
     EXTRA.forEach(function (x) { if (!x.gid || !fed[x.gid]) add(x.n, x.l, x.g, x.p, x.won, x.paid); });
     if (SEASON_SETTLED) feePayers(members).forEach(function (p) { add('', 'Season entry', 'season', p, 0, BUY.season); });
@@ -250,6 +250,20 @@
   // Dec 6 (Ty): Nightly summaries for a finished night: low net, team game and putting pot results with the money,
   // plus the signed-in player's total for the night (every game that night). Same math as this page, so they agree.
   // Returns null until the season's nights have loaded (the board re-draws when they arrive).
+  // Dec 26: a closest-to-the-pin game that starts after midnight belongs to the night before (the game's id is its start time).
+  function ctpNightOf(g) { var t = Number(g.id); return t > 1e12 ? new Date(t - 18000000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : g.night; }
+  window.ctpNightOf = ctpNightOf;
+  // Dec 26 (Ty): a past casual night's money, bet by bet, for Settle up: { men, games: [{ k, net: { name: dollars } }] }. null = still loading.
+  window.nightLedger = function (night) {
+    if (!st.nights || st.garb === undefined || st.ctpg === undefined) { load(); return null; }
+    var x = st.nights.filter(function (q) { return q.night === night; })[0], b = st.by[night];
+    if (!st.busy && Date.now() - (st.at || 0) > 120000) load();
+    if (!x || x.type !== 'Casual') return st.busy && !x ? null : { men: [], games: [] };
+    if (!b) return st.busy ? null : { men: [], games: [], err: true };
+    var c = compute(), by = {}, G = [];
+    c.L.forEach(function (r) { if (r.n !== night) return; var g = by[r.g]; if (!g) G.push(g = by[r.g] = { k: r.g, net: {} }); g.net[r.p] = (g.net[r.p] || 0) + r.won - r.paid; });
+    return { men: (b.field || []).map(function (r) { return r.player; }).filter(function (p) { return G.some(function (g) { return g.k !== 'ctp' && p in g.net; }); }), games: G, noTeam: c.noTeam.some(function (q) { return q.night === night; }), noCtp: st.ctpg === null };
+  };
   window.nightMoney = function (night) {
     if (!st.nights) { load(); return null; }
     var c = compute(), r = c.NM[night]; if (!r) return null;
