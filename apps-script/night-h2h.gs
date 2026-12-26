@@ -6,13 +6,13 @@
 // ===================================================================
 /** Checks the app's head-to-head setup. null = none, { error } = say so, else what gets stored. prev = the stored one (keeps the ghost's draw). */
 function nightH2h_(h, players, fmt, nine, prev) {
-  if (!h || !(Number(h.amt) > 0)) return null;
+  if (!h || h.amt === '' || h.amt === null || !(Number(h.amt) >= 0)) return null;   // Dec 25 (Ty): 0 = just for fun, no money on it
   if (fmt !== 'own') return { error: 'Head-to-heads need everybody on his own ball.' };
   if (players.length < 2) return { error: 'Head-to-heads need 2 players.' };
   var way = h.way === 'stable' ? 'stable' : 'match', who = h.who === 'all' ? 'all' : 'pairs';
   if (who === 'all' && (players.length < 3 || players.length > 5)) return { error: 'Everyone v everyone is for 3 to 5 players.' };
   var over = ['all', 'front', 'back', 'nassau', 'six1', 'six2', 'six3', 'sixes'].indexOf(h.over) >= 0 && String(nine) === '18' ? h.over : 'all';
-  var out = { way: way, who: who, over: over, amt: Math.max(1, Math.min(50, Math.round(Number(h.amt)))), men: players.slice(), pairs: [], odd: '' };
+  var out = { way: way, who: who, over: over, amt: Math.max(0, Math.min(50, Math.round(Number(h.amt)))), men: players.slice(), pairs: [], odd: '' };
   if (who === 'all') return out;
   // The order he picked, two by two; anybody missing goes on the end.
   var seen = {}, line = [];
@@ -46,6 +46,11 @@ function nightMix_(m, fmt, nine, teams) {
 function nightOver_(o, nine) {
   var out = {}; if (String(nine) !== '18') return out;
   ['team', 'low', 'lputt', 'hputt'].forEach(function (k) { if (['front', 'back', 'nassau', 'six1', 'six2', 'six3', 'sixes'].indexOf((o || {})[k]) >= 0) out[k] = o[k]; });
+  return out;
+}
+/** Low net and putts that are on with no money: { low: 1, lputt: 1, hputt: 1 }. Teams and matches need no mark. */
+function nightFun_(f, pots, fmt) {
+  var out = {}; ['low', 'lputt', 'hputt'].forEach(function (k) { if (f && f[k] && !Number((pots || {})[k]) && (k !== 'low' || fmt === 'own')) out[k] = 1; });
   return out;
 }
 /** Finish the night: { net|team|sputt|h2h: { player: [won, paid] } } from the app, numbers only, players on Tonight only. null = nothing usable. */

@@ -417,9 +417,10 @@
       short.map(function (t) { var ns = names(t); return '<button type="button" class="en-save" data-su="gon:' + e(ns[0]) + '"' + (busy ? ' disabled' : '') + '>\ud83d\udc7b Give ' + e(ns.join(' & ')) + ' a ghost</button>'; }).join('');
   }
   // "$5 a man", or "3 × $5 a man" with which holes, when the bet is more than one (Dec 23).
+  function funOn(cfg, k) { return !!(window.betsFun && betsFun(cfg, k)); }   // Dec 25: that bet is on, with no money
   function amtOf(cfg, k) {
     var n = window.betsCount ? betsCount(cfg, k) : 1, o = (cfg.over || {})[k];
-    return (n > 1 ? n + ' × ' : '') + '$' + cfg.pots[k] + ' a man' + (o && o !== 'all' && window.nightOver ? '<small>' + e(nightOver(o)) + '</small>' : '');
+    return (cfg.pots[k] ? (n > 1 ? n + ' × ' : '') + '$' + cfg.pots[k] + ' a man' : 'Just for fun') + (o && o !== 'all' && window.nightOver ? '<small>' + e(nightOver(o)) + '</small>' : '');
   }
   // An ASS night is saved as Mix it up with its three formats: call it by its name.
   function fmtName(cfg) { var s = cfg.mix && cfg.mix.segs; return s && s.length === 3 && s[0].fmt === 'alt' && s[1].fmt === 'scr' && s[2].fmt === 'sha' && s[2].game === 'Low Ball/Low Total' && s[0].to - s[0].from === 5 ? 'ASS' : FMT[cfg.fmt] || cfg.fmt; }
@@ -437,13 +438,13 @@
       var tn = (cfg.teams || []).map(function (t) { return t.map(function (x) { return x === GH ? '\ud83d\udc7b ' + (gname || 'Ghost') : x; }).join(' & '); }).join('  ·  ');
       out += '<div class="card su-rev"><div><span>Format</span><b>' + e(fmtName(cfg)) + '</b></div>' +
         '<div><span>Strokes</span><b>' + (cfg.hcp === 'gross' ? 'Gross' : cfg.fmt === 'ass' || cfg.fmt === 'mix' ? 'Net · alt shot 50%, scramble 35/15, shamble ' + Math.round((cfg.sha || 0.85) * 100) + '%' : oneBallFmt(cfg.fmt) ? 'Net · team handicaps' + (cfg.thc ? ' ' + cfg.thc.join(' / ') : '') : 'Net · ' + Math.round(cfg.allow * 100) + '% handicaps') + '</b></div>' +
-        (cfg.sides === 'six' && cfg.six ? '<div><span>Team game</span><b>Six-six-six · ' + e(gn(cfg.game)) + ' · $' + cfg.pots.team + ' a man each six</b></div>' + SIXP.map(function (pp, s) { return '<div><span>Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + '</span><b>' + e(cfg.six[pp[0][0]] + ' & ' + cfg.six[pp[0][1]] + ' v ' + cfg.six[pp[1][0]] + ' & ' + cfg.six[pp[1][1]]) + '</b></div>'; }).join('') : '') +
+        (cfg.sides === 'six' && cfg.six ? '<div><span>Team game</span><b>Six-six-six · ' + e(gn(cfg.game)) + (cfg.pots.team ? ' · $' + cfg.pots.team + ' a man each six' : ' · just for fun') + '</b></div>' + SIXP.map(function (pp, s) { return '<div><span>Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + '</span><b>' + e(cfg.six[pp[0][0]] + ' & ' + cfg.six[pp[0][1]] + ' v ' + cfg.six[pp[1][0]] + ' & ' + cfg.six[pp[1][1]]) + '</b></div>'; }).join('') : '') +
         (cfg.mix ? cfg.mix.segs.map(function (x) { return '<div><span>Holes ' + x.from + '\u2013' + x.to + '</span><b>' + e(FMT[x.fmt] + (x.fmt === 'sha' || x.fmt === 'own' ? ', ' + (window.nightGame ? nightGame(x.game) : gn(x.game)).toLowerCase() : '')) + '<small>' + (x.game === 'Low Ball/Low Total' && x.fmt !== 'alt' && x.fmt !== 'scr' ? 2 : x.w) + (x.w === 1 ? ' point' : ' points') + ' a hole</small></b></div>'; }).join('') : '') +
         (cfg.game && cfg.sides !== 'six' ? (oneBallFmt(cfg.fmt) || cfg.fmt === 'ass' || cfg.fmt === 'mix' ? '<div><span>Team pot</span><b>' + amtOf(cfg, 'team') + '</b></div>' : '<div><span>Team game</span><b>' + e(gn(cfg.game)) + ' · ' + amtOf(cfg, 'team') + '</b></div>') : '') +
-        (cfg.pots.low ? '<div><span>Low net</span><b>' + amtOf(cfg, 'low') + '</b></div>' : '') +
-        (cfg.h2h ? '<div><span>Head-to-head<small>' + e((cfg.h2h.who === 'all' ? ['Everyone v everyone'] : (cfg.h2h.pairs || []).map(function (p) { return p.join(' v '); }).concat(cfg.h2h.odd ? [cfg.h2h.odd + ' v the ghost'] : [])).join(', ')) + '</small></span><b style="white-space:nowrap">' + (window.betsSpans && betsSpans(cfg.h2h.over, true).length > 1 ? '3 × $' + cfg.h2h.amt : '$' + cfg.h2h.amt + ' a match') + '<small>' + (cfg.h2h.way === 'match' ? 'Match play' : 'Stableford') + '</small>' + (cfg.h2h.over !== 'all' && window.nightOver ? '<small style="white-space:nowrap">' + e(nightOver(cfg.h2h.over)) + '</small>' : '') + '</b></div>' : '') +
-        (cfg.pots.lputt ? '<div><span>Low putts</span><b>' + amtOf(cfg, 'lputt') + '</b></div>' : '') +
-        (cfg.pots.hputt ? '<div><span>High putts</span><b>' + amtOf(cfg, 'hputt') + '</b></div>' : '') +
+        (cfg.pots.low || funOn(cfg, 'low') ? '<div><span>Low net</span><b>' + amtOf(cfg, 'low') + '</b></div>' : '') +
+        (cfg.h2h ? '<div><span>Head-to-head<small>' + e((cfg.h2h.who === 'all' ? ['Everyone v everyone'] : (cfg.h2h.pairs || []).map(function (p) { return p.join(' v '); }).concat(cfg.h2h.odd ? [cfg.h2h.odd + ' v the ghost'] : [])).join(', ')) + '</small></span><b style="white-space:nowrap">' + (!cfg.h2h.amt ? 'Just for fun' : window.betsSpans && betsSpans(cfg.h2h.over, true).length > 1 ? '3 × $' + cfg.h2h.amt : '$' + cfg.h2h.amt + ' a match') + '<small>' + (cfg.h2h.way === 'match' ? 'Match play' : 'Stableford') + '</small>' + (cfg.h2h.over !== 'all' && window.nightOver ? '<small style="white-space:nowrap">' + e(nightOver(cfg.h2h.over)) + '</small>' : '') + '</b></div>' : '') +
+        (cfg.pots.lputt || funOn(cfg, 'lputt') ? '<div><span>Low putts</span><b>' + amtOf(cfg, 'lputt') + '</b></div>' : '') +
+        (cfg.pots.hputt || funOn(cfg, 'hputt') ? '<div><span>High putts</span><b>' + amtOf(cfg, 'hputt') + '</b></div>' : '') +
         (tn ? '<div><span>Teams</span><b>' + e(tn) + '</b></div>' : '') +
         (gname ? '<div><span>Ghost<small>' + (cfg.ghost.when === 'end' ? 'Spun for' : 'Drawn') + ' for Team ' + (cfg.ghost.team + 1) + '; his round counts for both teams</small></span><b>\ud83d\udc7b ' + e(gname) + '</b></div>' : '') +
         (cfg.ghost && cfg.ghost.when === 'end' && !gname ? '<div><span>Ghost<small>Team ' + (cfg.ghost.team + 1) + '\u2019s ghost is spun for after the round</small></span><b>\ud83d\udc7b ?</b></div>' : '') + '</div>' +
@@ -487,7 +488,7 @@
     var lgs = D().roundType !== 'Casual' && lgNight(), lgg = lgs && lgs.ghost;
     if (lgg) return '\ud83d\udc7b Ghost with ' + (lgg.mates || []).join(' & ') + (lgg.name ? ' · ' + lgg.name : ' · spin after the late round');
     if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Ghost player · casual night setup';
-    return fmtName(cfg) + (cfg.game && !oneBallFmt(cfg.fmt) && cfg.fmt !== 'mix' ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.h2h ? ' · $' + cfg.h2h.amt + ' matches' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '') + (cfg.pots.lputt ? ' · $' + cfg.pots.lputt + ' low putts' : '') + (cfg.pots.hputt ? ' · $' + cfg.pots.hputt + ' high putts' : '');
+    return fmtName(cfg) + (cfg.game && !oneBallFmt(cfg.fmt) && cfg.fmt !== 'mix' ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.h2h ? (cfg.h2h.amt ? ' · $' + cfg.h2h.amt : ' · just for fun') + ' matches' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '') + (cfg.pots.lputt ? ' · $' + cfg.pots.lputt + ' low putts' : '') + (cfg.pots.hputt ? ' · $' + cfg.pots.hputt + ' high putts' : '');
   };
 
   function post(body, done) {

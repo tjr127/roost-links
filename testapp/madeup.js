@@ -81,7 +81,7 @@
     var mix = nightMix_(c.mix, fmt, nine, teams); if (mix && mix.error) return { ok: false, error: mix.error };
     var cfg = { night: '', fmt: fmt, hcp: c.hcp === 'gross' ? 'gross' : 'net', allow: c.hcp === 'gross' ? 0 : fmt === 'own' || fmt === 'sha' ? (c.allow === undefined ? 1 : c.allow) : 1, sides: c.sides === 'six' ? 'six' : teams.length ? 'fixed' : 'none',
       game: teams.length || c.sides === 'six' ? c.game || 'Min' : '', count: c.count === 'stable' ? 'stable' : 'net', pots: c.pots || {}, tie: { team: (c.tie || {}).team === 'split' ? 'split' : 'tb', low: 'split' }, tb: c.tb || ['putts', 'split'], teams: teams, by: 'Ty', at: new Date().toISOString() };
-    if (c.sides === 'six') cfg.six = c.six; if (fmt === 'ass') cfg.sha = c.sha || 0.85; if (h2h) cfg.h2h = h2h; if (mix) { cfg.mix = mix; cfg.sha = c.sha || 0.85; } cfg.over = nightOver_(c.over, nine);
+    if (c.sides === 'six') cfg.six = c.six; if (fmt === 'ass') cfg.sha = c.sha || 0.85; if (h2h) cfg.h2h = h2h; if (mix) { cfg.mix = mix; cfg.sha = c.sha || 0.85; } cfg.over = nightOver_(c.over, nine); cfg.fun = nightFun_(c.fun, cfg.pots, fmt);
     var gT = -1; teams.forEach(function (t, k) { if (t.indexOf('Ghost') >= 0) gT = k; });
     if (gT >= 0) { var el = players.filter(function (p) { return teams[gT].indexOf(p) < 0; }); var pg = prev && prev.ghost, same = pg && pg.name && pg.when === (c.ghostWhen === 'end' ? 'end' : 'start') && JSON.stringify(prev.teams) === JSON.stringify(teams); cfg.ghost = same ? pg : c.ghostWhen === 'end' ? { team: gT, when: 'end', name: '', spin: null } : { team: gT, when: 'start', name: el[Math.floor(Math.random() * el.length)] }; }
     N.players = sameMen && N.thru ? N.players : players; N.nine = nine; N.cfg = cfg; keep();

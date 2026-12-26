@@ -177,6 +177,7 @@ function apiNight_(b) {
       if (h2h) cfg.h2h = h2h;
       if (mix) cfg.mix = mix;
       cfg.over = nightOver_(c.over, nine);
+      cfg.fun = nightFun_(c.fun, cfg.pots, fmt);
       if (fmt === 'ass' || mix) cfg.sha = nightNum_(c.sha, 0.5, 1, 0.85);   // shamble % for holes 13-18
       apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
       SpreadsheetApp.flush();
