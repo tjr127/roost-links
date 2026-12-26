@@ -225,7 +225,14 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
       if (pot) { c[ROOST] = pot; tot[ROOST] = (tot[ROOST] || 0) + pot; roost.push({ k: g.k, c: pot, p: men.filter(function (p) { return c[p] > 0; })[0] || '' }); }
       games.push({ k: g.k, money: c }); men.forEach(function (p) { tot[p] += c[p]; });
     });
-    return { men: roost.length ? men.concat(ROOST) : men, games: games, held: held, roost: roost, tot: tot, pay: betsPay(tot) };
+    return { men: roost.length ? men.concat(ROOST) : men, games: games, held: held, roost: roost, tot: tot, pay: roostPay(tot, roost) };
+  }
+  // The Roost pays carried money straight to the man who won it; everything else in the fewest payments.
+  function roostPay(tot, roost) {
+    var out = {}, rest = {}, pay; Object.keys(tot).forEach(function (p) { rest[p] = tot[p]; });
+    roost.forEach(function (x) { if (x.c < 0 && x.p) { out[x.p] = (out[x.p] || 0) - x.c; rest[x.p] += x.c; rest[ROOST] -= x.c; } });
+    pay = betsPay(rest).filter(function (q) { if (q.to !== ROOST || !out[q.from]) return true; var k = Math.min(q.c, out[q.from]); q.c -= k; out[q.from] -= k; return q.c > 0; });
+    return Object.keys(out).filter(function (p) { return out[p]; }).map(function (p) { return { from: ROOST, to: p, c: out[p] }; }).concat(pay).sort(function (a, b) { return b.c - a.c; });
   }
   // Every bet of the night (tonight.js nightRows: the same numbers as the Money tile). League nights: low net, team, the putting pot, Garbage.
   // Once the night is posted, what was saved counts (settlePast), so a handicap that moves later can't change who owes whom.
