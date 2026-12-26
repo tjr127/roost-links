@@ -2,10 +2,10 @@
 // scores, shaped like the real feed on a casual night, so the booth, the bar TV and the TEST app show it as they would. Whistling Straits
 // (GSPro: DPC Lake Michigan). Everybody on the card is a robot. Pure, no database, never saved anywhere but test_room.
 // What to play comes from state.plan in test_room (today's only), read when the launcher asks for a league night (league=on):
-//   { day: "2026-12-25", nine: "18" | "Front" | "Back", h2h: { way, who, over, amt }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
+//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6", over: { team, low, lputt, hputt }, fun: { low, lputt, hputt } (on for $0), h2h: { way, who, over, amt }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
 import { COURSE_IDX as IDX, COURSE_PAR as PAR, COURSE_TEES as TEES, type Man } from "./league.ts";
 type S = Record<string, any>;
-const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18] };
+const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18], "Front 6": [1, 6], "Middle 6": [7, 12], "Back 6": [13, 18] };
 const span = (r: S) => SP[r.casual.nine] ?? SP["18"];
 export const lastHole = (r: S): number => span(r)[1];
 const holesOf = (r: S) => { const [a, b] = span(r); return Array.from({ length: b - a + 1 }, (_, i) => a + i); };
@@ -20,10 +20,10 @@ export function strokes(r: S, men: Man[], n: string, hole: number): number {
 export const wants = (r: S, today: string) => !!(r.plan && r.plan.day === today);
 /** At setup. Same rules as nightH2h_ in apps-script/night-h2h.gs: pairs two by two in tee order, the odd man plays the ghost. */
 export function startCasual(r: S) {
-  const p = r.plan, men: string[] = r.players.slice(), nine = SP[p.nine] ? p.nine : "18", c: S = { nine, day: p.day, low: Number(p.low) || 0, lputt: Number(p.lputt) || 0, team: 0, teams: [], game: "Min", h2h: null };
+  const p = r.plan, men: string[] = r.players.slice(), nine = SP[p.nine] ? p.nine : "18", c: S = { nine, day: p.day, low: Number(p.low) || 0, lputt: Number(p.lputt) || 0, team: 0, teams: [], game: "Min", h2h: null, over: nine === "18" ? p.over || {} : {}, fun: p.fun || {} };
   if (p.h2h) {
     const who = p.h2h.who === "all" && men.length >= 3 ? "all" : "pairs";
-    const h: S = { way: p.h2h.way === "stable" ? "stable" : "match", who, over: nine === "18" ? p.h2h.over || "all" : "all", amt: Math.max(1, Math.min(50, Math.round(Number(p.h2h.amt) || 5))), men, pairs: [], odd: "" };
+    const h: S = { way: p.h2h.way === "stable" ? "stable" : "match", who, over: nine === "18" ? p.h2h.over || "all" : "all", amt: Math.max(0, Math.min(50, Math.round(Number(p.h2h.amt ?? 5)))), men, pairs: [], odd: "" };
     if (who === "pairs") {
       for (let i = 0; i + 1 < men.length; i += 2) h.pairs.push([men[i], men[i + 1]]);
       if (men.length % 2) { h.odd = men[men.length - 1]; h.gh = {}; const o = men.slice(0, -1); for (let k = SP[nine][0]; k <= SP[nine][1]; k++) h.gh[k] = o[Math.floor(Math.random() * o.length)]; }
@@ -48,11 +48,11 @@ export function casual(r: S, men: Man[], today: string, kind: string): S {
   const teams = (C.teams as string[][]).map((t, k) => { const by = hs.map((h) => { const v = t.map((n) => net(n, h)); return v.some((x) => x === null) ? "" : String(Math.min(...(v as number[]))); }), any = by.some((x) => x !== "");
     return { team: "Team " + (k + 1), names: t, by, score: any ? String(by.reduce((a, x) => a + Number(x), 0)) : "" }; });
   const day = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
-  const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + " 9");
+  const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + (/6$/.test(C.nine) ? "" : " 9"));
   return { ok: true, data: {
     title, roundType: "Casual", live: true, prom: false, lg: null, matches: [], nightH2h: true, sixHoles: true, cards, field, cursed: { on: false }, ctp: { on: false, rev: 0 },
     night: { night: title, fmt: "own", hcp: "net", allow: 1, sides: C.teams.length ? "fixed" : "none", game: C.teams.length ? C.game : "", count: "net", pots: { team: C.team, low: C.low, lputt: C.lputt, hputt: 0 },
-      tie: { team: "tb", low: "split" }, tb: ["putts", "split"], teams: C.teams, over: {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}) },
+      tie: { team: "tb", low: "split" }, tb: ["putts", "split"], teams: C.teams, over: C.over ?? {}, fun: C.fun ?? {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}) },
     teams: teams.map((t) => ({ team: t.team, score: t.score, game: C.game, players: t.names.join(", "), members: t.names.map((n) => ({ name: n, thru: thru(n) })) })), teamGame: C.teams.length ? { scoring: "Net", game: C.game, desc: "" } : {},
     teamDetail: !C.teams.length ? null : { game: C.game, scoring: "Net", counted: "Total", desc: "", minPlayers: 1, lowWins: true, holes: hs.map((h, i) => ({ col: i + 4, hole: h, par: String(PAR[h - 1]), counted: true })),
       teams: teams.map((t) => ({ name: t.team, players: t.names.map((n) => ({ name: n, scores: hs.map((h) => { const v = net(n, h); return v === null ? "" : String(v); }) })), team: t.by, birdie: hs.map(() => false), total: t.score, eligible: true })) },
