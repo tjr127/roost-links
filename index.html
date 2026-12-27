@@ -235,7 +235,7 @@
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=296"></script>
+<script src="bets.js?v=297"></script>
 <script src="duo.js?v=291"></script>
 <script src="night.js?v=295"></script>
 <script src="app.js?v=263"></script>
@@ -2406,6 +2406,9 @@ function renderTeams(d) {
   var thead = '<div class="tcount">' + o.list.length + ' teams' + (tsame && tsz[0] ? ' of ' + tsz[0] : '') + ' · each row is one team playing together</div>';
   if (d.night && (d.night.fmt === 'sha' || oneBallFmt(d.night.fmt))) thead = '';   // the game card above already says it
   var fair = tdFair(td), tw = window.teamWon ? teamWon(d) : null;   // Dec 27: say how the places are counted, and who won at the end
+  // Dec 27: the team bet is only on part of the round: its own card (above) has the result, this list is the whole round
+  var part = window.spanBets ? spanBets(d).team : null;
+  if (part) thead += '<div class="tcount tfair">' + (part.spans.length === 1 ? 'The bet is only the ' + esc(part.spans[0].label.toLowerCase()) + ', above.' : 'The bets are above.') + ' Below is the whole round.</div>';
   if (fair) thead += '<div class="tcount tfair">Places go by the ' + (fair.n === 1 ? 'one hole' : fair.n + ' holes') + ' every team has finished.</div>';
   if (tw && !d.posted) thead = '<div class="card twon"><span class="gb-k">Team game · final</span><b>' + esc(tw.names) + (tw.split ? ' split it' : ' won') + '</b><small>' + [tw.by, tw.up].filter(Boolean).map(esc).join(' · ') + '</small></div>' + thead;
   var allBtn = '<button type="button" class="tall-b" id="tallbtn" aria-expanded="' + teamAll.open + '">' + (teamAll.open ? 'Hide the scorecard ▴' : 'Scorecard: all teams ▾') + '</button>' + (teamAll.open ? teamAllHtml(td, o) : '');
@@ -2452,10 +2455,10 @@ function renderTeams(d) {
     };
     var rA = o.rank[L[0].name], rB = o.rank[L[1].name], lead = null, gap = '';
     if (rA && rB && started) { if (rA.place < rB.place) lead = 0; else if (rB.place < rA.place) lead = 1; var gr = lead === null ? null : (lead === 0 ? rA : rB); gap = lead === null ? 'All square' : esc(L[lead].name) + ' ' + (tdLow(td.game, td.scoring) ? 'up ' : 'ahead by ') + esc(tdPts(gr.lead)); }
-    var thN = Math.max(tThru(L[0]), tThru(L[1]));
+    var thN = fair ? fair.n : Math.max(tThru(L[0]), tThru(L[1]));
     var pot = nc && nc.pots && nc.pots.team ? nc.pots.team * (d.cards || []).length : 0;
     var foot = started ?
-      '<div class="tvs-sc"><span class="score" data-fx="t|' + esc(L[0].name) + '">' + scoreOf(L[0]) + '</span><span class="tvs-mid">' + gap + '<br>thru ' + thN + '</span><span class="score r" data-fx="t|' + esc(L[1].name) + '">' + scoreOf(L[1]) + '</span></div>' +
+      '<div class="tvs-sc"><span class="score" data-fx="t|' + esc(L[0].name) + '">' + scoreOf(L[0]) + '</span><span class="tvs-mid">' + (part ? 'Whole round<br>' : '') + gap + '<br>thru ' + thN + '</span><span class="score r" data-fx="t|' + esc(L[1].name) + '">' + scoreOf(L[1]) + '</span></div>' +
       (lead !== null ? '<div class="tvs-bar' + (lead ? ' r' : '') + '"><i style="width:' + Math.min(92, 54 + 8 * Number(lead === 0 ? rA.lead : rB.lead || 0)) + '%"></i></div>' : '')
       : '<div class="tvs-sc pre"><span>' + (pot ? '$' + pot + ' to the winners' : 'Not started') + '</span><span></span><span class="r">' + (pot ? 'Not started' : '') + '</span></div>';
     html = '<div class="card tvs"><div class="tvs-cols">' + side(L[0]) + '<div class="tvs-vs">VS</div>' + side(L[1], true) + '</div>' + foot + '</div>' + L.map(function (t) { return teamOpen[t.name] ? '<div class="tvs-open">' + esc(t.name) + ' · ' + nmList(t) + '</div>' + body(t, true) : ''; }).join('');
@@ -2467,7 +2470,7 @@ function renderTeams(d) {
         : '<small>Not started</small>';
       return '<div class="tlb-row tap' + (r && r.place === 1 && th ? ' first' : '') + (open ? ' open' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         '<span class="tlb-pl">' + (r && th ? esc(tdPlaceText(r).replace(/(st|nd|rd|th)$/, '')) : '<i></i>') + '</span>' +
-        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? (tw ? 'tied' : 'tied for the lead') : /^by /.test(g) ? (tw ? 'won ' : 'leads ') + g : g) : '') + '</small>' + mbLine(t) + '</span>' +
+        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? (tw ? 'tied' : 'tied for the lead') : /^by /.test(g) ? (tw ? 'won ' : part ? 'ahead ' : 'leads ') + g : g) : '') + '</small>' + mbLine(t) + '</span>' +
         '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
     }).join('') + '</div>';
   }
@@ -3272,7 +3275,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=296"></script>
+<script src="tonight.js?v=297"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>
