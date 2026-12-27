@@ -48,7 +48,7 @@ function order(s: State, f: F, G: string[], h: number): string[] {
 }
 
 /** Triples (Dec 27, 2026): GSPro's players are Team1, Team2..., so the order is of teams. teams = the men in hitting order; partners' rows hold
- *  the same score, so the first man's stand for the team. Same rules as tri.js in the app: change both together. */
+ *  the same score, so the first man's stand for the team. Between teams it's honors like any night; tee shots rotate inside a team. */
 const triOk = (s: State, rows: Row[]) => Array.isArray(s.tri) && s.tri.length > 1 && s.tri.every((t: string[]) => t.length && rows.some((r) => r.name === t[0]));
 function triRows(rows: Row[], teams: string[][]): Row[] {
   return teams.flatMap((t, k) => rows.filter((r) => r.name === t[0]).map((r) => ({ ...r, name: "Team" + (k + 1) })));

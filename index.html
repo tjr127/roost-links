@@ -230,15 +230,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=294">
+<link rel="stylesheet" href="theme.css?v=295">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
 <script src="bets.js?v=294"></script>
 <script src="duo.js?v=291"></script>
-<script src="tri.js?v=294"></script>
-<script src="night.js?v=294"></script>
+<script src="night.js?v=295"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
 </head>
@@ -2452,7 +2451,7 @@ function renderTeams(d) {
         '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
     }).join('') + '</div>';
   }
-  listEl.innerHTML = (window.triHtml ? triHtml(d) : '') + thead + cnt + allBtn + html + ghostCard(d) + (anyOpen && !(nc && (nc.fmt === 'sha' || oneBallFmt(nc.fmt))) ? teamLegend(td.game, td.run) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
+  listEl.innerHTML = thead + cnt + allBtn + html + ghostCard(d) + (anyOpen && !(nc && (nc.fmt === 'sha' || oneBallFmt(nc.fmt))) ? teamLegend(td.game, td.run) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
   teamJust = '';
   var tb = document.getElementById('tallbtn'); if (tb) tb.addEventListener('click', function () { teamAll.open = !teamAll.open; renderTeams(data); });
   var tp = document.getElementById('tallpl'); if (tp) tp.addEventListener('click', function () { var on = tp.getAttribute('data-all') === '1'; td.teams.forEach(function (t) { teamAll.exp[t.name] = on; }); renderTeams(data); });
@@ -3049,7 +3048,7 @@ function renderField() {
           (ncNet ? '<p>Strokes: each pair gets <b>one handicap</b>, half of the two course handicaps added together. The strokes come off on the hardest holes first.' + (ncHa ? ' Tonight: ' + ncHa + '.' : '') + '</p>' : '<p>Gross scores tonight, no strokes.</p>') +
           (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning pair takes the pot. ' + ncTie + '</p>' : '') + '</div>';
       } else if (ncf.fmt === 'tri') {
-        // Dec 27 (Ty): Triples: alternate shot in threes, a two when he's short (tri.js)
+        // Dec 27 (Ty): Triples: alternate shot in threes, a two when he's short
         var ncTw = (ncf.teams || []).some(function (t) { return t.length === 2; }), ncHt = (ncf.thc || []).map(function (v, i) { var m = ncf.teams[i] || []; return esc(m.slice(0, -1).join(', ') + ' & ' + m[m.length - 1]) + ' <b>' + esc(v) + '</b>'; }).join('; ');
         gTitle = 'Triples';
         gSub = (ncNet ? 'Net' : 'Gross') + ' · ' + (ncf.teams || []).length + ' teams' + (ncPot ? ' · $' + ncPot + ' a man' : '');
@@ -3238,7 +3237,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=294"></script>
+<script src="tonight.js?v=295"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=284"></script>

@@ -1,7 +1,7 @@
 /*
  * One-page Night setup (Ty, Dec 23, 2026), worked out with him in the "Casual night click-through". Rules: casual-and-pickup-rounds.md.
  * Dec 24 (claude/night-setup-ux-review.md): three steps, Who, Game and Money, then only the ones the night needs: matches, teams, 666 partners.
- *   Two parts wait for a flag in the feed: nightGuest (+ Guest, setup.js posts op 'guest') and nightTriples (the format 'tri', tri.js).
+ *   Two parts wait for a flag in the feed: nightGuest (+ Guest, setup.js posts op 'guest') and nightTriples (the format 'tri'; who hits is worked out by supabase/turns/order.ts, for the bar TV).
  * setup.js shows it instead of the step-by-step one once the board feed says nightH2h (night-h2h.gs on the server), and does the saving.
  *   One bet of each kind: h2h, team, six (666), low, lputt, hputt. cfg.over = { team, low, lputt, hputt }: which holes (bets.js OVER).
  *   Mix it up: cfg.fmt 'mix', cfg.mix = { segs: [{ fmt, game, w, from, to }], tie, tie2, pay }. ASS is its one-tap preset.
