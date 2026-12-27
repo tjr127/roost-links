@@ -2,8 +2,9 @@
 import { act, booth, fresh, type Row, type State, view } from "./order.ts";
 import { league, lgStrokes, start as startLeague, startTwo, twoGroup, wantsTwo } from "./league.ts";
 import { groupOf, nextGroup, prom, startProm, strokes as promStrokes } from "./prom.ts";
-import { casual, lastHole, startCasual, strokes as casStrokes, wants } from "./casual.ts";
+import { casual, firstHole, lastHole, startCasual, strokes as casStrokes, wants } from "./casual.ts";
 import { assHoles } from "./ass.ts";
+import { teamName, teamNames, triBad, triHoles } from "./tri.ts";
 export type Man = { name: string; gspro: string[]; index: number };
 // Made-up stroke index per hole (1-18), so net honors differ from gross. Not a real course's.
 const SI = [7, 13, 3, 17, 9, 1, 15, 5, 11, 8, 14, 4, 18, 10, 2, 16, 6, 12];
@@ -26,6 +27,7 @@ function hit(r: State, n: string) {
   if (r.set && !r.players.includes(n)) { r.players.push(n); r.extra.push(n); say(r, n + " is in the GSPro round but wasn't typed in: added."); }
 }
 function dropGhosts(r: State, teed: number) {
+  if (r.casual?.tri || r.turn.tri) return;   // Dec 27, triples: every team stays, whether GSPro has seen it hit or not
   if (!r.set || !(r.seen || []).length || !(r.seen.length >= r.want || (r.start !== null && teed > r.start))) return;
   for (const g of r.players.filter((n: string) => !r.seen.includes(n))) {
     const x = r.extra.shift(), swap = (a: string[]) => { const b = a.filter((n) => n !== x || !x); const i = b.indexOf(g); if (i >= 0) b.splice(i, 1, ...(x ? [x] : [])); else if (x) b.push(x); return b; };
@@ -36,9 +38,11 @@ function dropGhosts(r: State, teed: number) {
 }
 function sawHole(r: State, h: number) { if (!(h >= 1 && h <= 18)) return; if (r.start === null || h < r.start) r.start = h; if (r.last === null || h > r.last) r.last = h; }
 export function rows(r: State, men: Man[]): Row[] {
-  if (r.start === null) return [];
+  // Triples: the men's rows from the night's first hole on, as on the real server; order.ts turns them into teams.
+  const tri = !!r.casual?.tri; if (tri) r.turn.tri = r.casual.teams;
+  const from = tri ? firstHole(r) : r.start; if (from === null) return [];
   const end = r.casual ? lastHole(r) : r.start >= 10 || r.last >= 10 ? 18 : 9, out: Row[] = [];
-  for (const n of r.players) for (let h = r.start; h <= end; h++) {
+  for (const n of r.players) for (let h = from; h <= end; h++) {
     const g = r.scores[n]?.[h] ?? null;
     out.push({ name: n, hole: h, par: r.par[h] ?? null, gross: g, net: g === null ? null : g - (r.prom ? promStrokes(men, n, h) : r.casual ? casStrokes(r, men, n, h) : r.league ? lgStrokes(men, n, h) : strokes(men.find((m) => m.name === n)?.index ?? 0, h)) });
   }
@@ -77,14 +81,20 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
     r.set = r.players.length > 0; r.want = r.players.length;
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
     if (b.league && r.players.length >= 2 && wantsTwo(r, day)) startTwo(r, wasLeague, wasLg);
+    else if (b.league && r.players.length >= 2 && wants(r, day) && r.plan.fmt === "tri") {   // Dec 27: triples, Team1 to TeamN in GSPro
+      const bad = triBad(r.plan, r.players); if (bad) return { ok: false, error: bad };
+      r.players = r.plan.teams.flat(); r.want = r.players.length; startCasual(r);
+      return { ...look(r, men, now), players: teamNames(r.casual.teams) };
+    }
     else if (b.league && r.players.length >= 2 && wants(r, day)) startCasual(r);   // Dec 25: a casual night with matches, see casual.ts
     else if (b.league && r.players.length >= 2) startLeague(r, men);   // Dec 22: a pretend league night
     return { ...look(r, men, now), players: r.players };
   }
   if (route === "agent") {
     const res: State[] = []; let holes = (Array.isArray(b.holes) ? b.holes : []).slice(0, 200);
-    const ass = !!r.casual?.ass, asRound = holes.length ? Number(holes[0].round) : NaN;
+    const ass = !!r.casual?.ass, tri = !!r.casual?.tri, asRound = holes.length ? Number(holes[0].round) : NaN;
     if (ass) holes = assHoles(holes, Array.isArray(b.swings) ? b.swings.slice(0, 200) : null, r.casual.teams, (x: unknown) => sheetName(x, men));   // team holes, as the real server does it
+    if (tri) holes = triHoles(holes, r.casual.teams, (x: unknown) => sheetName(x, men)).filter((h: any) => h.tri);
     if (r.prom && holes.length) {
       const names = holes.map((h: any) => sheetName(h.player, men)), g = nextGroup(r, names); if (g >= 0) seat(r, g);
       // An older group's round sent again (its men aren't up any more): keep the scores, leave the order alone.
@@ -102,7 +112,7 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
     }
     if (r.prom && Number.isFinite(rd) && rd !== r.round) {   // this group's round is new (or loaded again): its men start over
       const again = r.round !== null; if (again) seat(r, r.prom.at); for (const n of r.players) delete r.prom.book[n]; r.round = rd;
-    } else if (ass) { if (Number.isFinite(rd)) r.round = rd;   // three GSPro rounds make one ASS night: the scores stay
+    } else if (ass || tri) { if (Number.isFinite(rd)) r.round = rd;   // three GSPro rounds make one ASS night: the scores stay. Triples too, like the real sheet: a round set up again after a crash goes on
     } else if (Number.isFinite(rd) && rd !== r.round) {   // a new GSPro round: new scores, same men if they were given
       if (r.round !== null) { const keep = r.set ? r.players : [], mode = r.turn.mode, n = r.n + 1; Object.assign(r, blank(n)); if (!r.league?.two) r.lg = {}; r.turn.mode = mode; r.players = keep; r.set = keep.length > 0; r.want = keep.length; }
       r.round = rd;
@@ -111,7 +121,7 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       const name = sheetName(h.player, men), hole = Number(h.hole), gross = Number(h.gross);
       const o: State = { player: h.player, hole: h.hole, text: h.text ?? "" };
       if (!name || !Number.isInteger(hole) || hole < 1 || hole > 18 || !Number.isInteger(gross) || gross < 1 || gross > 20) { res.push({ ...o, status: "not a score" }); continue; }
-      hit(r, name); add(r, name); sawHole(r, hole); if (Number(h.par)) r.par[hole] = Number(h.par);
+      if (!tri) { hit(r, name); add(r, name); } sawHole(r, hole); if (Number(h.par)) r.par[hole] = Number(h.par);
       r.scores[name] ??= {};
       o.status = r.scores[name][hole] === gross ? "same" : "saved"; r.scores[name][hole] = gross; res.push(o);
       if (r.prom) book(r, name, h);
@@ -125,6 +135,13 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
   if (route === "league") return league(r, men, String(b.today ?? "").slice(0, 10), b.kind === "garbage" ? "garbage" : "data");
   if (route === "poll") {
     const q = { ...b };
+    if (r.casual?.tri) {   // the teams come from the plan, so a check-in without them can't turn it back into a night of single men
+      q.players = teamNames(r.casual.teams); q.teams = r.casual.teams; for (const k of ["shot", "done"]) if (b[k]) q[k] = { ...b[k], name: teamName(b[k].name) }; if (b.follow) q.follow = teamName(b.follow);
+      if (b.shot) sawHole(r, Number(b.shot.hole));
+      const last = r.turn.boothAt || 0; booth(r.turn, rows(r, men), now, q); if (now - last < 8000) r.turn.boothAt = last;
+      return look(r, men, now);
+    }
+    if (Array.isArray(b.teams) && b.teams.length > 1) r.turn.tri = b.teams;   // teams sent on a night without a plan: nobody typed in gets dropped
     if (r.prom) {   // two names on GSPro's screen, or one shot, from a group still to play
       const up = (Array.isArray(b.players) ? b.players.slice(0, 8) : []).map((p: any) => sheetName(p, men)), g = b.shot ? nextGroup(r, [sheetName(b.shot.name, men)]) : -1, g2 = g >= 0 ? g : nextGroup(r, up, 2);
       if (g2 >= 0) seat(r, g2);
@@ -141,6 +158,6 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
     const last = r.turn.boothAt || 0; booth(r.turn, rows(r, men), now, q); if (now - last < 8000) r.turn.boothAt = last;
     return look(r, men, now);
   }
-  if (route === "tap") { const e = b.op && b.op !== "state" ? act(r.turn, rows(r, men), now, b).error : ""; const v = look(r, men, now); return e ? { ...v, ok: false, error: e } : { ...v, players: r.players, scores: r.scores }; }
+  if (route === "tap") { const e = b.op && b.op !== "state" ? act(r.turn, rows(r, men), now, b).error : ""; const v = look(r, men, now); return e ? { ...v, ok: false, error: e } : { ...v, players: r.casual?.tri ? teamNames(r.casual.teams) : r.players, scores: r.scores }; }
   return { ok: false, error: "Unknown route" };
 }

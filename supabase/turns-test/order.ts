@@ -47,9 +47,18 @@ function order(s: State, f: F, G: string[], h: number): string[] {
   return base.map((n, k) => ({ n, k })).sort((a, b) => v(a.n) - v(b.n) || a.k - b.k).map((x) => x.n);
 }
 
+/** Triples (Dec 27, 2026): GSPro's players are Team1, Team2..., so the order is of teams. teams = the men in hitting order; partners' rows hold
+ *  the same score, so the first man's stand for the team. Between teams it's honors like any night; tee shots rotate inside a team. */
+const triOk = (s: State, rows: Row[]) => Array.isArray(s.tri) && s.tri.length > 1 && s.tri.every((t: string[]) => t.length && rows.some((r) => r.name === t[0]));
+function triRows(rows: Row[], teams: string[][]): Row[] {
+  return teams.flatMap((t, k) => rows.filter((r) => r.name === t[0]).map((r) => ({ ...r, name: "Team" + (k + 1) })));
+}
+
 /** What everyone should see right now. Also notes the current hole's order in the state, so a late score can't reshuffle it. */
 export function view(s: State, rows: Row[], now: number) {
-  const f = facts(s, rows), g = group(s, f, now), G = g.names, remote = (n: string) => s.remote.includes(n);
+  const tri: string[][] | null = triOk(s, rows) ? s.tri : null; if (tri) rows = triRows(rows, tri);
+  // Triples: always every team, also the ones GSPro or the booth hasn't seen yet (Dec 27: on the first hole only Team1 was left)
+  const f = facts(s, rows), g = tri ? { names: f.card.slice(), which: "card" } : group(s, f, now), G = g.names, remote = (n: string) => s.remote.includes(n);
   const h = G.length ? f.holes.find((x) => !G.every((n) => f.fin(n, x))) ?? null : null;
   const jeff = REMOTE.filter((n) => f.card.includes(n)).map((n) => ({ name: n, local: !remote(n) }));
   const out: State = { ok: true, night: s.night, mode: s.mode, tv: s.tv, stop: s.stop, watch: s.watch, booth: now - (s.boothAt || 0) < 20000,
@@ -68,6 +77,10 @@ export function view(s: State, rows: Row[], now: number) {
   }
   out.rows = o.map((n) => ({ name: n, state: f.fin(n, h) ? "done" : n === out.hitting ? "hitting" : n === out.next ? "next" : "",
     prev: p === null ? null : f.net(n, p), net: f.net(n, h), remote: remote(n), marked: !f.scored(n, h) && f.fin(n, h) }));
+  if (tri) {   // men = the team's order on this hole: swing n is men[(n - 1) % men.length]
+    const men = (n: string) => { const t = tri[Number(n.slice(4)) - 1] || []; return t.map((_, k) => t[(i + k) % t.length]); };
+    out.tri = true; out.rows = out.rows.map((x: any) => ({ ...x, men: men(x.name) })); out.men = men(out.hitting);
+  }
   return out;
 }
 
@@ -105,6 +118,10 @@ export function booth(s: State, rows: Row[], now: number, b: any) {
   if (Array.isArray(b.players) && b.players.length) {   // saved again only when it changes or gets old, not on every check-in
     const l = b.players.slice(0, 12).map((x: any) => String(x).slice(0, 40));
     if (JSON.stringify(l) !== JSON.stringify(s.gspro) || now - (s.gsproAt || 0) > 60000) { s.gspro = l; s.gsproAt = now; }
+  }
+  if (b.teams !== undefined) {   // Triples: the men on Team1, Team2... from the night's setup; [] = not that kind of night
+    const t = (Array.isArray(b.teams) ? b.teams : []).slice(0, 5).map((x: any) => (Array.isArray(x) ? x : []).slice(0, 3).map((n: any) => String(n).slice(0, 40)));
+    if (t.length > 1) s.tri = t; else delete s.tri;
   }
   if (b.follow) act(s, rows, now, { op: "up", name: String(b.follow) });
   if (b.done) act(s, rows, now, { op: "done", name: String(b.done.name), hole: b.done.hole });
