@@ -1,6 +1,6 @@
 // The test scorebook (Dec 21, 2026). Robot rounds only: everything lives in one row of test_room. Pure, no database.
 import { act, booth, fresh, type Row, type State, view } from "./order.ts";
-import { league, lgStrokes, start as startLeague } from "./league.ts";
+import { league, lgStrokes, start as startLeague, startTwo, twoGroup, wantsTwo } from "./league.ts";
 import { groupOf, nextGroup, prom, startProm, strokes as promStrokes } from "./prom.ts";
 import { casual, lastHole, startCasual, strokes as casStrokes, wants } from "./casual.ts";
 import { assHoles } from "./ass.ts";
@@ -50,6 +50,11 @@ function seat(r: State, g: number) {
   Object.assign(r, blank(n)); r.turn.mode = mode; r.prom = P; P.at = g; r.players = P.groups[g].slice(); r.set = true; r.want = r.players.length;
   say(r, "Prom: group " + (g + 1) + " is up: " + r.players.join(", ") + ".");
 }
+// Dec 27: two groups of robots on one league night. The other group is up: fresh hitting order, the scores stay in r.lg.
+function seatTwo(r: State, g: number) {
+  const mode = r.turn.mode, n = r.n + 1; Object.assign(r, blank(n)); r.turn.mode = mode; r.league.at = g; r.players = (g ? r.league.late : r.league.early).slice(); r.set = true; r.want = r.players.length;
+  say(r, (g ? "Late" : "Early") + " group is up: " + r.players.join(", ") + ".");
+}
 const look = (r: State, men: Man[], now: number) => ({ ...view(r.turn, rows(r, men), now), test: true });
 
 // One finished hole into the Prom book. True if it's new or changed. The nine follows the holes really played.
@@ -62,7 +67,7 @@ function book(r: State, n: string, h: any): boolean {
 /** One request against the room. Changes r in place, returns the answer. */
 export function handle(route: string, r: State, men: Man[], now: number, b: any): State {
   if (route === "setup") {   // a clean slate: players in tee order (may be empty: then they're added as they show up)
-    const mode = ["off", "watch", "on"].includes(b.mode) ? b.mode : r.turn.mode, n = r.n + 1, wasProm = r.prom ?? null;
+    const mode = ["off", "watch", "on"].includes(b.mode) ? b.mode : r.turn.mode, n = r.n + 1, wasProm = r.prom ?? null, wasLeague = r.league ?? null, wasLg = r.lg ?? null;
     Object.assign(r, blank(n)); r.turn.mode = mode; r.prom = null; r.league = null; r.casual = null; r.lg = {};
     if (b.prom) {   // Dec 24: the Prom rehearsal, three groups one after the other
       const bad = startProm(r, wasProm, b, now); if (bad) return { ok: false, error: bad };
@@ -71,7 +76,8 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
     for (const p of (Array.isArray(b.players) ? b.players : []).slice(0, 8)) add(r, sheetName(p, men));
     r.set = r.players.length > 0; r.want = r.players.length;
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
-    if (b.league && r.players.length >= 2 && wants(r, day)) startCasual(r);   // Dec 25: a casual night with matches, see casual.ts
+    if (b.league && r.players.length >= 2 && wantsTwo(r, day)) startTwo(r, wasLeague, wasLg);
+    else if (b.league && r.players.length >= 2 && wants(r, day)) startCasual(r);   // Dec 25: a casual night with matches, see casual.ts
     else if (b.league && r.players.length >= 2) startLeague(r, men);   // Dec 22: a pretend league night
     return { ...look(r, men, now), players: r.players };
   }
@@ -86,11 +92,19 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       if (gs.length && Math.max(...gs) < r.prom.at) { for (const h of holes) res.push({ player: h.player, hole: h.hole, text: h.text ?? "", status: book(r, sheetName(h.player, men), h) ? "saved" : "same" }); return { ok: true, test: true, results: res, notes: r.notes || [] }; }
     }
     const rd = asRound;
+    if (r.league?.two && holes.length) {
+      const g = twoGroup(r, holes.map((h: any) => sheetName(h.player, men)));
+      if (g === 1 && r.league.at === 0) seatTwo(r, 1);
+      else if (g === 0 && r.league.at === 1) {   // the early group's file, sent again after the late group sat down
+        for (const h of holes) { const n = sheetName(h.player, men), k = Number(h.hole), q = Number(h.gross), ok = Number.isInteger(k) && Number.isInteger(q) && q > 0 && q <= 20; if (ok) (r.lg[n] ??= {})[k] = { g: q, putts: Number(h.putts) || 0, mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }; res.push({ player: h.player, hole: h.hole, text: h.text ?? "", status: ok ? "same" : "not a score" }); }
+        return { ok: true, test: true, results: res, notes: r.notes || [] };
+      }
+    }
     if (r.prom && Number.isFinite(rd) && rd !== r.round) {   // this group's round is new (or loaded again): its men start over
       const again = r.round !== null; if (again) seat(r, r.prom.at); for (const n of r.players) delete r.prom.book[n]; r.round = rd;
     } else if (ass) { if (Number.isFinite(rd)) r.round = rd;   // three GSPro rounds make one ASS night: the scores stay
     } else if (Number.isFinite(rd) && rd !== r.round) {   // a new GSPro round: new scores, same men if they were given
-      if (r.round !== null) { const keep = r.set ? r.players : [], mode = r.turn.mode, n = r.n + 1; Object.assign(r, blank(n)); r.lg = {}; r.turn.mode = mode; r.players = keep; r.set = keep.length > 0; r.want = keep.length; }
+      if (r.round !== null) { const keep = r.set ? r.players : [], mode = r.turn.mode, n = r.n + 1; Object.assign(r, blank(n)); if (!r.league?.two) r.lg = {}; r.turn.mode = mode; r.players = keep; r.set = keep.length > 0; r.want = keep.length; }
       r.round = rd;
     }
     for (const h of holes) {
@@ -114,6 +128,10 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
     if (r.prom) {   // two names on GSPro's screen, or one shot, from a group still to play
       const up = (Array.isArray(b.players) ? b.players.slice(0, 8) : []).map((p: any) => sheetName(p, men)), g = b.shot ? nextGroup(r, [sheetName(b.shot.name, men)]) : -1, g2 = g >= 0 ? g : nextGroup(r, up, 2);
       if (g2 >= 0) seat(r, g2);
+    }
+    if (r.league?.two && r.league.at === 0) {   // two late names on GSPro's screen, or a late man's shot
+      const up = (Array.isArray(b.players) ? b.players.slice(0, 8) : []).map((p: any) => sheetName(p, men)).filter((n: string) => r.league.late.includes(n));
+      if (up.length >= 2 || (b.shot && r.league.late.includes(sheetName(b.shot.name, men)))) seatTwo(r, 1);
     }
     if (Array.isArray(b.players)) { if (!r.set) for (const p of b.players.slice(0, 8)) add(r, sheetName(p, men)); }
     if (b.shot) { hit(r, sheetName(b.shot.name, men)); sawHole(r, Number(b.shot.hole)); dropGhosts(r, Number(b.shot.hole)); }
