@@ -230,12 +230,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=295">
+<link rel="stylesheet" href="theme.css?v=296">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=294"></script>
+<script src="bets.js?v=296"></script>
 <script src="duo.js?v=291"></script>
 <script src="night.js?v=295"></script>
 <script src="app.js?v=263"></script>
@@ -2085,9 +2085,26 @@ function tdHoleUse(game, hole, vals, flipped, birdie, cx) {
   }
   return u;
 }
+// Dec 27 (Ty): while teams have played different holes, places count only the holes every team that has started has
+// finished (a team thru 3 with 41 isn't "1 back" of one thru 4 with 40). Only for games whose total is the sum of the
+// holes; Vegas numbers and Team Skins keep the feed's total. Returns null when the totals are already fair.
+function tdFair(td) {
+  var ts = ((td && td.teams) || []).filter(function (t) { return t.eligible && tdNum(t.total) !== null; });
+  if (ts.length < 2 || td.run || /^Team Skins|Vegas|Daytona/.test(String(td.game || ''))) return null;
+  var idx = (td.holes || []).map(function (h, i) { return h.counted === false ? -1 : i; }).filter(function (i) { return i >= 0; });
+  var on = ts.filter(function (t) { return idx.some(function (i) { return tdNum((t.team || [])[i]) !== null; }); });
+  if (on.length < 2) return null;
+  var both = idx.filter(function (i) { return on.every(function (t) { return tdNum(t.team[i]) !== null; }); });
+  if (!both.length || on.every(function (t) { return idx.filter(function (i) { return tdNum(t.team[i]) !== null; }).length === both.length; })) return null;
+  if (on.some(function (t) { return Math.abs(idx.reduce(function (s, i) { return s + (tdNum(t.team[i]) || 0); }, 0) - tdNum(t.total)) > 0.05; })) return null;
+  var v = {}; on.forEach(function (t) { v[t.name] = Math.round(both.reduce(function (s, i) { return s + tdNum(t.team[i]); }, 0) * 1000) / 1000; });
+  return { n: both.length, val: v };
+}
+window.tdFair = tdFair;
 function tdOrder(td) {
-  var tot = td.teams.filter(function (t) { return t.eligible && tdNum(t.total) !== null; })
-    .map(function (t) { return { key: t.name, val: tdNum(t.total) }; });
+  var fr = tdFair(td);
+  var tot = td.teams.filter(function (t) { return t.eligible && tdNum(t.total) !== null && (!fr || fr.val[t.name] !== undefined); })
+    .map(function (t) { return { key: t.name, val: fr ? fr.val[t.name] : tdNum(t.total) }; });
   var rank = tdRank(tot, tdLow(td.game, td.scoring));
   var list = td.teams.slice().sort(function (a, b) {
     var ra = rank[a.name], rb = rank[b.name];
@@ -2388,6 +2405,9 @@ function renderTeams(d) {
   var tsz = o.list.map(function (t) { return (t.players || []).length; }), tsame = tsz.every(function (n) { return n === tsz[0]; });
   var thead = '<div class="tcount">' + o.list.length + ' teams' + (tsame && tsz[0] ? ' of ' + tsz[0] : '') + ' · each row is one team playing together</div>';
   if (d.night && (d.night.fmt === 'sha' || oneBallFmt(d.night.fmt))) thead = '';   // the game card above already says it
+  var fair = tdFair(td), tw = window.teamWon ? teamWon(d) : null;   // Dec 27: say how the places are counted, and who won at the end
+  if (fair) thead += '<div class="tcount tfair">Places go by the ' + (fair.n === 1 ? 'one hole' : fair.n + ' holes') + ' every team has finished.</div>';
+  if (tw && !d.posted) thead = '<div class="card twon"><span class="gb-k">Team game · final</span><b>' + esc(tw.names) + (tw.split ? ' split it' : ' won') + '</b><small>' + [tw.by, tw.up].filter(Boolean).map(esc).join(' · ') + '</small></div>' + thead;
   var allBtn = '<button type="button" class="tall-b" id="tallbtn" aria-expanded="' + teamAll.open + '">' + (teamAll.open ? 'Hide the scorecard ▴' : 'Scorecard: all teams ▾') + '</button>' + (teamAll.open ? teamAllHtml(td, o) : '');
   // Dec 4 (Ty): teams as leaderboard rows in one card (names on one line, score and "thru" on the right). On a night with
   // exactly two teams they face off side by side instead. Before anyone scores: team handicap / "Not started", no dashes.
@@ -2447,7 +2467,7 @@ function renderTeams(d) {
         : '<small>Not started</small>';
       return '<div class="tlb-row tap' + (r && r.place === 1 && th ? ' first' : '') + (open ? ' open' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         '<span class="tlb-pl">' + (r && th ? esc(tdPlaceText(r).replace(/(st|nd|rd|th)$/, '')) : '<i></i>') + '</span>' +
-        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? 'tied for the lead' : /^by /.test(g) ? 'leads ' + g : g) : '') + '</small>' + mbLine(t) + '</span>' +
+        '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(t.name) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? (tw ? 'tied' : 'tied for the lead') : /^by /.test(g) ? (tw ? 'won ' : 'leads ') + g : g) : '') + '</small>' + mbLine(t) + '</span>' +
         '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
     }).join('') + '</div>';
   }
@@ -2661,7 +2681,7 @@ function renderField() {
     function bv(x, k, best) {
       var d = k === 'gross' ? x._gd : k === 'net' ? x._nd : null;
       var v = d !== null && d !== undefined ? tpHtml(d, x[k], x._fin) : esc(x[k]);
-      return best !== null && !lpaid && doneF.indexOf(x) >= 0 && num(x[k]) === best ? '<span class="putw" title="Best so far">' + v + '</span>' : v;
+      return best !== null && !lpaid && doneF.indexOf(x) >= 0 && num(x[k]) === best ? '<span class="putw' + (doneF.length < list.length ? ' sofar' : '') + '" title="' + (doneF.length < list.length ? 'Best so far' : 'Best of the night') + '">' + v + '</span>' : v;
     }
     if (pb) {
       var line = '';
@@ -2684,7 +2704,7 @@ function renderField() {
         function fx(k) { return ' data-fx="f|' + esc(x.player) + '|' + k + '"'; }
         return '<tr data-fxrow="' + esc(x.player) + '" data-fcard="' + esc(x.player) + '"' + (fldIsOpen('', x.player) ? ' class="open"' : '') + '><td class="fld-p">' + pos[i] + '</td><td class="fld-n">' + fldName('', x.player, nm(x.player) + mwin(lpaid && lpaid[x.player])) + (st ? '<small data-fxstate="fin2|' + esc(x.player) + '" data-v="' + (st === 'Finished' ? 1 : 0) + '">' + st + '</small>' : '') + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '"' + fx('gross') + '>' + bv(x, 'gross', bestGross) +
           '</td><td class="n' + (by === 'net' ? ' b' : '') + '"' + fx('net') + '>' + bv(x, 'net', bestNet) +
-          '</td><td class="n' + (by === 'pts' ? ' b' : '') + '"' + fx('pts') + '>' + bv(x, 'pts', bestPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '"' + fx('putts') + '>' + (win[x.player] && !lpaid ? '<span class="putw" title="Putting challenge leader">' + esc(x.putts) + '</span>' : esc(x.putts)) + '</td></tr>' + fldDrawer('', x.player, 6);
+          '</td><td class="n' + (by === 'pts' ? ' b' : '') + '"' + fx('pts') + '>' + bv(x, 'pts', bestPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '"' + fx('putts') + '>' + (win[x.player] && !lpaid ? '<span class="putw' + (doneF.length < list.length ? ' sofar' : '') + '" title="Putting challenge leader">' + esc(x.putts) + '</span>' : esc(x.putts)) + '</td></tr>' + fldDrawer('', x.player, 6);
       }).join('') + '</table><div class="tleg">Tap a player for the full scorecard.</div>' : '<div class="empty">No scores yet</div>';
     if (window.bbbAfterField) bbbAfterField();   // Nov 24: Bingo Bango Bongo card + column (bbb.js)
   }
@@ -2767,6 +2787,7 @@ function renderField() {
   // "Your night" (won minus paid in, every game that night). Money comes from earnings.js (nightMoney), the same math
   // as Season > Earnings, so the two always agree.
   function sumUsd(v) { v = Math.abs(v); return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
+  function sumUp(v) { return Math.abs(v) < 0.005 ? 'Even' : (v > 0 ? '+' : '−') + sumUsd(v); }   // Dec 27 (Ty): what he's up after his own stake, like the bar TV
   function sumNames(a, g) { var gt = ghostTeam(a, g); a = (a || []).map(function (p) { return (gt && p === g.name ? '👻 ' : '') + nm(p); }); return a.length > 2 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(' and '); }
   // Dec 8 (Ty): mark the ghost on the team he filled in for (the saved team has his name plus every one of his mates).
   function ghostTeam(names, g) { return !!(g && g.name && names && names.indexOf(g.name) >= 0 && (g.mates || []).length && g.mates.every(function (m) { return names.indexOf(m) >= 0; })); }
@@ -2818,16 +2839,16 @@ function renderField() {
     if (T && T.teams.length) {
       var unit = /Skins/.test(T.game) ? (T.score === 1 ? ' skin' : ' skins') : T.game === 'Low Ball/Low Total' ? (T.score === 1 ? ' point' : ' points') : '';
       var eachT = T.teams[0] && T.share ? T.share[T.teams[0][0]] : 0;
-      bT.innerHTML = '<div class="card nsum-c">' + head + sumRow('<b>' + T.teams.map(function (t) { return sumNames(t, d.team && d.team.ghost); }).join(' · ') + '</b> ' + (T.teams.length > 1 ? 'split it' : 'won') + '<small>' + esc(T.game) + (T.score !== null && T.score !== undefined ? ' · ' + esc(T.score) + unit : '') + '</small>', eachT ? sumUsd(eachT) + ' each' : '') + '</div>';
+      bT.innerHTML = '<div class="card nsum-c">' + head + sumRow('<b>' + T.teams.map(function (t) { return sumNames(t, d.team && d.team.ghost); }).join(' · ') + '</b> ' + (T.teams.length > 1 ? 'split it' : 'won') + '<small>' + esc(T.game) + (T.score !== null && T.score !== undefined ? ' · ' + esc(T.score) + unit : '') + '</small>', eachT ? sumUp(eachT - (T.buy || 0)) + ' each' : '') + '</div>';
     } else bT.innerHTML = d.team && !M ? '<div class="card nsum-c">' + head + wait + '</div>' : '';
     // Individual: low net and the putting pot
     if (!M) { bF.innerHTML = (d.field || []).length ? '<div class="card nsum-c">' + head + wait + '</div>' : ''; return; }
     var rows = '';
-    if (M.net) rows += sumRow('<b>Low net:</b> ' + sumNames(M.net.winners) + ', ' + esc(M.net.low) + (M.net.each && M.net.winners.length > 1 ? '<small>Split ' + sumUsd(M.net.pot) + '</small>' : ''), M.net.each ? (M.net.winners.length > 1 ? sumUsd(M.net.each) + ' each' : sumUsd(M.net.pot)) : '');
+    if (M.net) rows += sumRow('<b>Low net:</b> ' + sumNames(M.net.winners) + ', ' + esc(M.net.low) + (M.net.each && M.net.winners.length > 1 ? '<small>Split ' + sumUsd(M.net.pot) + '</small>' : ''), M.net.each ? sumUp(M.net.each - (M.net.buy || 0)) + (M.net.winners.length > 1 ? ' each' : '') : '');
     if (M.putt) {
       var pk = M.putt.high ? 'High putts' : 'Low putts', one = M.putt.winners.length === 1;
       rows += sumRow('<b>' + pk + ':</b> ' + sumNames(M.putt.winners) + (one ? '' : ' tied') + ', ' + esc(M.putt.best) + (one && M.putt.carryIn ? '<small>' + sumUsd(M.putt.carryIn) + ' carried in</small>' : ''),
-        one ? sumUsd(M.putt.pot) : sumUsd(M.putt.pot) + ' carries over');
+        one ? sumUp(M.putt.pot - (M.putt.buy || 0)) : sumUsd(M.putt.pot) + ' carries over');
     }
     bF.innerHTML = rows ? '<div class="card nsum-c">' + head + rows + '</div>' : '';
   }
@@ -2957,7 +2978,7 @@ function renderField() {
     var on = s.map(function (o) { return both.reduce(function (t, h) { return t + o.by[h]; }, 0); });
     var fed = [num(x.ap), num(x.bp)];
     if (fed.some(function (v, i) { return v !== null && v !== s[i].tot && v !== on[i]; })) return null;
-    return { a: both.length ? on[0] : null, b: both.length ? on[1] : null, af: s[0].done ? s[0].tot : null, bf: s[1].done ? s[1].tot : null };
+    return { a: both.length ? on[0] : null, b: both.length ? on[1] : null, af: s[0].done ? s[0].tot : null, bf: s[1].done ? s[1].tot : null, n: both.length, off: s[0].n !== s[1].n };
   }
   window.h2hNow = h2hNow;
 
@@ -2988,7 +3009,7 @@ function renderField() {
         '<div class="pts' + (la ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|a">' + pt(a, x.ap) + '</div>' + (now ? tot(now.af) : '') +
         '<div class="vs">vs</div>' +
         '<div class="pts' + (lb ? ' lead' : '') + '" data-fx="m|' + esc(mk) + '|b">' + pt(b, x.bp) + '</div>' + (now ? tot(now.bf) : '') +
-        '</div>' + (x.oneWay ? '<div class="ow">Counts for ' + esc(x.a) + ' only</div>' : '') + '</div>' +
+        '</div>' + (now && now.off && now.n ? '<div class="aft">after ' + now.n + (now.n === 1 ? ' hole' : ' holes') + ' each</div>' : '') + (x.oneWay ? '<div class="ow">Counts for ' + esc(x.a) + ' only</div>' : '') + '</div>' +
         '<div class="name r' + (fin && lb ? ' won' : '') + '">' + pn(x.b, true) + thr(x.bThru, x.b, fin && lb) + (x.bStrokes ? '<div class="stk">' + esc(x.bStrokes) + '</div>' : '') + '</div>' +
         (x.even ? '<div class="thru">Even: no strokes</div>' : '') +
         (window.matchStory ? window.matchStory(x) : '') +
@@ -3197,6 +3218,19 @@ function renderField() {
   }
 
 
+  // Dec 27 (Ty): on a live night, say so when no score has come in for 12 minutes or more. This phone remembers when the
+  // scores last changed; opened fresh it starts counting from now.
+  function quietSay(d) {
+    var el = document.getElementById('quiet'), sig = '', got = 0, all = 0;
+    ((d && d.cards) || []).forEach(function (c) { (c.holes || []).forEach(function (h) { all++; if (num(h.g) !== null) got++; sig += (h.g || '-') + ','; }); });
+    var k = (d.title || '') + '|' + sig, q = null; try { q = JSON.parse(localStorage.getItem('roostQuiet') || 'null'); } catch (x) {}
+    if (!q || q.k !== k) { q = { k: k, at: Date.now() }; try { localStorage.setItem('roostQuiet', JSON.stringify(q)); } catch (x) {} }
+    var m = Math.floor((Date.now() - q.at) / 60000), on = d.live !== false && !d.posted && got > 0 && got < all && m >= 12 && m < 240;
+    if (!el) { var tc = document.getElementById('tncard'); if (tc) { el = document.createElement('div'); el.id = 'quiet'; el.className = 'quiet hide'; el.setAttribute('role', 'status'); tc.parentNode.insertBefore(el, tc.nextSibling); } }
+    if (el) { el.classList.toggle('hide', !on); el.textContent = on ? 'No new scores for ' + (m < 60 ? m + ' minutes' : Math.floor(m / 60) + ' h ' + m % 60 + ' min') : ''; }
+    return '';
+  }
+  window.quietSay = quietSay;
   var lastLoad = 0, loadSeq = 0, shownSeq = 0;
   function load() {
     var fetchedAt = Date.now(), my = ++loadSeq;
@@ -3208,6 +3242,7 @@ function renderField() {
       if (my < shownSeq) return; shownSeq = my;
       try { localStorage.setItem('roostBoard', JSON.stringify({ at: Date.now(), d: d })); } catch (x) {}
       applyPending(d, fetchedAt); render(d);
+      try { quietSay(d); } catch (x) { console.error(x); }
       // Dec 6 (Ty): the footer is when this phone last checked, not when the sheet last changed.
       document.getElementById('updated').textContent = 'Checked ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }).withFailureHandler(function () {
@@ -3237,16 +3272,16 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=295"></script>
+<script src="tonight.js?v=296"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
-<script src="bbb.js?v=284"></script>
+<script src="bbb.js?v=296"></script>
 <script src="hio.js?v=228"></script>
 <script src="producer.js?v=265"></script>
 <script src="interview.js?v=280"></script>
 <script src="turn.js?v=294"></script>
 <script src="setup.js?v=294"></script>
-<script src="earnings.js?v=294"></script>
+<script src="earnings.js?v=296"></script>
 <script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

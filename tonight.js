@@ -57,7 +57,8 @@
     if (done) {
       var won = lead.indexOf(y) >= 0 && lead.length === 1, tie = lead.length > 1 || (res && res.tie);
       var big = mine !== null ? mine + ' putts' : '$' + pc.pot;
-      var sub = tie ? 'Tie (' + names(lead) + ') · $' + pc.pot + ' pushes' : won ? 'You won $' + pc.pot + ' · ' + mode : (lead.length ? e(lead[0]) + ' won $' + pc.pot + ' with ' + best : mode + ' putts');
+      var most = hi ? 'Most putts' : 'Fewest putts';   // Dec 27: say which way it went ("Mike won with 18" next to "17 putts" looked wrong)
+      var sub = tie ? most + ': tie (' + names(lead) + ') · $' + pc.pot + ' pushes' : won ? most + ' · you win, ' + upBy(pc.pot - 1) : (lead.length ? most + ': ' + e(lead[0]) + ', ' + best + ' · ' + upBy(pc.pot - 1) : mode + ' putts');
       return tile('pot', 'Putting pot', big, sub, won ? 'win' : '');
     }
     var sub2 = (mine !== null ? 'You ' + mine + ' · ' : '') + (lead.length ? (lead.indexOf(y) >= 0 && lead.length === 1 ? 'you lead' : leadSay(lead, best).replace('Leading', 'leading')) : 'nobody finished yet');
@@ -92,7 +93,7 @@
     var mine = mineU ? mineU.v : null, iWin = r.share[y] > 0, wl = r.win.map(function (u) { return u.label; });
     if (done && r.win.length) {   // Dec 4 (Ty): nobody finished yet -> keep showing who's leading
       var big = mine !== null ? mine + ' putts' : r.pot ? money(r.pot) : names(wl);
-      var sub = !r.win.length ? 'Nobody finished' : !r.pot ? (iWin ? (r.win.length > 1 ? 'Tied for it' : 'You won it') : names(wl) + (r.win.length > 1 ? ' tied' : ' won') + ' with ' + r.best) : iWin ? (r.win.length > 1 ? 'Tie · you get ' + money(r.share[y]) : 'You won ' + money(r.share[y])) : names(wl) + (r.win.length > 1 ? ' split ' : ' won ') + money(r.pot) + ' with ' + r.best;
+      var sub = !r.win.length ? 'Nobody finished' : !r.pot ? (iWin ? (r.win.length > 1 ? 'Tied for it' : 'You won it') : names(wl) + (r.win.length > 1 ? ' tied' : ' won') + ' with ' + r.best) : iWin ? (r.win.length > 1 ? 'Tie · ' : 'You won · ') + upBy(r.share[y] - r.buy) : names(wl) + (r.win.length > 1 ? ' split it' : ' won') + ' with ' + r.best + ' · ' + upBy(r.share[r.win[0].who[0]] - r.buy) + (r.win.length > 1 || r.win[0].who.length > 1 ? ' each' : '');
       return tile('pot', lab, big, sub, iWin ? 'win' : '');
     }
     if (!r.lead.length) return tile('pot', lab, r.pot ? money(r.pot) : 'Just for fun', 'Nobody has putted yet');
@@ -114,10 +115,10 @@
     var lead = rows.filter(function (r) { return num(r[key]) === bestV; }).map(function (r) { return r.player; });
     var me = rows.filter(function (r) { return r.player === y; })[0];
     var tp = function (v) { return v === 0 ? 'E' : v > 0 ? '+' + v : '−' + (-v); };
-    var big = me ? (p ? ord(p) + ' · ' : '') + (done ? e(me.net) + ' net' : tp(me.nd) + ' net') : (done ? bestV + ' net' : tp(bestV));
-    var pot = potOf(d, 'low') * (d.cards || []).length, share = pot / Math.max(1, lead.length), paid = pot > 0;
-    var sub = done ? (lead.indexOf(y) >= 0 ? (lead.length > 1 ? (paid ? 'Split ' + money(pot) + ': you get ' + money(share) : 'Tied for low net') : (paid ? 'You won ' + money(pot) : 'Low net of the night')) : names(lead) + (paid ? ' won ' + money(share) + (lead.length > 1 ? ' each' : '') : ' won') + ' with ' + bestV)
-      : (lead.indexOf(y) >= 0 && lead.length === 1 ? 'You lead' : leadSay(lead, tp(bestV))) + (paid ? ' · pot ' + money(pot) : me ? ' · thru ' + me.thru : '');
+    var big = me ? (p ? ord(p) + ' · ' : '') + (done ? e(me.net) + ' net' : tp(me.nd) + ' net') : (done ? bestV + ' net' : lead.length > 1 ? lead.length + ' tied · ' + tp(bestV) : e(lead[0]) + ' ' + tp(bestV));   // Dec 27: whose number it is
+    var buy = potOf(d, 'low'), pot = buy * (d.cards || []).length, share = pot / Math.max(1, lead.length), paid = pot > 0;
+    var sub = done ? (lead.indexOf(y) >= 0 ? (lead.length > 1 ? (paid ? 'Tied · ' + upBy(share - buy) : 'Tied for low net') : (paid ? 'You won · ' + upBy(share - buy) : 'Low net of the night')) : names(lead) + ' won with ' + bestV + (paid ? ' · ' + upBy(share - buy) + (lead.length > 1 ? ' each' : '') : ''))
+      : (!me ? 'Leading low net' : lead.indexOf(y) >= 0 && lead.length === 1 ? 'You lead' : leadSay(lead, tp(bestV))) + (paid ? ' · pot ' + money(pot) : me ? ' · thru ' + me.thru : '');
     return tile('net', 'Low net', big, sub, done && lead.indexOf(y) >= 0 ? 'win' : '');
   }
   function bbbTile(y, done, d) {
@@ -128,7 +129,7 @@
     var fin = done && s.final, youLead = lead.indexOf(y) >= 0;
     var gp = window.garbPts || String, big = mine ? ord(p) + ' · ' + gp(mine.t) + (mine.t === 1 ? ' pt' : ' pts') : (!lead.length ? 'Not started' : lead.length > 2 ? lead.length + ' tied · ' + gp(top) : names(lead) + ' ' + gp(top));
     var pot = '$' + s.pot;
-    var sub = !s.holes.length ? s.ps.length + ' playing · pot ' + pot : fin ? (lead.length > 1 ? 'Tie (' + names(lead) + ') · ' + pot + ' carries to next week' : youLead ? 'You won ' + pot : names(lead) + ' won ' + pot + ' with ' + top)
+    var sub = !s.holes.length ? s.ps.length + ' playing · pot ' + pot : fin ? (lead.length > 1 ? 'Tie (' + names(lead) + ') · ' + pot + ' carries to the next Garbage night' : (youLead ? 'You won' : names(lead) + ' won') + ' with ' + gp(top) + ' · ' + upBy(s.pot - 1))
       : (youLead && lead.length === 1 ? 'You lead' : leadSay(lead, gp(top))) + ' · pot ' + pot;
     return tile('bbb', 'Garbage', big, sub, fin && youLead && lead.length === 1 ? 'win' : '');
   }
@@ -278,6 +279,7 @@
   function potOf(d, k) { var c = nightCfg(d); if (c) return Number((c.pots || {})[k]) || 0; if (k === 'lputt' || k === 'hputt') return 0; return d.roundType === 'Casual' ? 0 : BUYIN; }   // Dec 7: low/high putts side bets are casual-night only (league nights have the $1 putting pot)
   function funOf(d, k) { return !!(window.betsFun && betsFun(nightCfg(d), k)); }   // Dec 25: on tonight with no money on it
   function teamOnly(d) { var c = nightCfg(d); return !!(c && c.fmt && c.fmt !== 'own'); }
+  function upBy(v) { return Math.abs(v) < 0.005 ? 'even' : (v > 0 ? '+' : '−') + money(Math.abs(v)); }   // Dec 27 (Ty): what he's up after his own stake, like the bar TV
   function money(v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); }
   function fieldOf(d, n) { return (d.field || []).filter(function (x) { return x.player === n; })[0] || {}; }
   function teamSum(d, t, k) {
@@ -311,6 +313,15 @@
     var each = function (t) { return pot / top.length / Math.max(1, (t.players || []).length); };
     return { winners: top, how: how, vals: vals, pot: pot, share: top.length ? each(top[0]) : 0, each: each, even: top.every(function (t) { return each(t) === each(top[0]); }), tiedTop: Object.keys(r).filter(function (n) { return r[n].place === 1; }).length };
   }
+  // Dec 27 (Ty): the Team tab says who won once everybody's done: { names, by, up, split }. null = still on, or no winner yet.
+  window.teamWon = function (d) {
+    if (!d || !(allFin(d) || d.posted) || ghostPending(d)) return null;
+    var tr = teamResult(d); if (!tr || !tr.winners.length) return null;
+    var rk = tdOrder(d.teamDetail).rank[tr.winners[0].name], amt = potOf(d, 'team'), sk = /^Team Skins/.test(d.teamDetail.game), pt = d.teamDetail.game === 'Low Ball/Low Total';
+    return { names: tr.winners.map(teamNames).join(' / '), split: tr.winners.length > 1,
+      by: tr.how && tr.winners.length === 1 ? 'on the ' + tr.how + ' tiebreak' : tr.winners.length === 1 && rk && rk.lead ? 'by ' + tdPts(rk.lead) + (sk ? ' skin' : pt ? ' point' : '') + ((sk || pt) && Number(rk.lead) !== 1 ? 's' : '') : '',
+      up: amt > 0 ? (tr.even ? upBy(tr.share - amt) + ' each' : 'splitting ' + money(tr.pot)) : '' };
+  };
   function teamNames(t) { return (t.players || []).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; }).join(' & '); }
 
   // Season tile (Nov 24): your place and points in the regular-season standings (d.standings), gap to the leader / next.
@@ -372,11 +383,26 @@
     return out;
   }
 
+  // Dec 27 (Ty): two matches or more on one night: all of them, a line each.
+  function matchesTile(d, y, ms, done) {
+    var up = 0, dn = 0, lv = 0, rows = ms.map(function (m) {
+      var now = window.h2hNow && h2hNow(d, m), left = m.a === y, on = now && now.a !== null;
+      var my = num(left ? (on ? now.a : m.ap) : (on ? now.b : m.bp)), op = num(left ? (on ? now.b : m.bp) : (on ? now.a : m.ap)), of = now ? (left ? now.bf : now.af) : null, opp = left ? m.b : m.a;
+      if (now && !on) { my = null; if (of === null) op = null; }
+      if (my !== null && op !== null) { if (my > op) up++; else if (my < op) dn++; else lv++; }
+      return '<span class="tn-m">' + (my === null || op === null ? '' : '<b>' + my + '–' + op + '</b> ') + 'v ' + e(opp) + (of !== null ? ' (posted ' + of + ')' : '') + '</span>';
+    });
+    var n = up + dn + lv, big = !n ? ms.length + ' matches' : done ? [up ? 'Won ' + up : '', dn ? 'lost ' + dn : '', lv ? 'halved ' + lv : ''].filter(Boolean).join(', ') : [up ? 'Up in ' + up : '', dn ? 'down in ' + dn : '', lv ? 'level in ' + lv : ''].filter(Boolean).join(', ');
+    return tile('match', 'Your matches', big.charAt(0).toUpperCase() + big.slice(1), rows.join(''), up > dn ? 'win' : done && dn > up ? 'loss' : '');
+  }
   function liveTiles(d, y, done) {
     var out = [], T = d.teeTimes, scoreT = '', teeT = '';
     if (y) {
-      var m = (d.matches || []).filter(function (x) { return x.a === y || x.b === y; })[0];
-      if (m) {
+      var ms = (d.matches || []).filter(function (x) { return x.a === y || x.b === y; }), own = ms.filter(function (x) { return !(x.oneWay && x.b === y); });
+      if (own.length) ms = own;   // Dec 27: a one-way match counts for the other man only, so his own come first
+      var m = ms[0];
+      if (ms.length > 1) out.push(matchesTile(d, y, ms, done));
+      else if (m) {
         // Dec 23: same holes for both men, like the match card, so the two never disagree.
         var now = window.h2hNow && h2hNow(d, m), same = now && now.a !== null ? now : { a: m.ap, b: m.bp };
         var left = m.a === y, my = num(left ? same.a : same.b), op = num(left ? same.b : same.a), opp = left ? m.b : m.a, thru = left ? m.aThru : m.bThru;
@@ -440,12 +466,12 @@
         if (tr) {
           var iWon = tr.winners.indexOf(mine) >= 0, tbNote = tr.how ? 'Won on ' + tr.how + ' tiebreak' : '', gs = ghostShare(d, tr, y);
           if (gs) tbNote = (tbNote ? tbNote + ' · ' : '') + '+' + money(gs) + ' as the \ud83d\udc7b ghost';
-          if (iWon) out.push(tile('team', 'Team game', '1st · won ' + money(tr.each(mine) + gs), (tbNote ? tbNote + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game) + (tr.winners.length > 1 ? ' · split' : ''), 'win'));
+          if (iWon) out.push(tile('team', 'Team game', '1st · ' + upBy(tr.each(mine) + gs - potOf(d, 'team')), (tbNote ? tbNote + ' · ' : '') + (mates.length ? 'With ' + mates.map(e).join(', ') : game) + (tr.winners.length > 1 ? ' · split' : ''), 'win'));
           else {
             var lostTb = r && r.place === 1 && tr.how;
             out.push(tile('team', 'Team game', lostTb ? 'T1 · lost tiebreak' : (r ? e(tdPlaceText(r)) : '–') + ' of ' + teams.length,
               gs ? 'But you won ' + money(gs) + ' as the \ud83d\udc7b ghost for ' + e(teamNames(tr.winners.filter(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); })[0])) :
-              tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + (tr.even ? ' won ' + money(tr.share) + ' each' : ' split ' + money(tr.pot)) + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), gs ? 'win' : lostTb ? 'loss' : ''));
+              tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + (tr.even ? ' won, ' + upBy(tr.share - potOf(d, 'team')) + ' each' : ' split ' + money(tr.pot)) + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), gs ? 'win' : lostTb ? 'loss' : ''));
           }
         } else if (!done && window.tdSkinsState && tdSkinsState(td) && tdSkinsState(td).next) {
           // Dec 4 (Ty): Team Skins during the round: the hole being decided and what it's worth, then your team's skins.

@@ -101,7 +101,7 @@
       var nets = f.filter(function (r) { return num(r.net) !== null; }), low = Math.min.apply(null, nets.map(function (r) { return num(r.net); }));
       var nw = nets.filter(function (r) { return num(r.net) === low; }).map(function (r) { return r.player; });
       if (buyNet) names.forEach(function (p) { put(x.night, x.label, 'net', p, nw.indexOf(p) >= 0 ? buyNet * n / nw.length : 0, buyNet); });
-      var nm = NM[x.night] = { type: x.type, net: nw.length ? { low: low, winners: nw, pot: buyNet * n, each: buyNet && nw.length ? buyNet * n / nw.length : 0 } : null };
+      var nm = NM[x.night] = { type: x.type, net: nw.length ? { low: low, winners: nw, pot: buyNet * n, buy: buyNet, each: buyNet && nw.length ? buyNet * n / nw.length : 0 } : null };
       // team game
       var tm = (b && b.team) || TEAM_FIX[x.night];
       if (cas && !buyTeam) { /* no team pot that night */ }
@@ -127,7 +127,7 @@
         });
         var share = {}; top.forEach(function (t) { var ps = String(t.players).split('/').map(function (p) { return p.trim(); }); ps.forEach(function (p) { share[p] = (share[p] || 0) + buyTeam * n / top.length / ps.length; }); });
         names.forEach(function (p) { put(x.night, x.label, 'team', p, share[p] || 0, buyTeam); });
-        nm.team = { game: tm.game || '', scoring: tm.scoring || '', score: best, teams: top.map(function (t) { return String(t.players).split('/').map(function (p) { return p.trim(); }); }), pot: buyTeam * n, share: share };
+        nm.team = { game: tm.game || '', scoring: tm.scoring || '', score: best, teams: top.map(function (t) { return String(t.players).split('/').map(function (p) { return p.trim(); }); }), pot: buyTeam * n, buy: buyTeam, share: share };
       } else miss();
       // Dec 23 (Ty): head-to-heads on a casual night; the result was saved at Finish the night (won / lost per man).
       if (cas && cfg.h2h && b.team.h2h && b.team.h2h.won) names.forEach(function (p) { put(x.night, x.label, 'h2h', p, Number(b.team.h2h.won[p]) || 0, Number((b.team.h2h.lost || {})[p]) || 0); });
@@ -152,7 +152,7 @@
         var high = pIdx % 2 === 1; pIdx++;
         var pot = carry + BUY.putt * n, pv = pf.map(function (r) { return num(r.putts); }), bestP = high ? Math.max.apply(null, pv) : Math.min.apply(null, pv);
         var pw = pf.filter(function (r) { return num(r.putts) === bestP; }).map(function (r) { return r.player; });
-        nm.putt = { high: high, best: bestP, winners: pw, pot: pot, carryIn: carry };
+        nm.putt = { high: high, best: bestP, winners: pw, pot: pot, buy: BUY.putt, carryIn: carry };
         names.forEach(function (p) { add(x.night, x.label, 'putt', p, pw.length === 1 && pw[0] === p ? pot : 0, BUY.putt); });
         carry = pw.length === 1 ? 0 : pot;
       }

@@ -227,7 +227,7 @@
   // Garbage and the putting pot can carry (Ty, Dec 26): Ty keeps that money apart from his own as "The Roost". A tie: everybody's dollar is
   // paid to The Roost. Won with money carried in: The Roost pays that part. roost = [{ k, c }], c > 0 goes in, c < 0 comes out.
   var CARRY = /^(garb|putt)/i, ROOST = 'The Roost';
-  function tally(men, list) {
+  function tally(men, list, nets) {
     men = men.slice(); list.forEach(function (g) { Object.keys(g.net).forEach(function (p) { if (men.indexOf(p) < 0) men.push(p); }); });
     var games = [], held = [], roost = [], tot = {}; men.forEach(function (p) { tot[p] = 0; });
     list.forEach(function (g) {
@@ -239,10 +239,14 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
       if (pot) { c[ROOST] = pot; tot[ROOST] = (tot[ROOST] || 0) + pot; roost.push({ k: g.k, c: pot, p: men.filter(function (p) { return c[p] > 0; })[0] || '' }); }
       games.push({ k: g.k, money: c }); men.forEach(function (p) { tot[p] += c[p]; });
     });
-    return { men: roost.length ? men.concat(ROOST) : men, games: games, held: held, roost: roost, tot: tot, pay: roostPay(tot, roost) };
+    return { men: roost.length ? men.concat(ROOST) : men, games: games, held: held, roost: roost, tot: tot, pay: roostPay(tot, roost, nets), nets: !!nets && roost.some(function (x) { return x.c > 0; }) && roost.some(function (x) { return x.c < 0; }) };
   }
   // The Roost pays carried money straight to the man who won it; everything else in the fewest payments.
-  function roostPay(tot, roost) {
+  // Dec 27 (Ty): money going in the same night covers it first, so nobody pays The Roost only for The Roost to pay it out again.
+  // Nights before that keep the payments people already marked paid (nets).
+  function roostPay(tot, roost, nets) {
+    var inn = nets ? roost.reduce(function (s, x) { return s + (x.c > 0 ? x.c : 0); }, 0) : 0;
+    if (inn) roost = roost.map(function (x) { if (x.c >= 0) return x; var k = Math.min(inn, -x.c); inn -= k; return { k: x.k, c: x.c + k, p: x.p }; });
     var out = {}, rest = {}, pay; Object.keys(tot).forEach(function (p) { rest[p] = tot[p]; });
     roost.forEach(function (x) { if (x.c < 0 && x.p) { out[x.p] = (out[x.p] || 0) - x.c; rest[x.p] += x.c; rest[ROOST] -= x.c; } });
     pay = betsPay(rest).filter(function (q) { if (q.to !== ROOST || !out[q.from]) return true; var k = Math.min(q.c, out[q.from]); q.c -= k; out[q.from] -= k; return q.c > 0; });
@@ -254,7 +258,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     if (!d || !window.nightRows) return null;
     var gb = garbOn() || !!(d.garbage && d.garbage.on && window.bbbLoaded && !bbbLoaded()), q = d.posted ? settlePast(d.posted) : null;
     if (q && q.games.length && !q.noTeam && (!gb || q.games.concat(q.held).some(function (g) { return /^garb/i.test(g.k); }))) return q;
-    var R = nightRows(d), r = tally((d.cards || []).map(function (c) { return c.name; }), R.games.map(function (g) { return { k: g.k, net: g.net }; }));
+    var R = nightRows(d), r = tally((d.cards || []).map(function (c) { return c.name; }), R.games.map(function (g) { return { k: g.k, net: g.net }; }), true);
     r.done = R.done; r.ghost = R.ghost; r.garbWait = gb && !(garbOn() && window.bbbState && bbbState().final);
     r.noTeam = d.roundType !== 'Casual' && !R.games.some(function (g) { return g.k === 'team'; });
     return r;
@@ -262,7 +266,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   // A past night, from what was saved (earnings.js): the same numbers as Season > Earnings, without closest to the pin. null = still loading.
   function settlePast(n) {
     var q = window.nightLedger ? nightLedger(n) : null; if (!q) return null;
-    var r = tally(q.men, q.games); r.done = true; r.noTeam = q.noTeam; r.err = q.err; return r;
+    var r = tally(q.men, q.games, String(n) >= '2026-12-27'); r.done = true; r.noTeam = q.noTeam; r.err = q.err; return r;
   }
 
   // ---- screens ----
@@ -402,6 +406,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
         return '<div class="hb-a"><span><b>' + e(p) + '</b><small>' + (parts.join(' · ') || 'Even on everything') + '</small></span><b class="' + cl(r.tot[p]) + '">' + sg(r.tot[p]) + '</b></div>';
       }).join('') +
       r.roost.map(function (x) { var n = /^putt/i.test(x.k) ? 'putting pot' : 'Garbage pot'; return '<p class="hb-n">' + (x.c > 0 ? 'The ' + n + ' tied. The Roost holds that ' + usd(x.c) + ' until somebody wins it.' : e(x.p) + ' won the ' + n + '. ' + usd(x.c) + ' of it was carried over from earlier nights, so that part comes from The Roost.') + '</p>'; }).join('') +
+      (r.nets ? '<p class="hb-n">What goes into The Roost tonight pays for what comes out of it, so only the difference changes hands.</p>' : '') +
       r.held.map(function (h) { return '<p class="hb-n">' + e(GL[h.k] || h.k) + ' isn’t in here: it has no winner yet.</p>'; }).join('') +
       (r.noTeam ? '<p class="hb-n">The team game isn’t in here: ' + (past ? 'its result wasn’t saved.' : 'it has no result.') + '</p>' : '');
     if (focus) { var fb = [].filter.call(el.querySelectorAll('[data-hbk]'), function (q) { return q.getAttribute('data-hbk') === focus; })[0]; if (fb) fb.focus({ preventScroll: true }); }

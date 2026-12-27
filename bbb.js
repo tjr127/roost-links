@@ -9,7 +9,7 @@
 (function () {
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function d() { return window.data || {}; }
-  function short(n) { var s = (d().shortNames || {})[n]; return s || n; }
+  function short(n) { return n; }   // Dec 27 (Ty): names, like every other tab (were the Players-tab initials)
   try { localStorage.removeItem('bbbCfg'); } catch (x) {}   // the Nov 24 preview kept its settings on the phone
 
   // ---- server state ----
