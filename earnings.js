@@ -262,13 +262,17 @@
     c.L.forEach(function (r) { if (r.n !== night || r.g === 'ctp') return; var g = by[r.g]; if (!g) G.push(g = by[r.g] = { k: r.g, net: {} }); g.net[r.p] = (g.net[r.p] || 0) + r.won - r.paid; });
     return { men: (b.field || []).map(function (r) { return r.player; }).filter(function (p) { return G.some(function (g) { return p in g.net; }); }), games: G, noTeam: c.noTeam.some(function (q) { return q.night === night; }) };
   };
+  // Dec 27 (Ty): what each man made or lost at closest to the pin that night, or null if there was none. Settle up leaves it out, so the board says so.
+  window.nightCtp = function (night) {
+    if (!st.nights) return null; var o = null; compute().L.forEach(function (r) { if (r.n === night && r.g === 'ctp') { o = o || {}; o[r.p] = (o[r.p] || 0) + r.won - r.paid; } }); return o;
+  };
   window.nightMoney = function (night) {
     if (!st.nights) { load(); return null; }
     var c = compute(), r = c.NM[night]; if (!r) return null;
     var y = me(), v = 0, any = false, w = 0, pd = 0, g = [];
     c.L.forEach(function (x) { if (x.n === night && x.p === y) { v += x.won - x.paid; w += x.won; pd += x.paid; any = true; if (g.indexOf(x.g) < 0) g.push(x.g); } });
     var out = {}; for (var k in r) out[k] = r[k]; out.mine = any ? v : null;
-    out.mineWon = any ? w : null; out.minePaid = any ? pd : null; out.mineGames = g;   // Dec 8: the Tonight card's Money tile uses these
+    out.mineWon = any ? w : null; out.minePaid = any ? pd : null; out.mineGames = g; var cp = nightCtp(night); out.mineCtp = cp && y in cp ? cp[y] : null;   // Dec 8: the Tonight card's Money tile uses these
     return out;
   };
   // Dec 6 (Ty): Head2Head summary: each player's record and place through a night (W 3 pts, T 1, like the standings).

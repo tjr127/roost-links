@@ -282,19 +282,26 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   function settleOn(d) { if (!d) return false; if (d.roundType === 'Casual') return hasMoney(d) || garbOn(); return !!(d.cards || []).length && !!window.nightRows && nightRows(d).done; }
   var open = {};
   function overText(h, is18) { var s = spansOf(h.over, is18); return s.length > 1 ? s.map(function (x) { return x[0]; }).join(', ') : s[0][0]; }
-  function spanLine(m, s, y, fun) {
-    var B = m.ghost ? 'The ghost' : m.b, L = s.lead > 0 ? m.a : B, t;
-    if (!s.thru) t = 'Not started';
-    else if (!s.lead) t = s.done ? (/to/.test(s.score) ? 'Tied, ' + s.score : 'All square') : s.score === 'All square' ? 'All square' : 'Tied, ' + s.score;
-    else if (/to/.test(s.score)) { var q = s.score.split(' to '), hi = Math.max(q[0], q[1]), lo = Math.min(q[0], q[1]); t = L + (s.done ? ' won ' : ' leads ') + hi + ' to ' + lo; }
-    else t = L + (s.done ? ' won ' : ' ') + s.score;
-    var mine = y && (m.a === y || m.b === y), good = mine && s.lead && ((s.lead > 0) === (m.a === y));
-    return '<div class="hb-s"><span>' + (s.label ? '<small>' + e(s.label) + '</small>' : '') + '<b class="' + (mine && s.lead ? (good ? 'up' : 'dn') : '') + '">' + e(t) + '</b></span><span class="hb-x">' + (s.done ? (fun ? 'Final' : s.cents ? usd(Math.abs(s.cents)) : 'No money') : s.thru ? 'Thru ' + s.thru + ', ' + s.left + ' to play' : '') + '</span></div>';
+  // Dec 27 (Ty): one short card a match, its bets side by side. Yours come first and are said from your side: "2 down", green is you.
+  // Tap a card for the holes (and, against the ghost, who puts in what).
+  function spanBox(m, s, y, fun) {
+    var mine = y && (m.a === y || m.b === y), side = m.a === y ? 1 : -1, L = s.lead > 0 ? m.a : m.ghost ? 'The ghost' : m.b, won = s.lead * side > 0, big, sub, c = '';
+    var pts = /to/.test(s.score) ? s.score.split(' to ').map(Number) : null; if (pts) { if (mine ? side < 0 : pts[1] > pts[0]) pts.reverse(); pts = pts.join('–'); }
+    if (mine && s.lead) c = won ? 'up' : 'dn';
+    if (!s.thru) { big = 'To play'; sub = fun ? '' : m.ghost ? '' : 'for ' + usd(m.amt * 100); }
+    else if (!s.lead) { big = pts || (s.done ? 'Tied' : 'Even'); sub = s.done ? (pts ? 'Tied' : fun ? '' : '$0') : s.left + ' to play'; }
+    else if (mine) {
+      big = pts || (s.done ? (won ? 'Won ' + s.score : 'Lost ' + s.score.replace(/ up$/, ' down')) : won ? s.score : s.score.replace(/ up$/, ' down'));
+      sub = !s.done ? s.left + ' to play' : fun || !s.cents ? (pts ? (won ? 'Won' : 'Lost') : '') : (won ? '+' : '−') + usd(Math.abs(s.cents));
+    } else { big = pts || s.score; sub = L + (!s.done ? '' : fun || !s.cents ? ' won' : ' +' + usd(Math.abs(s.cents))); }
+    return '<span class="hv-s"><small>' + e(s.label || (s.holes === 18 ? 'All 18' : 'The match')) + '</small><b class="' + c + '">' + e(big) + '</b><small class="' + (mine && s.done && s.cents ? c : '') + '">' + e(sub) + '</small></span>';
   }
-  function table(m, mp) {
-    return '<table class="hb-t"><tr><th>Hole</th><th>Par</th><th>' + e(m.a) + '</th><th>' + e(m.ghost ? 'Ghost' : m.b) + '</th><th></th></tr>' + m.rows.filter(function (x) { return x.on; }).map(function (x) {
-      var c = function (g, s, v, w) { return '<td class="' + (w ? 'w' : '') + '">' + (mp ? g + (s ? '<i>' + new Array(s + 1).join('•') + '</i>' : m.ghost && v !== g ? '<small> net ' + v + '</small>' : '') : v + (v === 1 ? ' pt' : ' pts')) + '</td>'; };
-      return '<tr><td>' + x.h + '</td><td>' + x.par + '</td>' + c(x.ga, x.sa, x.va, x.w > 0) + c(x.gb, x.sb, x.vb, x.w < 0) + '<td>' + (m.ghost ? e(x.man) : x.w ? '' : 'Tied') + '</td></tr>';
+  function table(m, mp, y) {
+    var flip = m.b && m.b === y, mine = flip || m.a === y, nmA = flip ? m.b : m.a, nmB = m.ghost ? 'Ghost' : flip ? m.a : m.b;
+    return '<table class="hb-t"><tr><th>Hole</th><th>Par</th><th>' + e(nmA) + '</th><th>' + e(nmB) + '</th><th></th></tr>' + m.rows.filter(function (x) { return x.on; }).map(function (x) {
+      var c = function (g, s, v, w, them) { return '<td class="' + (w ? them && mine ? 'w x' : 'w' : '') + '">' + (mp ? g + (s ? '<i>' + new Array(s + 1).join('•') + '</i>' : m.ghost && v !== g ? '<small> net ' + v + '</small>' : '') : v + (v === 1 ? ' pt' : ' pts')) + '</td>'; };
+      var A = [x.ga, x.sa, x.va, x.w > 0], Z = [x.gb, x.sb, x.vb, x.w < 0], P = flip ? [Z, A] : [A, Z];
+      return '<tr><td>' + x.h + '</td><td>' + x.par + '</td>' + c.apply(null, P[0]) + c.apply(null, P[1].concat(true)) + '<td>' + (m.ghost ? e(x.man) : x.w ? '' : 'Tied') + '</td></tr>';
     }).join('') + '</table>' + (mp && !m.ghost && m.n ? '<div class="hb-n">A dot is a stroke.</div>' : m.ghost ? '<div class="hb-n">The last column is whose score the ghost got.</div>' : '');
   }
   window.h2hBetsHtml = function (d) {
@@ -303,9 +310,11 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     var L = r.list.map(function (m, i) { return { m: m, i: i, o: y && (m.a === y || m.b === y) ? 0 : 1 }; }).sort(function (a, b) { return a.o - b.o || a.i - b.i; });
     return '<div class="card hb-h"><b>' + (r.mp ? 'Match play' : 'Stableford') + '</b><span>' + (!r.amt ? 'Just for fun' + (ov ? ': ' + e(ov.toLowerCase()) : '') : '$' + r.amt + (k.bets > 1 ? ' on each of three bets: ' + e(ov.toLowerCase()) : ' a match' + (ov ? ', ' + e(ov.toLowerCase()) : ''))) + '. ' + (r.mp ? 'Win a hole, go 1 up.' : 'Most points wins.') + (r.cfg.who === 'all' ? ' Everyone plays everyone.' : '') + '</span></div>' +
       L.map(function (w) {
-        var m = w.m, key = m.a + '|' + m.b, O = !!open[key], st = m.rows.some(function (x) { return x.on; });
-        return '<div class="card hb-m' + (w.o ? '' : ' mine') + '"><div class="hb-v"><b>' + e(m.a) + '</b><i>v</i><b>' + (m.ghost ? '👻 Ghost' : e(m.b)) + '</b></div><div class="hb-k">' + e(m.strokes) + (m.ghost ? '. ' + e(ghostSay(m.a, m.part, m.others, m.spans.length)) : '') + '</div>' + m.spans.map(function (s) { return spanLine(m, s, y, !r.amt); }).join('') +
-          (st ? '<button type="button" class="hb-o" data-hb="' + e(key) + '" aria-expanded="' + O + '">' + (O ? 'Hide the holes' : 'Hole by hole') + '</button>' + (O ? table(m, r.mp) : '') : '') + '</div>';
+        var m = w.m, key = m.a + '|' + m.b, st = m.rows.some(function (x) { return x.on; }), can = st || m.ghost, O = can && !!open[key], flip = m.b && m.b === y, n1 = flip ? m.b : m.a, n2 = m.ghost ? '👻 Ghost' : flip ? m.a : m.b; m.amt = r.amt;
+        var top = '<span class="hv-h"><span><b' + (n1 === y ? ' class="me"' : '') + '>' + (n1 === y ? 'You' : e(n1)) + '</b><i>v</i><b>' + e(n2) + '</b></span><small>' + e(m.ghost ? 'Own strokes' : m.to === y && m.n ? 'You get ' + m.n : m.strokes) + '</small>' + (can ? '<em aria-hidden="true">›</em>' : '') + '</span>';
+        var body = top + '<span class="hv-b" style="grid-template-columns:repeat(' + m.spans.length + ',minmax(0,1fr))">' + m.spans.map(function (s) { return spanBox(m, s, y, !r.amt); }).join('') + '</span>';
+        return '<div class="card hv' + (w.o ? '' : ' mine') + '">' + (can ? '<button type="button" data-hb="' + e(key) + '" aria-expanded="' + O + '">' + body + '</button>' : '<div>' + body + '</div>') +
+          (O ? '<div class="hv-d">' + (m.ghost ? '<div class="hb-n">' + e(ghostSay(m.a, m.part, m.others, m.spans.length)) + '</div>' : '') + (st ? table(m, r.mp, y) : '') + '</div>' : '') + '</div>';
       }).join('');
   };
   var GL = { 'low net': 'Low net', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
@@ -345,6 +354,12 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   document.addEventListener('visibilitychange', function () { if (PN && settleShown()) marksLoad(PN); });
   var shown = [];
   function setNight(n) { if (n !== PN) { PN = n; asking = sayAt = ''; } if (n > SETTLED && !pm(n).at) marksLoad(n); }
+  // Closest to the pin is settled on its own (Ty, Dec 26), so say what it does to your night when there was a game.
+  function ctpSay(y, r) {
+    var c = window.nightCtp ? nightCtp(PN) : null; if (!c) return '';
+    var v = c[y], s = (r.tot[y] || 0) / 100, u = function (x) { return usd(Math.round(Math.abs(x) * 100)); }, all = s + v;
+    return '<p class="hb-n">Closest to the pin isn’t in here.' + (!v ? '' : ' You ' + (v > 0 ? 'won ' : 'lost ') + u(v) + ' at it, so your night comes to ' + (Math.abs(all) < 0.005 ? 'even' : (all > 0 ? '+' : '−') + u(all)) + '.') + '</p>';
+  }
   window.renderSettle = function (d) {
     var el = document.getElementById('settlebody'); if (!el) return;
     var say = function (t) { el.innerHTML = '<div class="card empty">' + t + '</div>'; }, past = window.pastBoardNight ? pastBoardNight() : '', y = me(), r;
@@ -369,6 +384,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     el.innerHTML = '<div class="hb-top"><h2>Settle up</h2>' + (!old && n && M.L ? '<b class="' + (all ? 'up' : '') + '">' + got + ' of ' + n + ' paid</b>' : '') + '</div>' +
       (!old && n && M.L ? '<div class="hb-bar"><i style="width:' + Math.round(got / n * 100) + '%"></i></div>' : '') +
       (all ? '<div class="card hb-all"><b>All settled</b><small>Everybody’s square.</small></div>' : '<p class="hb-n">' + (old && n ? 'This night is all settled.' : n ? n + (n === 1 ? ' payment' : ' payments') + ' and everybody’s square.' : 'Nobody owes anybody.') + '</p>') +
+      ctpSay(y, r) +
       (!old && n && M.err ? '<p class="hb-n hb-warn">' + (M.L ? 'Can’t reach the paid marks right now. These may be old.' : 'Couldn’t load who’s paid. Trying again.') + '</p>' : '') +
       r.pay.map(function (p, i) {
         var k = payKey(p), x = paid[k], on = old || !!(x && x.paid), sv = saving === k, may = x && a && (a.name === x.by || a.admin);

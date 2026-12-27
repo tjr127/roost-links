@@ -230,12 +230,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=291">
+<link rel="stylesheet" href="theme.css?v=292">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=291"></script>
+<script src="bets.js?v=292"></script>
 <script src="duo.js?v=291"></script>
 <script src="night.js?v=281"></script>
 <script src="app.js?v=263"></script>
@@ -2772,7 +2772,7 @@ function renderField() {
   function ghostTeam(names, g) { return !!(g && g.name && names && names.indexOf(g.name) >= 0 && (g.mates || []).length && g.mates.every(function (m) { return names.indexOf(m) >= 0; })); }
   function sumHead(M) {
     var v = M && M.mine !== null && M.mine !== undefined ? M.mine : null;
-    return '<div class="nsum-h"><span>Final</span>' + (v === null ? '' : '<span class="nsum-you">Your night <b class="' + (v > 0.004 ? 'up' : v < -0.004 ? 'dn' : '') + '">' + (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + sumUsd(v) + '</b></span>') + '</div>';
+    return '<div class="nsum-h"><span>Final</span>' + (v === null ? '' : '<span class="nsum-you">Your night <b class="' + (v > 0.004 ? 'up' : v < -0.004 ? 'dn' : '') + '">' + (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + sumUsd(v) + '</b>' + (M.mineCtp ? '<small>' + (M.mineCtp > 0 ? '+' : '−') + sumUsd(M.mineCtp) + ' of it closest to the pin</small>' : '') + '</span>') + '</div>';
   }
   function sumRow(main, money) { return '<div class="nsum-r"><span>' + main + '</span>' + (money ? '<b class="nsum-m">' + money + '</b>' : '') + '</div>'; }
   window.nightPaid = function (M) {   // players who won money on the Individual board's games (low net, putting pot)
@@ -3224,7 +3224,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=289"></script>
+<script src="tonight.js?v=292"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=284"></script>
@@ -3233,7 +3233,7 @@ function renderField() {
 <script src="interview.js?v=280"></script>
 <script src="turn.js?v=265"></script>
 <script src="setup.js?v=281"></script>
-<script src="earnings.js?v=284"></script>
+<script src="earnings.js?v=292"></script>
 <script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

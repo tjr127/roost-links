@@ -216,12 +216,12 @@
   function ernNight(d, y) {
     var M = d.posted && window.nightMoney ? window.nightMoney(d.posted) : null;
     if (!M || M.mine === null || M.mine === undefined || M.mineWon === undefined) return null;
-    return { won: M.mineWon, paid: M.minePaid, net: M.mine, parts: (M.mineGames || []).map(function (k) { return GLBL[k] || k; }) };
+    return { won: M.mineWon, paid: M.minePaid, net: M.mine, ctp: M.mineCtp, parts: (M.mineGames || []).map(function (k) { return GLBL[k] || k; }) };
   }
   function nightTile(d, y) {
     var m = ernNight(d, y) || nightMoney(d, y); if (!m) return '';
     var big = (m.net > 0.004 ? '+' : m.net < -0.004 ? '−' : '') + money(Math.abs(m.net));
-    return tile('night', 'Money', big, 'Won ' + money(m.won) + ' · paid in ' + money(m.paid) + ' (' + m.parts.join(', ') + ')', m.net > 0.004 ? 'win' : m.net < -0.004 ? 'loss' : '');
+    return tile('night', 'Money', big, 'Won ' + money(m.won) + ' · paid in ' + money(m.paid) + ' (' + m.parts.join(', ') + ')' + (m.ctp ? '. Settle up: ' + (m.net - m.ctp > 0.004 ? '+' : m.net - m.ctp < -0.004 ? '−' : '') + money(Math.abs(m.net - m.ctp)) + ', CTP isn’t in it' : ''), m.net > 0.004 ? 'win' : m.net < -0.004 ? 'loss' : '');
   }
   // Payouts (Ty, Nov 24): $5 a player for low net (winner takes all, ties split) and $5 a player for the team game
   // (winning team splits it by team size). Team ties: lowest combined net, then lowest combined putts; say so.
@@ -534,6 +534,6 @@
       return;
     }
     var tab = { match: 'tonight', team: 'teams', pot: 'field', tee: 'schedule', score: 'field', net: 'field', season: 'standings', night: window.settleOn && settleOn(dd) ? 'settle' : 'earnings' }[k];
-    if (tab && window.showTab) { showTab(tab); if (k !== 'tee' && k !== 'season' && k !== 'night') { var el = document.querySelector(k === 'match' ? '.match.mine, .hb-m.mine' : k === 'pot' || k === 'net' || k === 'score' ? '#fieldcard' : '#teamlist'); if (el && el.scrollIntoView) try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {} } else window.scrollTo(0, 0); }
+    if (tab && window.showTab) { showTab(tab); if (k !== 'tee' && k !== 'season' && k !== 'night') { var el = document.querySelector(k === 'match' ? '.match.mine, .hv.mine' : k === 'pot' || k === 'net' || k === 'score' ? '#fieldcard' : '#teamlist'); if (el && el.scrollIntoView) try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {} } else window.scrollTo(0, 0); }
   });
 })();
