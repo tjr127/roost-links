@@ -144,7 +144,7 @@
       else if (two) text = dead ? 'Tied on ' + hf(hi) : name(w[0]) + (set ? ' won ' : ' lead ') + hf(sc[0]) + ' to ' + hf(sc[1]);
       else text = w.map(name).join(' / ') + (set ? (w.length > 1 ? ' split it' : ' won') : w.length > 1 ? ' level' : ' lead') + ' with ' + hf(hi) + (hi > 0 && hi <= 1 ? ' point' : ' points') + (how ? ', ' + how : '');
       var each = 0; if (set) { paid += amt; if (dead) men.forEach(function (p2) { won[p2] += amt; }); else { each = amt * men.length / w.length / 2; w.forEach(function (t) { teams[t].forEach(function (p2) { won[p2] += each; }); }); } }
-      bets.push({ label: label, text: text, done: set, w: go && !dead ? w : [], each: each, dead: dead });
+      bets.push({ label: label, text: text, done: set, w: go && !dead ? w : [], each: each, dead: dead, how: how });
     };
     if (M.pay !== 'all') segs.forEach(function (s) { bet('Holes ' + s.from + ' to ' + s.to + ', ' + s.name.toLowerCase(), halve ? s.pts.map(function (v) { return v / s.unit; }) : s.pts, s.putts, s.net, s.done, s.thru > 0, s.end); });
     if (M.pay !== 'each') bet('Whole night', pts, putts, tot, done, thru > 0, '', true);
@@ -152,8 +152,8 @@
     // Dec 26 (Ty): the count stops at the first hole somebody has no score on. If a later hole is already in, say whose score it's waiting for.
     var miss = null, at = next ? H.map(function (x) { return x.h; }).indexOf(next.h) : -1;
     if (at >= 0) { var late = H.slice(at + 1).filter(function (x) { return men.some(function (p) { return cell[p][x.h]; }); }).map(function (x) { return x.h; }); if (late.length) miss = { h: next.h, late: late, ball: cur.ball, who: cur.ball ? teams.filter(function (t) { return !cell[t[0]][next.h] && !cell[t[1]][next.h]; }) : men.filter(function (p) { return !cell[p][next.h]; }).map(function (p) { return [p]; }) }; }
-    // Two pairs: the night is decided once the lead is more than everything still to play for.
-    var toPlay = segs.reduce(function (a, s) { return a + (s.n - s.thru) * s.per; }, 0) + ride, sure = two && !done && Math.abs(pts[0] - pts[1]) > toPlay ? (pts[0] > pts[1] ? 0 : 1) : -1;
+    // The night is decided once the lead over everybody is more than everything still to play for.
+    var toPlay = segs.reduce(function (a, s) { return a + (s.n - s.thru) * s.per; }, 0) + ride, top = T.slice().sort(function (a, b) { return pts[b] - pts[a]; }), sure = !done && pts[top[0]] - pts[top[1]] > toPlay ? top[0] : -1;
     return { miss: miss, toPlay: toPlay, sure: sure, pay: M.pay, teams: teams, segs: segs, rows: rows, tot: tot, putts: putts, pts: pts, ride: ride, left: left, done: done, two: two, halve: halve, bets: bets, amt: amt, won: won, paid: paid, thru: thru, cur: cur, next: next && next.h, worth: cur ? cur.per + ride : 0, name: name,
       order: T.slice().sort(function (a, b) { return pts[b] - pts[a] || tot[a] - tot[b]; }) };
   }
@@ -276,14 +276,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     }).join('') + '</div>';
   }
   window.spanBetsHtml = function (d, keys) { var S = spanBets(d), y = me(), T = { team: 'Team game', low: 'Low net', lputt: 'Low putts', hputt: 'High putts' }; return keys.map(function (k) { return S[k] ? spanCard(S[k], T[k], y) : ''; }).join(''); };
-  window.mixHtml = function (d) {
-    var r = mixNight(d); if (!r) return ''; if (r.two && window.duoHtml) return duoHtml(d, r, me()); var y = me(), g = window.nightGame || String, has = function (t) { return r.teams[t].indexOf(y) >= 0; }, c = r.cur;
-    return (window.duoMiss ? duoMiss(d, r, y) : '') + (c ? '<div class="card mx-now"><span>Holes ' + c.from + ' to ' + c.to + '</span><b>' + e(c.name) + '</b><span>' + e(c.ball ? 'Lowest net wins the hole' : g(c.game)) + '. Hole ' + r.next + ' is worth ' + r.worth + (r.ride ? ', ' + r.ride + ' riding' : '') + '.</span></div>' : '') +
-      '<div class="card hb-m"><div class="hb-v"><b>' + (r.two ? 'Pair v pair' : 'Team points') + '</b></div><div class="hb-k">' + (!r.amt ? 'Just for fun' : '$' + r.amt + ' a man' + (r.bets.length > 1 ? ' on each of ' + r.bets.length + ' bets' : '')) + '</div>' + r.bets.map(function (b) { var mine = b.w.some(has), any = r.teams.some(function (t) { return t.indexOf(y) >= 0; }); return '<div class="hb-s"><span><small>' + e(b.label) + '</small><b class="' + (!b.w.length ? '' : mine ? 'up' : any && b.done ? 'dn' : '') + '">' + e(b.text) + '</b></span><span class="hb-x">' + (b.done ? (!r.amt ? 'Final' : b.dead ? 'No money' : upEach(b.each, r.amt)) : '') + '</span></div>'; }).join('') +
-      (r.left ? '<div class="hb-n">' + hf(r.left.n) + ' still riding after the last hole: ' + (r.left.w.length ? e(r.left.w.map(r.name).join(' / ')) + (r.left.w.length > 1 ? ' split them' : ' got them') + ', low net for the night' : 'nobody got them, the nets tied') + '.</div>' : '') + '</div>' +
-      '<div class="card hb-m"><table class="hb-t mx-t"><tr><th>Pair</th><th>Points</th><th>Net</th><th>Putts</th></tr>' + r.order.map(function (t) { return '<tr' + (has(t) ? ' class="me"' : '') + '><td>' + e(r.name(t)) + '</td><td><b>' + hf(r.pts[t]) + '</b></td><td>' + r.tot[t] + '</td><td>' + r.putts[t] + '</td></tr>'; }).join('') + '</table></div>' +
-      (r.rows.length ? '<div class="card hb-m mx-h"><div class="hb-n">In this order: ' + e(r.teams.map(function (t, i) { return r.name(i); }).join(' v ')) + '</div>' + r.rows.slice().reverse().map(function (q) { return '<div><b>' + q.h + '</b><span>' + q.res.map(function (x) { return '<small>' + (x.lab ? x.lab.charAt(0).toUpperCase() + x.lab.slice(1) : '') + x.v.join(' v ') + ': ' + (x.sp ? '<b>' + e(x.sp.map(r.name).join(' / ')) + '</b>, ' + hf(x.worth / 2) + ' each' : x.w < 0 ? (r.halve ? 'halved' : 'tied') : '<b>' + e(r.name(x.w)) + '</b>, ' + x.worth + (x.worth === 1 ? ' point' : ' points')) + '</small>'; }).join('') + '</span>' + (q.ride ? '<i>' + q.ride + ' riding</i>' : '') + '</div>'; }).join('') + '</div>' : '');
-  };
+  window.mixHtml = function (d) { var r = mixNight(d); return r ? duoHtml(d, r, me()) : ''; };   // the pairs board: duo.js
   function hasMoney(d) { var n = d && d.roundType === 'Casual' && d.night; if (!n) return false; var p = n.pots || {}; return !!(Number((n.h2h || {}).amt) || Number(p.team) || Number(p.low) || Number(p.lputt) || Number(p.hputt)); }
   // Is there a Settle up tab? Casual: a bet from Night setup, or Garbage. League (Ty, Dec 26): only once everybody has finished.
   function settleOn(d) { if (!d) return false; if (d.roundType === 'Casual') return hasMoney(d) || garbOn(); return !!(d.cards || []).length && !!window.nightRows && nightRows(d).done; }

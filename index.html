@@ -230,13 +230,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=289">
+<link rel="stylesheet" href="theme.css?v=291">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=290"></script>
-<script src="duo.js?v=289"></script>
+<script src="bets.js?v=291"></script>
+<script src="duo.js?v=291"></script>
 <script src="night.js?v=281"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
@@ -444,9 +444,11 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   function entryOn(n) { var e = data && data.entry; return !e || !e.on ? true : !!e.on[n]; }
   function canSelfEnter() { var a = window.RL && RL.user(); return !!a && entryOn(a.name); }  // Nov 13: admins follow their own switch too
   function boardPicked() { var p = null; try { p = JSON.parse(store('boardPick') || 'null'); } catch (e) {} return p && data && p.n === data.title ? p.t : ''; }
-  // Dec 26 (Ty): a Mix it up / ASS night with two pairs has its own board (duo.js). Not while a past night is picked.
+  // Dec 26: partners share a ball on ASS and most Mix it up nights, so ranking men says nothing
+  function oneBallNight(n) { return !!n && (oneBallFmt(n.fmt) || n.fmt === 'ass' || (n.fmt === 'mix' && ((n.mix || {}).segs || []).some(function (s) { return oneBallFmt(s.fmt); }))); }
+  // Dec 26 (Ty): a Mix it up / ASS night has its own board (duo.js; three and four pairs too since Dec 27). Not while a past night is picked.
   function duoNight() { return !!(data && data.roundType === 'Casual' && window.duoOn && !(window.pastBoardNight && pastBoardNight()) && duoOn(data)); }
-  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (duoNight() && (bp === 'field' || bp === 'tonight' || !bp)) return 'teams'; if ((cas && bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data)))) bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
+  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (duoNight() && (!bp || (bp === 'field' && oneBallNight(data.night)) || (bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))))) return 'teams'; if ((cas && bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data)))) bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
   function resolveTab(tab) {
     if (tab === 'board') return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
@@ -2753,7 +2755,7 @@ function renderField() {
     var sp = document.getElementById('settlepill'), pq = bp.night && window.settlePast ? settlePast(bp.night) : null, onS = bp.night ? !!(pq && (pq.games.length || pq.held.length)) : !!(window.settleOn && settleOn(data)), wt = bp.night ? !pq : !window.nightRows, duo = duoNight(); if (duo && onS && window.nightRows && !nightRows(data).done) onS = false;   // Dec 26 (Ty): pairs board, Settle up comes once the round is over   // Dec 26 (Ty): past nights, and league nights once the round is over
     if (sp) sp.classList.toggle('hide', !onS);
     if (!onS && !wt && curTab === 'settle') showTab(bp.night ? 'field' : boardDefault(), true);
-    var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = !!(off && data.night && (oneBallFmt(data.night.fmt) || data.night.fmt === 'ass' || (data.night.fmt === 'mix' && ((data.night.mix || {}).segs || []).some(function (s) { return oneBallFmt(s.fmt); }))));   // Dec 26: partners share a ball on ASS and most Mix it up nights, so ranking men says nothing
+    var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = off && oneBallNight(data.night);
     if (fb) fb.classList.toggle('hide', offF);
     if (offF && curTab === 'field') showTab('teams', true);
     document.body.classList.toggle('duo', duo);
