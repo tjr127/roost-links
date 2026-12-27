@@ -57,7 +57,8 @@ function triRows(rows: Row[], teams: string[][]): Row[] {
 /** What everyone should see right now. Also notes the current hole's order in the state, so a late score can't reshuffle it. */
 export function view(s: State, rows: Row[], now: number) {
   const tri: string[][] | null = triOk(s, rows) ? s.tri : null; if (tri) rows = triRows(rows, tri);
-  const f = facts(s, rows), g = group(s, f, now), G = g.names, remote = (n: string) => s.remote.includes(n);
+  // Triples: always every team, also the ones GSPro or the booth hasn't seen yet (Dec 27: on the first hole only Team1 was left)
+  const f = facts(s, rows), g = tri ? { names: f.card.slice(), which: "card" } : group(s, f, now), G = g.names, remote = (n: string) => s.remote.includes(n);
   const h = G.length ? f.holes.find((x) => !G.every((n) => f.fin(n, x))) ?? null : null;
   const jeff = REMOTE.filter((n) => f.card.includes(n)).map((n) => ({ name: n, local: !remote(n) }));
   const out: State = { ok: true, night: s.night, mode: s.mode, tv: s.tv, stop: s.stop, watch: s.watch, booth: now - (s.boothAt || 0) < 20000,
