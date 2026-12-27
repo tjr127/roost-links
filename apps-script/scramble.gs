@@ -132,16 +132,37 @@ function altHoles_(holesIn, teams, canon, curseOn) {
   return out;
 }
 
-/** agentSave_ hook: on a Scramble or Alt Shot night swap the agent's holes for team holes; any other night returns them as sent. */
+// ===================================================================
+// Triples (Dec 27, 2026): cfg.fmt = 'tri', alternate shot in threes (twos when he's short). GSPro plays it as normal stroke play with the
+// players typed Team1, Team2... (order on the Teams page), so each team is one player there with one clean score. That score goes to every
+// man on the team. A hole under one of the men's own names is left out: it isn't the team's ball.
+// ===================================================================
+function triHoles_(holesIn, teams, canon, curseOn) {
+  var out = [];
+  (holesIn || []).forEach(function (h) {
+    var m = /^\s*team\s*([1-9])\s*$/i.exec(String(h.player || '')), tm = m && teams[Number(m[1]) - 1];
+    if (!tm) { var p = m ? '' : canon(h.player); if (!m && !teams.some(function (t) { return t.indexOf(p) >= 0; })) out.push(h); return; }
+    var g = Number(h.gross) || 0, putts = Number(h.putts) || 0, c = Number(h.curse), cz = curseOn && (c === 4 || c === 5) && putts === 3 ? c : 0;
+    var eff = g + (cz ? cz - 3 : 0), label = 'Hole ' + h.hole + '  ' + tm.join(' / ') + '  ' + eff + ' (triples, ' + (cz || putts) + ((cz || putts) === 1 ? ' putt' : ' putts') + ')';
+    tm.forEach(function (p, i) {   // like alt shot: one man carries the cursed putt, the others get the total as it ends up
+      out.push({ round: h.round, player: p, hole: h.hole, par: h.par, tri: 1, gross: i ? eff : g, putts: i ? (cz || putts) : putts, curse: i ? 0 : cz,
+        firstPuttFt: i ? undefined : h.firstPuttFt, mulligans: i ? 0 : Number(h.mulligans) || 0, penalties: i ? 0 : Number(h.penalties) || 0, text: label });
+    });
+  });
+  return out;
+}
+
+/** agentSave_ hook: on a Scramble, Alt Shot or Triples night swap the agent's holes for team holes; any other night returns them as sent. */
 function scrAgentHoles_(ss, holesIn, swings, names, lower, alias, curseOn) {
   try {
     var cfg = nightCfgNow_(ss);
-    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass' && cfg.fmt !== 'mix') || !cfg.teams || !cfg.teams.length) return holesIn;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'tri' && cfg.fmt !== 'ass' && cfg.fmt !== 'mix') || !cfg.teams || !cfg.teams.length) return holesIn;
     var canon = function (n) {
       var k = String(n || '').trim().toLowerCase(), r = lower.indexOf(k);
       if (r < 0 && alias[k]) r = lower.indexOf(alias[k]);
       return r < 0 ? '' : names[r];
     };
+    if (cfg.fmt === 'tri') return triHoles_(holesIn, cfg.teams, canon, curseOn);
     if (cfg.fmt === 'ass') {
       // Dec 5 (Ty): ASS = Alt Shot on holes 1-6, Scramble on 7-12, own ball (Shamble) on 13-18.
       var inR = function (a, b) { return (holesIn || []).filter(function (h) { var n = Number(h.hole); return n >= a && n <= b; }); };
@@ -164,11 +185,11 @@ function scrAgentHoles_(ss, holesIn, swings, names, lower, alias, curseOn) {
 function scrTest_(req) {
   var t = req.scrTest || {};
   var id = function (n) { return String(n || '').trim(); };
-  return { ok: true, test: true, holes: t.alt ? altHoles_(req.holes || [], t.teams || [], id, !!t.curse) : scrHoles_(req.holes || [], req.swings || null, t.teams || [], id, !!t.curse) };
+  return { ok: true, test: true, holes: t.tri ? triHoles_(req.holes || [], t.teams || [], id, !!t.curse) : t.alt ? altHoles_(req.holes || [], t.teams || [], id, !!t.curse) : scrHoles_(req.holes || [], req.swings || null, t.teams || [], id, !!t.curse) };
 }
 
 /** Night setup save: work out each team's handicap from Tonight and write the override column. Returns [hcp per team].
- *  alt = true: Alt Shot, 50% of the pair's combined course handicaps. Otherwise the scramble allowances. */
+ *  alt = true: Alt Shot and Triples, the men's course handicaps added up and divided by how many they are (a pair: 50%). Otherwise the scramble allowances. */
 function scrWriteHcps_(t, teams, alt) {
   if (t.getMaxColumns() < 32) t.insertColumnsAfter(t.getMaxColumns(), 32 - t.getMaxColumns());
   SpreadsheetApp.flush();
@@ -185,7 +206,7 @@ function scrWriteHcps_(t, teams, alt) {
   if (missing.length) throw new Error('No handicap or tees yet for ' + missing.join(', ') + '. Fix that on the sheet, then save again.');
   var thc = teams.map(function (tm) {
     var v = tm.map(function (p) { return ch[p]; });
-    if (alt) { var sum = 0; v.forEach(function (x) { sum += Number(x) || 0; }); return scrRound_(sum * 0.5); }
+    if (alt) { var sum = 0; v.forEach(function (x) { sum += Number(x) || 0; }); return scrRound_(sum / Math.max(1, v.length)); }   // a pair: half; triples: a third
     return scrTeamHcp_(v);
   });
   var col = names.map(function (n) {
@@ -205,7 +226,7 @@ function scrClearHcps_(t) { if (t.getMaxColumns() >= 32) t.getRange('AF8:AF25').
 function scrMates_(name, hole) {
   try {
     var cfg = nightCfgNow_();
-    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'ass' && cfg.fmt !== 'mix')) return null;
+    if (!cfg || (cfg.fmt !== 'scr' && cfg.fmt !== 'alt' && cfg.fmt !== 'tri' && cfg.fmt !== 'ass' && cfg.fmt !== 'mix')) return null;
     if (cfg.fmt === 'ass' && !(Number(hole) >= 1 && Number(hole) <= 12)) return null;
     if (cfg.fmt === 'mix' && !((cfg.mix || {}).segs || []).some(function (s) { return (s.fmt === 'alt' || s.fmt === 'scr') && Number(hole) >= s.from && Number(hole) <= s.to; })) return null;
     for (var k = 0; k < (cfg.teams || []).length; k++) if (cfg.teams[k].indexOf(String(name)) >= 0) return cfg.teams[k];

@@ -8,7 +8,7 @@
  */
 (function () {
   // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
-  function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
+  function oneBallFmt(f) { return f === 'scr' || f === 'alt' || f === 'tri'; }
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function st(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (x) { return null; } }
   function num(s) { var n = parseFloat(s); return isNaN(n) ? null : n; }
@@ -421,7 +421,7 @@
     else {
       var mine = y ? teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0] : null;
       var game = e(((td.scoring ? td.scoring + ' ' : '') + (td.game === 'Min' ? 'best ball' : (td.game || ''))).trim());
-      if (oneBallFmt((nightCfg(d) || {}).fmt)) game = (nightCfg(d).hcp === 'gross' ? 'Gross' : 'Net') + ((nightCfg(d) || {}).fmt === 'alt' ? ' alt shot' : ' scramble');   // Dec 4 (Ty): Min reads as best ball
+      if (oneBallFmt((nightCfg(d) || {}).fmt)) game = (nightCfg(d).hcp === 'gross' ? 'Gross' : 'Net') + ({ alt: ' alt shot', tri: ' triples' }[(nightCfg(d) || {}).fmt] || ' scramble');   // Dec 4 (Ty): Min reads as best ball
       if (mine && window.tdOrder) {
         var r = tdOrder(td).rank[mine.name], gap = r && window.tdGapText ? tdGapText(r) : '';
         var mates = mine.players.filter(function (p) { return p.name !== y || p.ghost; }).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; });

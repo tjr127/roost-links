@@ -230,14 +230,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=292">
+<link rel="stylesheet" href="theme.css?v=294">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=292"></script>
+<script src="bets.js?v=294"></script>
 <script src="duo.js?v=291"></script>
-<script src="night.js?v=281"></script>
+<script src="tri.js?v=294"></script>
+<script src="night.js?v=294"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
 </head>
@@ -356,7 +357,7 @@
 </main>
 <script>
 // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
-function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
+function oneBallFmt(f) { return f === 'scr' || f === 'alt' || f === 'tri'; }
 // Dec 4 (Ty): ghost player. The drawn player's name sits in the ghost's team slot (the sheet counts his round twice);
 // mark that slot so it shows as the ghost and never as "you". gName is the display name.
 // Dec 7 (Ty): a league night can have a ghost too. Its setup arrives as d.lg (the same shape as a casual night's
@@ -2451,7 +2452,7 @@ function renderTeams(d) {
         '<span class="tlb-r">' + right + '</span></div>' + body(t, open);
     }).join('') + '</div>';
   }
-  listEl.innerHTML = thead + cnt + allBtn + html + ghostCard(d) + (anyOpen && !(nc && (nc.fmt === 'sha' || oneBallFmt(nc.fmt))) ? teamLegend(td.game, td.run) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
+  listEl.innerHTML = (window.triHtml ? triHtml(d) : '') + thead + cnt + allBtn + html + ghostCard(d) + (anyOpen && !(nc && (nc.fmt === 'sha' || oneBallFmt(nc.fmt))) ? teamLegend(td.game, td.run) : '') + '<div class="tleg">Tap a team for its hole-by-hole.</div>';
   teamJust = '';
   var tb = document.getElementById('tallbtn'); if (tb) tb.addEventListener('click', function () { teamAll.open = !teamAll.open; renderTeams(data); });
   var tp = document.getElementById('tallpl'); if (tp) tp.addEventListener('click', function () { var on = tp.getAttribute('data-all') === '1'; td.teams.forEach(function (t) { teamAll.exp[t.name] = on; }); renderTeams(data); });
@@ -3047,6 +3048,19 @@ function renderField() {
           '<p>3. <b>One score per pair</b> on each hole. Lowest total after ' + ncHoles + ' holes wins.</p>' +
           (ncNet ? '<p>Strokes: each pair gets <b>one handicap</b>, half of the two course handicaps added together. The strokes come off on the hardest holes first.' + (ncHa ? ' Tonight: ' + ncHa + '.' : '') + '</p>' : '<p>Gross scores tonight, no strokes.</p>') +
           (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning pair takes the pot. ' + ncTie + '</p>' : '') + '</div>';
+      } else if (ncf.fmt === 'tri') {
+        // Dec 27 (Ty): Triples: alternate shot in threes, a two when he's short (tri.js)
+        var ncTw = (ncf.teams || []).some(function (t) { return t.length === 2; }), ncHt = (ncf.thc || []).map(function (v, i) { var m = ncf.teams[i] || []; return esc(m.slice(0, -1).join(', ') + ' & ' + m[m.length - 1]) + ' <b>' + esc(v) + '</b>'; }).join('; ');
+        gTitle = 'Triples';
+        gSub = (ncNet ? 'Net' : 'Gross') + ' · ' + (ncf.teams || []).length + ' teams' + (ncPot ? ' · $' + ncPot + ' a man' : '');
+        gDesc = 'Three men share one ball and take turns hitting it. One score per team on each hole' + (ncNet ? ', less the team’s handicap strokes' : '') + '.' + (ncPot ? ' Winning team takes the pot.' : '');
+        gPre = '<div class="rl-sec"><p><b>How triples works</b></p>' +
+          '<p>1. <b>Tee shots rotate</b> every hole, in the team’s order. After the tee shot the next man hits, and so on until it’s in the hole.' + (ncTw ? ' A team of two goes back and forth.' : '') + '</p>' +
+          '<p>2. A mulligan or a penalty stroke doesn’t use up a turn: the same man hits again after a mulligan.</p>' +
+          '<p>3. The team with the best net on a hole goes first on the next one. Each team plays the hole out.</p>' +
+          '<p>4. <b>One score per team</b> on each hole. Lowest total after ' + ncHoles + ' holes wins.</p>' +
+          (ncNet ? '<p>Strokes: each team gets <b>one handicap</b>, a third of its three course handicaps added together' + (ncTw ? ' (half for a team of two)' : '') + '. The strokes come off on the hardest holes first.' + (ncHt ? ' Tonight: ' + ncHt + '.' : '') + '</p>' : '<p>Gross scores tonight, no strokes.</p>') +
+          (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
       } else if (ncf.fmt === 'scr') {
         gTitle = 'Scramble';
         gSub = (ncNet ? 'Net' : 'Gross') + (ncTeams.length ? ' · ' + ncTeams.length + ' teams' + (ncSz.every(function (n) { return n === ncSz[0]; }) ? ' of ' + ncSz[0] : '') : '') + (ncPot ? ' · $' + ncPot + ' a man' : '');
@@ -3224,16 +3238,16 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=293"></script>
+<script src="tonight.js?v=294"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=284"></script>
 <script src="hio.js?v=228"></script>
 <script src="producer.js?v=265"></script>
 <script src="interview.js?v=280"></script>
-<script src="turn.js?v=265"></script>
-<script src="setup.js?v=281"></script>
-<script src="earnings.js?v=292"></script>
+<script src="turn.js?v=294"></script>
+<script src="setup.js?v=294"></script>
+<script src="earnings.js?v=294"></script>
 <script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

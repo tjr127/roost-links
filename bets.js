@@ -163,7 +163,7 @@
   function betsCount(cfg, k) { return k === 'team' && cfg.mix ? (cfg.mix.pay === 'all' ? 1 : cfg.mix.segs.length + (cfg.mix.pay === 'each' ? 0 : 1)) : spansOf((cfg.over || {})[k], true).length; }
   function spanBets(d) {
     var n = d && d.roundType === 'Casual' && d.night, ov = (n && n.over) || {}, out = {}; if (!n || n.mix) return out;
-    var cards = d.cards || [], by = {}; cards.forEach(function (c) { by[c.name] = c; }); var one = n.fmt === 'scr' || n.fmt === 'alt', names = cards.map(function (c) { return c.name; });
+    var cards = d.cards || [], by = {}; cards.forEach(function (c) { by[c.name] = c; }); var one = n.fmt === 'scr' || n.fmt === 'alt' || n.fmt === 'tri', names = cards.map(function (c) { return c.name; });
     var add = function (p, k, f, t) { return ((by[p] && by[p].holes) || []).reduce(function (a, x) { var h = Number(x.hole); if (h < f || h > t || a === null) return a; var v = num(x[k]); return v === null ? null : a + v; }, 0); };
     var soFar = function (p, k, f, t) { return ((by[p] && by[p].holes) || []).reduce(function (a, x) { var h = Number(x.hole), v = num(x[k]); return h < f || h > t || v === null ? a : a + v; }, 0); };
     ['team', 'low', 'lputt', 'hputt'].forEach(function (k) {

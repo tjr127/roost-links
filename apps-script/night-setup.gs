@@ -3,7 +3,7 @@
 // One saved setup at a time (Script Property NIGHT_CFG), tied to the night on Tonight B1 (its display text).
 // It applies only while Tonight still shows that night; a league night or any other date ignores it.
 //
-// cfg = { night, fmt: 'own'|'sha'|'scr'|'alt'|'ass', hcp: 'net'|'gross', allow: 0..1 (handicap allowance),
+// cfg = { night, fmt: 'own'|'sha'|'scr'|'alt'|'tri'|'ass'|'mix', hcp: 'net'|'gross', allow: 0..1 (handicap allowance),
 //         sides: 'none'|'fixed'|'six', six: [A, B, C, D] (Six-six-six order), game, count: 'net'|'stable', pots: { team, low, lputt, hputt }, tie: { team, low },
 //         tb: ['putts'|'net'|'split', ...], teams: [[names], ...], thc: [team handicaps, Scramble only], by, at }
 //
@@ -73,7 +73,7 @@ function apiNight_(b) {
       if (players.length < 2) return { ok: false, error: 'Pick at least 2 players.' };
       if (players.length > 16) return { ok: false, error: 'Tonight holds 16 players at most.' };
       if (!(t.getRange('B1').getValue() instanceof Date)) return { ok: false, error: 'Tonight has no date yet. Set the date and course on the Tonight tab first.' };
-      var fmt = ['own', 'sha', 'scr', 'alt', 'ass', 'mix'].indexOf(c.fmt) >= 0 ? c.fmt : 'own';
+      var fmt = ['own', 'sha', 'scr', 'alt', 'tri', 'ass', 'mix'].indexOf(c.fmt) >= 0 ? c.fmt : 'own';
       // Dec 4 (Ty): a team slot can hold the ghost ('Ghost'), a stand-in that fills an odd group (ghost-player.md).
       var teams = (b.teams || []).map(function (tm) { return (tm || []).map(String).filter(function (x) { return x === GHOST_ || players.indexOf(x) >= 0; }).slice(0, 4); })
         .filter(function (tm) { return tm.length; }).slice(0, 6);
@@ -81,7 +81,7 @@ function apiNight_(b) {
       var gT = -1, gN = 0;
       teams.forEach(function (tm, k) { tm.forEach(function (x) { if (x === GHOST_) { gN++; gT = k; } }); });
       if (gN > 1) return { ok: false, error: 'One ghost a night.' };
-      if (gN && (fmt === 'scr' || fmt === 'alt' || fmt === 'ass' || fmt === 'mix')) return { ok: false, error: 'The ghost only works when everyone plays his own ball (own ball or Shamble).' };
+      if (gN && (fmt === 'scr' || fmt === 'alt' || fmt === 'tri' || fmt === 'ass' || fmt === 'mix')) return { ok: false, error: 'The ghost only works when everyone plays his own ball (own ball or Shamble).' };
       if (gN && teams.length < 2) return { ok: false, error: 'The ghost needs at least 2 teams.' };
       // Dec 5 (Ty): Six-six-six = 4 players, own ball, 18 holes; partners swap every six holes (six.js in the app works
       // it out from the scorecards). c.six = the order A, B, C, D. No Team Game slots are used.
@@ -98,12 +98,18 @@ function apiNight_(b) {
       if (fmt !== 'own' && teams.length < 2) return { ok: false, error: 'A team format needs at least 2 teams.' };
       if (fmt === 'scr' && teams.some(function (tm) { return tm.length < 2; })) return { ok: false, error: 'Every scramble team needs at least 2 players.' };
       if (fmt === 'alt' && teams.some(function (tm) { return tm.length !== 2; })) return { ok: false, error: 'Alt Shot needs teams of exactly 2.' };
+      // Dec 27 (Ty): Triples = alternate shot in threes, twos when he's short. The order in a team is its hitting order.
+      if (fmt === 'tri') {
+        var inT = [].concat.apply([], teams);
+        if (teams.some(function (tm) { return tm.length !== 3 && tm.length !== 2; }) || !teams.some(function (tm) { return tm.length === 3; })) return { ok: false, error: 'Triples needs teams of 3, or 2 when you\'re short.' };
+        if (inT.length !== players.length || inT.some(function (x, i) { return inT.indexOf(x) !== i; })) return { ok: false, error: 'Triples needs everyone on one team.' };
+      }
       // Dec 5 (Ty): ASS = alt shot 1-6, scramble 7-12, shamble 13-18; fixed pairs, 4/6/8 players, 18 holes (ass.js scores it).
       if (fmt === 'ass') {
         if ([4, 6, 8].indexOf(players.length) < 0) return { ok: false, error: 'ASS needs 4, 6 or 8 players.' };
         if (teams.some(function (tm) { return tm.length !== 2; }) || teams.length * 2 !== players.length) return { ok: false, error: 'ASS needs everyone in pairs.' };
       }
-      var game = sides === 'none' ? '' : (fmt === 'scr' || fmt === 'alt' || fmt === 'ass' || fmt === 'mix') ? 'Min' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
+      var game = sides === 'none' ? '' : (fmt === 'scr' || fmt === 'alt' || fmt === 'tri' || fmt === 'ass' || fmt === 'mix') ? 'Min' : (NIGHT_GAMES_.indexOf(c.game) >= 0 ? c.game : 'Min');
 
       var cur = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
       var hasScores = t.getRange('E10:V25').getDisplayValues().some(function (r) { return r.some(function (x) { return x !== ''; }); });
@@ -131,13 +137,13 @@ function apiNight_(b) {
       t.getRange('B7').setValue('Casual');
 
       var hcp = c.hcp === 'gross' ? 'gross' : 'net';
-      var allow = hcp === 'gross' ? 0 : (fmt === 'scr' || fmt === 'alt' || fmt === 'ass' || fmt === 'mix') ? 1 : nightNum_(c.allow, 0, 1, 1);
+      var allow = hcp === 'gross' ? 0 : (fmt === 'scr' || fmt === 'alt' || fmt === 'tri' || fmt === 'ass' || fmt === 'mix') ? 1 : nightNum_(c.allow, 0, 1, 1);
       if (allow === 1) t.getRange('B8').clearContent(); else t.getRange('B8').setValue(allow);
       // Scramble, net: every teammate plays off the team handicap (scramble.gs). Anything else: no override.
       var thc = null;
-      if ((fmt === 'scr' || fmt === 'alt') && hcp === 'net') thc = scrWriteHcps_(t, teams, fmt === 'alt'); else scrClearHcps_(t);
+      if ((fmt === 'scr' || fmt === 'alt' || fmt === 'tri') && hcp === 'net') thc = scrWriteHcps_(t, teams, fmt === 'alt' || fmt === 'tri'); else scrClearHcps_(t);
 
-      var stable = c.count === 'stable' && fmt !== 'scr' && fmt !== 'alt' && fmt !== 'ass' && fmt !== 'mix' && !six;
+      var stable = c.count === 'stable' && fmt !== 'scr' && fmt !== 'alt' && fmt !== 'tri' && fmt !== 'ass' && fmt !== 'mix' && !six;
       tg.getRange('B1').setValue(stable ? 'Stableford' : 'Net');
       tg.getRange('B2').setValue('Total');
       if (game && !mix) tg.getRange('B3').setValue(game); else tg.getRange('B3').clearContent();

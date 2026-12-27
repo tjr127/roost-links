@@ -45,7 +45,7 @@
     var last = L.prev === null ? '' : r.prev === null ? (r.remote ? 'No score for ' + L.prev + ' yet' : 'No score for ' + L.prev) : 'Net ' + r.prev + ' on ' + L.prev;
     var sub = r.state === 'done' ? (r.net === null ? 'Done, no score yet' : 'Net ' + r.net + ' on ' + L.hole) : last || (i === 0 ? 'First off' : '');
     var tag = { hitting: 'Hitting', next: 'Up next', done: 'Done' }[r.state] || '';
-    var inner = '<span class="to-n">' + (i + 1) + '</span><span class="to-t"><b>' + e(r.name) + '</b>' + (sub ? '<small>' + e(sub) + '</small>' : '') + '</span>' + (tag ? '<span class="to-tag">' + tag + '</span>' : '');
+    var inner = '<span class="to-n">' + (i + 1) + '</span><span class="to-t"><b>' + e(r.name) + '</b>' + (r.men && r.state !== 'done' ? '<small>' + e(r.men[0]) + ' tees off, then ' + e(r.men.slice(1).join(', ')) + '</small>' : '') + (sub ? '<small>' + e(sub) + '</small>' : '') + '</span>' + (tag ? '<span class="to-tag">' + tag + '</span>' : '');
     return r.state === 'done' ? '<div class="to-r done">' + inner + '</div>' :
       '<button type="button" class="to-r ' + r.state + '" data-to="sheet" data-v="' + e(r.name) + '" aria-haspopup="dialog">' + inner + '<span class="to-dots" aria-hidden="true">\u22ef</span></button>';
   }

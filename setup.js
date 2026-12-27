@@ -7,9 +7,9 @@
  */
 (function () {
   // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
-  function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
+  function oneBallFmt(f) { return f === 'scr' || f === 'alt' || f === 'tri'; }
   var SOON = { skins: 1, stab: 1, wolf: 1, h2h: 1, seg: 1 };
-  var FMT = { own: 'Own ball', scr: 'Scramble', sha: 'Shamble', alt: 'Alt Shot', ass: 'ASS', mix: 'Mix it up' };
+  var FMT = { own: 'Own ball', scr: 'Scramble', sha: 'Shamble', alt: 'Alt Shot', tri: 'Triples', ass: 'ASS', mix: 'Mix it up' };
   var FDESC = { own: 'Everyone plays his own ball', scr: 'Everyone hits, team plays the best shot', sha: 'Best drive, then own ball in', alt: 'Partners take turns, one ball', ass: 'Alt shot, scramble, then shamble: points a hole' };
   var GAMES = [['Min', 1], ['Max', 1], ['Sum', 1], ['Avg', 1], ['Vegas', 2], ['Reverse Vegas', 2], ['3 Man Vegas', 3], ['Alt-Min-Max', 1], ['Min-Max', 1], ['Vegas Bird Flip', 2], ['Daytona', 2], ['Money Ball', 2], ['Team Skins - Best Ball', 1], ['Team Skins - Combined Score', 1], ['Low Ball/Low Total', 2]];
   // Dec 5 (Ty): Six-six-six team games (teams of 2, worked out in six.js)
@@ -177,6 +177,7 @@
     var t = 0;
     if (oneBallFmt(c.fmt) || c.fmt === 'ass') {
       if (c.gross) return 0;
+      if (c.fmt === 'tri') { ps.forEach(function (p) { t += chOf(p) || 0; }); return rnd(t / Math.max(1, ps.length)); }   // a third of the three added up, half for a two
       if (c.fmt === 'alt' || c.fmt === 'ass') { ps.forEach(function (p) { t += (c.fmt === 'ass' ? cardCh(p) : chOf(p)) || 0; }); return rnd(t * 0.5); }   // USGA: 50% of the pair's combined
       var v = ps.map(function (p) { return chOf(p) || 0; }).sort(function (a, b) { return a - b; }), al = SCRA[v.length] || [];
       v.forEach(function (x, i) { t += x * (al[i] || 0); });

@@ -20,18 +20,19 @@
   function guests(d) { Object.keys(N.guests || {}).forEach(function (g) { if (d.entry && d.entry.players) d.entry.players.push({ name: g, guest: true }); if (d.handicaps && d.handicaps.players) d.handicaps.players.push({ name: g, index: String(N.guests[g]) }); }); }
 
   function board(d) {
-    guests(d); d.nightGuest = true;
+    guests(d); d.nightGuest = true; d.nightTriples = true;
     var hs = holes(), cfg = N.cfg, men = N.players, six = hs.length === 6, fmt = cfg ? cfg.fmt : 'own', teams = cfg ? cfg.teams || [] : [];
     var full = {}; men.forEach(function (p) { full[p] = ch18(d, p); });
     var teamOf = {}; teams.forEach(function (t) { t.forEach(function (p) { teamOf[p] = t; }); });
     var part = hs.length / 18, allow = !cfg ? 1 : cfg.hcp === 'gross' ? 0 : cfg.allow === undefined ? 1 : cfg.allow, hcp = {};
     men.forEach(function (p) {
       var x = rd(full[p] * part);
-      if ((fmt === 'scr' || fmt === 'alt') && teamOf[p] && allow) { var v = teamOf[p].map(function (q) { return full[q] * part; }).sort(function (a, b) { return a - b; }), t = 0; v.forEach(function (c, i) { t += c * (fmt === 'alt' ? 0.5 : SCR[v.length][i]); }); x = rd(t); }
+      if ((fmt === 'scr' || fmt === 'alt' || fmt === 'tri') && teamOf[p] && allow) { var v = teamOf[p].map(function (q) { return full[q] * part; }).sort(function (a, b) { return a - b; }), t = 0; v.forEach(function (c, i) { t += c * (fmt === 'alt' || fmt === 'tri' ? 1 / v.length : SCR[v.length][i]); }); x = rd(t); }
       else x = rd(x * allow);
       hcp[p] = x;
     });
-    var ball1 = function (h) { return fmt === 'scr' || fmt === 'alt' || (fmt === 'ass' && h <= 12) || (fmt === 'mix' && cfg.mix.segs.some(function (x) { return h >= x.from && h <= x.to && (x.fmt === 'alt' || x.fmt === 'scr'); })); };
+    if (cfg) { delete cfg.thc; if ((fmt === 'scr' || fmt === 'alt' || fmt === 'tri') && allow) cfg.thc = teams.map(function (t) { return hcp[t[0]]; }); }
+    var ball1 = function (h) { return fmt === 'scr' || fmt === 'alt' || fmt === 'tri' || (fmt === 'ass' && h <= 12) || (fmt === 'mix' && cfg.mix.segs.some(function (x) { return h >= x.from && h <= x.to && (x.fmt === 'alt' || x.fmt === 'scr'); })); };
     function made(p, h) {   // partners share one score where there's one ball
       var one = teamOf[p] && ball1(h), who = one ? teamOf[p].join('+') : p, q = rnd(N.seed + '|' + who + '|' + h), par = PAR[h - 1];
       var av = (one ? (fmt === 'ass' || fmt === 'mix' ? (full[teamOf[p][0]] + full[teamOf[p][1]]) / 3 : hcp[p] / part) : full[p]) / 18, z = Math.sqrt(-2 * Math.log(q() + 1e-9)) * Math.cos(6.283 * q()), g = Math.max(par - 2, Math.min(par + 4, par + Math.round(av + 0.1 + z * 0.8))); if (g < 2) g = 2;

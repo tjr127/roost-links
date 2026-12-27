@@ -12,7 +12,7 @@
  */
 (function () {
   // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
-  function oneBallFmt(f) { return f === 'scr' || f === 'alt'; }
+  function oneBallFmt(f) { return f === 'scr' || f === 'alt' || f === 'tri'; }
   var BUY = { net: 5, team: 5, putt: 1, season: 70 }, PUTT_START = '2026-11-12', SEASON_PAY = [180, 130, 80], PLAYOFF_POOL = 450;
   var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['putt', 'Putting pot (nightly)'], ['sputt', 'Putting side bets'], ['h2h', 'Head-to-head'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
   // Dec 5: Broadwater hurt for the season and is now a guest; Mike took his league spot (record and schedule).
