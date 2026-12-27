@@ -129,7 +129,7 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       const up = (Array.isArray(b.players) ? b.players.slice(0, 8) : []).map((p: any) => sheetName(p, men)), g = b.shot ? nextGroup(r, [sheetName(b.shot.name, men)]) : -1, g2 = g >= 0 ? g : nextGroup(r, up, 2);
       if (g2 >= 0) seat(r, g2);
     }
-    if (r.league?.two && r.league.at === 0) {   // two late names on GSPro's screen, or a late man's shot
+    if (r.league?.two && r.league.at === 0 && r.league.early.some((n: string) => r.lg?.[n])) {   // not before the early group has scores: GSPro's file still has the last round's names   // two late names on GSPro's screen, or a late man's shot
       const up = (Array.isArray(b.players) ? b.players.slice(0, 8) : []).map((p: any) => sheetName(p, men)).filter((n: string) => r.league.late.includes(n));
       if (up.length >= 2 || (b.shot && r.league.late.includes(sheetName(b.shot.name, men)))) seatTwo(r, 1);
     }
