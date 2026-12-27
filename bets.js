@@ -218,7 +218,8 @@
     if (d.posted) return d.posted;
     var m = /([A-Z][a-z]{2})[a-z]* (\d{1,2})(?:, (\d{4}))?/.exec(dayKey(d)), k = m ? 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3 : -1, now = isoNow(); if (k < 0 || k % 1) return now;
     var y = Number(m[3]) || Number(now.slice(0, 4)), f = function (q) { return q + '-' + ('0' + (k + 1)).slice(-2) + '-' + ('0' + m[2]).slice(-2); };
-    if (m[3]) return f(y); return f(y) > now && k > 9 ? f(y - 1) : k < 3 && now.slice(5, 7) > '09' ? f(y + 1) : f(y);   // no year in the title: December seen in January, January seen in December
+    var soon = new Date(Date.parse(now + 'T12:00:00Z') + 172800000).toISOString().slice(0, 10);   // Dec 27: a day or two ahead is this year (a night set up between midnight and 5 AM)
+    if (m[3]) return f(y); return f(y) > soon && k > 9 ? f(y - 1) : k < 3 && now.slice(5, 7) > '09' ? f(y + 1) : f(y);   // no year in the title: December seen in January, January seen in December
   }
   function garbOn() { return !!(window.bbbOn && bbbOn()); }
 
