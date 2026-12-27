@@ -230,12 +230,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=288">
+<link rel="stylesheet" href="theme.css?v=289">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
 <script src="six.js?v=228"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=288"></script>
+<script src="bets.js?v=289"></script>
+<script src="duo.js?v=289"></script>
 <script src="night.js?v=281"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
@@ -257,7 +258,7 @@
 <main>
   <div id="tncard" class="livebd hide"></div>
   <nav class="subnav hide" data-for="board" aria-label="Board"><button type="button" data-tab="tonight">Head2Head</button><button type="button" data-tab="teams">Team</button><button type="button" data-tab="field">Individual</button><button type="button" data-tab="bbb" id="bbbpill" class="hide">Garbage</button><button type="button" data-tab="ctp" id="ctppill" class="hide">CTP</button><button type="button" data-tab="settle" id="settlepill" class="hide">Settle up</button></nav>
-  <div id="bnrow" class="bnrow hide"><div id="bnpick" class="bnchip"><label for="bnsel" class="bn-vh">Night</label><select id="bnsel"></select></div><label class="fsort" data-ctl="field"><span class="bn-vh">Sort by</span><select id="fieldsort" aria-label="Sort the field"><option value="net">Low net</option><option value="gross">Low gross</option><option value="pts">Stableford</option><option value="putts">Fewest putts</option></select></label></div>
+  <div id="bnrow" class="bnrow hide"><div id="bnttl"></div><div id="bnpick" class="bnchip"><label for="bnsel" class="bn-vh">Night</label><select id="bnsel"></select></div><label class="fsort" data-ctl="field"><span class="bn-vh">Sort by</span><select id="fieldsort" aria-label="Sort the field"><option value="net">Low net</option><option value="gross">Low gross</option><option value="pts">Stableford</option><option value="putts">Fewest putts</option></select></label></div>
   <nav class="subnav hide" data-for="scores" aria-label="Scores"><button type="button" data-tab="cards">Scorecards</button><button type="button" data-tab="hcp">Handicaps</button><button type="button" data-tab="stats">Shot stats</button></nav>
   <nav class="subnav hide" data-for="stand" aria-label="Standings"><button type="button" data-tab="standings">Individual</button><button type="button" data-tab="puttstand">Putts</button><button type="button" data-tab="earnings" aria-label="Earnings">Earning$</button><button type="button" data-tab="garbseason">Garbage</button></nav>
   <nav class="subnav hide" data-for="news" aria-label="News"><button type="button" data-tab="newsres">Results</button><button type="button" data-tab="newsann">Announcements</button><button type="button" data-tab="newsbio">Bios</button><button type="button" data-tab="newsprod" id="coprodpill" class="hide">Producer</button></nav>
@@ -443,7 +444,9 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   function entryOn(n) { var e = data && data.entry; return !e || !e.on ? true : !!e.on[n]; }
   function canSelfEnter() { var a = window.RL && RL.user(); return !!a && entryOn(a.name); }  // Nov 13: admins follow their own switch too
   function boardPicked() { var p = null; try { p = JSON.parse(store('boardPick') || 'null'); } catch (e) {} return p && data && p.n === data.title ? p.t : ''; }
-  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if ((cas && bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data)))) bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
+  // Dec 26 (Ty): a Mix it up / ASS night with two pairs has its own board (duo.js). Not while a past night is picked.
+  function duoNight() { return !!(data && data.roundType === 'Casual' && window.duoOn && !(window.pastBoardNight && pastBoardNight()) && duoOn(data)); }
+  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (duoNight() && (bp === 'field' || bp === 'tonight' || !bp)) return 'teams'; if ((cas && bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data)))) bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
   function resolveTab(tab) {
     if (tab === 'board') return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
@@ -2747,12 +2750,15 @@ function renderField() {
     var hb = document.querySelector('.subnav[data-for="board"] [data-tab="tonight"]'), off = !!(data && data.roundType === 'Casual' && !bp.night), offM = off && !(window.h2hBetsOn && h2hBetsOn(data));
     if (hb) hb.classList.toggle('hide', offM);   // Dec 23: a casual night can have head-to-heads (bets.js)
     if (offM && curTab === 'tonight') showTab(boardDefault(), true);
-    var sp = document.getElementById('settlepill'), pq = bp.night && window.settlePast ? settlePast(bp.night) : null, onS = bp.night ? !!(pq && (pq.games.length || pq.held.length)) : !!(window.settleOn && settleOn(data)), wt = bp.night ? !pq : !window.nightRows;   // Dec 26 (Ty): past nights, and league nights once the round is over
+    var sp = document.getElementById('settlepill'), pq = bp.night && window.settlePast ? settlePast(bp.night) : null, onS = bp.night ? !!(pq && (pq.games.length || pq.held.length)) : !!(window.settleOn && settleOn(data)), wt = bp.night ? !pq : !window.nightRows, duo = duoNight(); if (duo && onS && window.nightRows && !nightRows(data).done) onS = false;   // Dec 26 (Ty): pairs board, Settle up comes once the round is over   // Dec 26 (Ty): past nights, and league nights once the round is over
     if (sp) sp.classList.toggle('hide', !onS);
     if (!onS && !wt && curTab === 'settle') showTab(bp.night ? 'field' : boardDefault(), true);
-    var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = !!(off && data.night && oneBallFmt(data.night.fmt));
+    var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = !!(off && data.night && (oneBallFmt(data.night.fmt) || data.night.fmt === 'ass' || (data.night.fmt === 'mix' && ((data.night.mix || {}).segs || []).some(function (s) { return oneBallFmt(s.fmt); }))));   // Dec 26: partners share a ball on ASS and most Mix it up nights, so ranking men says nothing
     if (fb) fb.classList.toggle('hide', offF);
     if (offF && curTab === 'field') showTab('teams', true);
+    document.body.classList.toggle('duo', duo);
+    var sn = document.querySelector('.subnav[data-for="board"]'); if (sn) sn.classList.toggle('solo', duo && [].filter.call(sn.children, function (b) { return !b.classList.contains('hide'); }).length < 2);
+    var bt = document.getElementById('bnttl'); if (bt) bt.textContent = duo ? data.title || '' : '';
   };
   // Dec 6 (Ty): a finished night gets a summary above each pill. Head2Head: who won each match. Team: who won the
   // team game and what each winner got. Individual: low net and the putting pot with the money. Each card also shows
@@ -3216,7 +3222,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=281"></script>
+<script src="tonight.js?v=289"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=284"></script>

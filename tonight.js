@@ -95,8 +95,8 @@
     }
     if (!r.lead.length) return tile('pot', lab, r.pot ? money(r.pot) : 'Just for fun', 'Nobody has putted yet');
     var ll = r.lead.map(function (u) { return u.label; }), iLead = r.lead.some(function (u) { return u.who.indexOf(y) >= 0; });
-    var bigL = (iLead && r.lead.length === 1 ? 'You' : names(ll)) + ' · ' + r.leadV;
-    var sub3 = (r.lead.length > 1 ? 'Tied · ' : 'Leading · ') + (r.pot ? money(r.pot) + ' pot · ' : '') + 'thru ' + r.leadThru + (mine !== null && !iLead ? ' · you ' + mine : '') + (r.behind ? ' · ' + r.behind + ' a hole behind' : '');
+    var bigL = (iLead && r.lead.length === 1 ? 'You' : ll.length > 2 ? ll.length + ' tied' : names(ll)) + ' · ' + r.leadV;
+    var sub3 = (r.lead.length > 1 ? 'Tied · ' : 'Leading · ') + (r.pot ? money(r.pot) + ' pot · ' : '') + 'thru ' + r.leadThru + (mine !== null && !iLead ? ' · you ' + mine : '') + (r.behind ? ' · ' + r.behind + (r.behind === 1 ? ' man' : ' men') + ' still to finish the hole' : '');
     return tile('pot', lab, bigL, sub3, iLead ? 'win' : '');
   }
   // Low net: rank by net to par so players on different holes compare fairly; final = posted/total net.
@@ -193,9 +193,9 @@
   function mixTile(r, y, done) {
     var t = -1; r.teams.forEach(function (x, i) { if (x.indexOf(y) >= 0) t = i; }); if (t < 0) return tile('team', 'Team points', r.thru ? e(r.name(r.order[0])) : 'Not started', r.teams.length + ' pairs');
     var mate = r.teams[t].filter(function (p) { return p !== y; })[0], hf = window.betsHalf || String, best = Math.max.apply(null, r.pts.filter(function (v, i) { return i !== t; })), dif = r.pts[t] - best, net = r.won[y] - r.paid;
-    if (r.done && !r.amt) return tile('team', 'With ' + e(mate), hf(r.pts[t]) + ' pts', dif > 0 ? 'You won' : dif < 0 ? e(r.name(r.order[0])) + ' won' : 'Tied', dif > 0 ? 'win' : dif < 0 ? 'loss' : '');
-    if (r.done) return tile('team', 'With ' + e(mate), hf(r.pts[t]) + ' pts', net > 0.004 ? 'Up ' + money(net) : net < -0.004 ? 'Down ' + money(-net) : 'Even', net > 0.004 ? 'win' : net < -0.004 ? 'loss' : '');
-    return tile('team', 'With ' + e(mate), hf(r.pts[t]) + ' pts' + (r.thru ? dif > 0 ? ' · up ' + hf(dif) : dif < 0 ? ' · down ' + hf(-dif) : ' · level' : ''), e(r.cur.name) + ' · hole ' + r.next + ' is worth ' + r.worth, dif > 0 ? 'win' : '');
+    if (r.done && !r.amt) return tile('team', 'With ' + e(mate), hf(r.pts[t]) + (r.pts[t] === 1 ? ' pt' : ' pts'), dif > 0 ? 'You won' : dif < 0 ? e(r.name(r.order[0])) + ' won' : 'Tied', dif > 0 ? 'win' : dif < 0 ? 'loss' : '');
+    if (r.done) return tile('team', 'With ' + e(mate), hf(r.pts[t]) + (r.pts[t] === 1 ? ' pt' : ' pts'), net > 0.004 ? 'Up ' + money(net) : net < -0.004 ? 'Down ' + money(-net) : 'Even', net > 0.004 ? 'win' : net < -0.004 ? 'loss' : '');
+    return tile('team', 'With ' + e(mate), hf(r.pts[t]) + (r.pts[t] === 1 ? ' pt' : ' pts') + (r.thru ? dif > 0 ? ' · up ' + hf(dif) : dif < 0 ? ' · down ' + hf(-dif) : ' · level' : ''), e(r.cur.name) + ' · hole ' + r.next + ' is worth ' + r.worth, dif > 0 ? 'win' : '');
   }
   // Dec 23: your head-to-heads: one match = where it stands; more than one = how many you're up in, down in and level.
   function betsTile(d, y, done) {
@@ -471,6 +471,25 @@
     if (y) out.push(seasonTile(d, y));
     return out;
   }
+
+  // Dec 26 (Ty): the pairs board (duo.js) has the score, the bets and the money itself. The rest of the tiles open with a tap on the score,
+  // and each putts pot is one line. Tiles that would lead to a page that night doesn't have are just text there.
+  window.duoTiles = function (d) {
+    var y = user(); return liveTiles(d, y, allFin(d) || !!d.posted).filter(Boolean).filter(function (t) { return !/data-tn="(team|night)"/.test(t) || />Playing for</.test(t); }).map(function (t) {
+      return /data-tn="(score|pot|net|team)"/.test(t) ? t.replace(/^<button type="button"/, '<div').replace(/ data-tn="\w+"/, '').replace(/<\/button>$/, '</div>') : t; }).join('');
+  };
+  window.duoPutts = function (d) {
+    var y = user(), fin = allFin(d) || !!d.posted;
+    return ['lputt', 'hputt'].map(function (k) {
+      var r = sideResult(d, k); if (!r || !r.pot) return '';
+      var over = fin && r.win.length, L = over ? r.win : r.lead, v = over ? r.best : r.leadV, i = L.some(function (u) { return u.who.indexOf(y) >= 0; }), n = L.map(function (u) { return u.label; }), t;
+      if (!L.length) t = 'Nobody has putted yet';
+      else if (n.length > 2) t = n.length + ' tied with ' + v + (over ? ', they split it' : '');
+      else if (n.length === 1) t = (i && L[0].who.length === 1 ? 'You' + (over ? ' won it' : ' lead') : e(n[0]) + (over ? ' won it' : L[0].who.length > 1 ? ' lead' : ' leads')) + ' with ' + v;
+      else { if (i && L.every(function (u) { return u.who.length === 1; })) n = ['You'].concat(n.filter(function (x) { return x !== y; })); t = n.map(e).join(' and ') + (over ? ' split it with ' : ' lead with ') + v; }
+      return '<div class="dq-l"><span>' + (r.hi ? 'High' : 'Low') + ' putts, ' + money(r.pot) + ' pot</span><b class="' + (over && i ? 'up' : '') + '">' + t + '</b></div>';
+    }).join('');
+  };
 
   window.renderTonightCard = function (d) {
     var box = document.getElementById('tncard');

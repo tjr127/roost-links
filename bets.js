@@ -102,6 +102,14 @@
       var S = { fmt: m.fmt, name: SEGN[m.fmt], game: m.game, from: m.from, to: m.to, ball: ball, lbt: lbt, per: per, n: hs.length, pts: z(), putts: z(), net: z(), thru: 0, end: '' };
       S.hc = teams.map(function (t) { var a = hc(t[0]), b = hc(t[1]); return ball ? [rd((m.fmt === 'alt' ? rd((a + b) / 2) : rd(Math.min(a, b) * 0.35 + Math.max(a, b) * 0.15)) * part)] : t.map(function (p) { return rd(rd(hc(p) * (m.fmt === 'sha' ? sha : 1)) * part); }); });
       var st = S.hc.map(function (v) { return v.map(function (k) { return spread(k, hs); }); });
+      var worked = function (x, v) { var lo = v.map(function (y) { return y[0]; }); return ball ? [['', lo]] : lbt ? [['low ball ', lo], ['total ', v.map(function (y) { return y[0] + y[1]; })]] : [['', v.map(function (y) { return PG[m.game] ? PG[m.game](y[0], y[1], x.h, x.par) : y[0]; })]]; };
+      // Dec 26, for the pairs board (duo.js): each man's net on a hole (null = not in; one ball = one entry a pair), and the lines it counts for.
+      S.holes = hs.map(function (x) { return x.h; });
+      S.nets = function (h) { return teams.map(function (t, i) { return ball ? [(function (q) { return q ? q.g - st[i][0][h] : null; })(cell[t[0]][h] || cell[t[1]][h])] : t.map(function (p, j) { return cell[p][h] ? cell[p][h].g - st[i][j][h] : null; }); }); };
+      S.lines = function (h) {
+        var x = hs.filter(function (q) { return q.h === h; })[0], N = S.nets(h), full = N.map(function (v) { return v.every(function (q) { return q !== null; }); }), v = N.map(function (a) { return a.map(function (q) { return q === null ? 99 : q; }).sort(function (a, b) { return a - b; }); });
+        return worked(x, v).map(function (g) { return { lab: g[0], v: g[1].map(function (q, t) { return full[t] || (g[0] === 'low ball ' && q < 99) ? q : null; }) }; });
+      };
       hs.forEach(function (x) {
         if (stop) return;
         var c = teams.map(function (t) { return ball ? [cell[t[0]][x.h] || cell[t[1]][x.h]] : [cell[t[0]][x.h], cell[t[1]][x.h]]; });
@@ -109,7 +117,7 @@
         S.thru++; thru++;
         var v = c.map(function (q, t) { return q.map(function (y, i) { return y.g - st[t][i][x.h]; }).sort(function (a, b) { return a - b; }); });
         T.forEach(function (t) { var s = v[t].reduce(function (a, b) { return a + b; }, 0), q = c[t].reduce(function (a, y) { return a + y.t; }, 0); tot[t] += s; S.net[t] += s; putts[t] += q; S.putts[t] += q; });
-        var lo = v.map(function (y) { return y[0]; }), G = ball ? [['', lo]] : lbt ? [['low ball ', lo], ['total ', v.map(function (y) { return y[0] + y[1]; })]] : [['', v.map(function (y) { return PG[m.game] ? PG[m.game](y[0], y[1], x.h, x.par) : y[0]; })]];
+        var G = worked(x, v);
         var row = { h: x.h, res: [] }, tied = 0;
         G.forEach(function (g, i) {   // what's riding goes with the last point of the hole
           var best = Math.min.apply(null, g[1]), w = T.filter(function (t) { return g[1][t] === best; }), worth = w1 + (i === G.length - 1 ? ride : 0), sp = !two && M.tie === 'split' && w.length === 2;
@@ -141,7 +149,12 @@
     if (M.pay !== 'all') segs.forEach(function (s) { bet('Holes ' + s.from + ' to ' + s.to + ', ' + s.name.toLowerCase(), halve ? s.pts.map(function (v) { return v / s.unit; }) : s.pts, s.putts, s.net, s.done, s.thru > 0, s.end); });
     if (M.pay !== 'each') bet('Whole night', pts, putts, tot, done, thru > 0, '', true);
     var cur = segs.filter(function (s) { return !s.done; })[0] || null, next = cur ? H.filter(function (x) { return x.h >= cur.from; })[cur.thru] : null;
-    return { teams: teams, segs: segs, rows: rows, tot: tot, putts: putts, pts: pts, ride: ride, left: left, done: done, two: two, halve: halve, bets: bets, amt: amt, won: won, paid: paid, thru: thru, cur: cur, next: next && next.h, worth: cur ? cur.per + ride : 0, name: name,
+    // Dec 26 (Ty): the count stops at the first hole somebody has no score on. If a later hole is already in, say whose score it's waiting for.
+    var miss = null, at = next ? H.map(function (x) { return x.h; }).indexOf(next.h) : -1;
+    if (at >= 0) { var late = H.slice(at + 1).filter(function (x) { return men.some(function (p) { return cell[p][x.h]; }); }).map(function (x) { return x.h; }); if (late.length) miss = { h: next.h, late: late, ball: cur.ball, who: cur.ball ? teams.filter(function (t) { return !cell[t[0]][next.h] && !cell[t[1]][next.h]; }) : men.filter(function (p) { return !cell[p][next.h]; }).map(function (p) { return [p]; }) }; }
+    // Two pairs: the night is decided once the lead is more than everything still to play for.
+    var toPlay = segs.reduce(function (a, s) { return a + (s.n - s.thru) * s.per; }, 0) + ride, sure = two && !done && Math.abs(pts[0] - pts[1]) > toPlay ? (pts[0] > pts[1] ? 0 : 1) : -1;
+    return { miss: miss, toPlay: toPlay, sure: sure, pay: M.pay, teams: teams, segs: segs, rows: rows, tot: tot, putts: putts, pts: pts, ride: ride, left: left, done: done, two: two, halve: halve, bets: bets, amt: amt, won: won, paid: paid, thru: thru, cur: cur, next: next && next.h, worth: cur ? cur.per + ride : 0, name: name,
       order: T.slice().sort(function (a, b) { return pts[b] - pts[a] || tot[a] - tot[b]; }) };
   }
 
@@ -262,9 +275,9 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   }
   window.spanBetsHtml = function (d, keys) { var S = spanBets(d), y = me(), T = { team: 'Team game', low: 'Low net', lputt: 'Low putts', hputt: 'High putts' }; return keys.map(function (k) { return S[k] ? spanCard(S[k], T[k], y) : ''; }).join(''); };
   window.mixHtml = function (d) {
-    var r = mixNight(d); if (!r) return ''; var y = me(), g = window.nightGame || String, has = function (t) { return r.teams[t].indexOf(y) >= 0; }, c = r.cur;
-    return (c ? '<div class="card mx-now"><span>Holes ' + c.from + ' to ' + c.to + '</span><b>' + e(c.name) + '</b><span>' + e(c.ball ? 'Lowest net wins the hole' : g(c.game)) + '. Hole ' + r.next + ' is worth ' + r.worth + (r.ride ? ', ' + r.ride + ' riding' : '') + '.</span></div>' : '') +
-      '<div class="card hb-m"><div class="hb-v"><b>' + (r.two ? 'Pair v pair' : 'Team points') + '</b></div><div class="hb-k">' + (!r.amt ? 'Just for fun' : '$' + r.amt + ' a man' + (r.bets.length > 1 ? ' on each of ' + r.bets.length + ' bets' : '')) + '</div>' + r.bets.map(function (b) { var mine = b.w.some(has), any = r.teams.some(function (t) { return t.indexOf(y) >= 0; }); return '<div class="hb-s"><span><small>' + e(b.label) + '</small><b class="' + (!b.w.length ? '' : mine ? 'up' : any && b.done ? 'dn' : '') + '">' + e(b.text) + '</b></span><span class="hb-x">' + (b.done ? (!r.amt ? 'Final' : b.dead ? 'No money' : usd(Math.round(b.each * 100)) + ' each') : '') + '</span></div>'; }).join('') +
+    var r = mixNight(d); if (!r) return ''; if (r.two && window.duoHtml) return duoHtml(d, r, me()); var y = me(), g = window.nightGame || String, has = function (t) { return r.teams[t].indexOf(y) >= 0; }, c = r.cur;
+    return (window.duoMiss ? duoMiss(d, r, y) : '') + (c ? '<div class="card mx-now"><span>Holes ' + c.from + ' to ' + c.to + '</span><b>' + e(c.name) + '</b><span>' + e(c.ball ? 'Lowest net wins the hole' : g(c.game)) + '. Hole ' + r.next + ' is worth ' + r.worth + (r.ride ? ', ' + r.ride + ' riding' : '') + '.</span></div>' : '') +
+      '<div class="card hb-m"><div class="hb-v"><b>' + (r.two ? 'Pair v pair' : 'Team points') + '</b></div><div class="hb-k">' + (!r.amt ? 'Just for fun' : '$' + r.amt + ' a man' + (r.bets.length > 1 ? ' on each of ' + r.bets.length + ' bets' : '')) + '</div>' + r.bets.map(function (b) { var mine = b.w.some(has), any = r.teams.some(function (t) { return t.indexOf(y) >= 0; }); return '<div class="hb-s"><span><small>' + e(b.label) + '</small><b class="' + (!b.w.length ? '' : mine ? 'up' : any && b.done ? 'dn' : '') + '">' + e(b.text) + '</b></span><span class="hb-x">' + (b.done ? (!r.amt ? 'Final' : b.dead ? 'No money' : b.each - r.amt > 0.004 ? '+' + usd(Math.round((b.each - r.amt) * 100)) + ' each' : 'Even') : '') + '</span></div>'; }).join('') +
       (r.left ? '<div class="hb-n">' + hf(r.left.n) + ' still riding after the last hole: ' + (r.left.w.length ? e(r.left.w.map(r.name).join(' / ')) + (r.left.w.length > 1 ? ' split them' : ' got them') + ', low net for the night' : 'nobody got them, the nets tied') + '.</div>' : '') + '</div>' +
       '<div class="card hb-m"><table class="hb-t mx-t"><tr><th>Pair</th><th>Points</th><th>Net</th><th>Putts</th></tr>' + r.order.map(function (t) { return '<tr' + (has(t) ? ' class="me"' : '') + '><td>' + e(r.name(t)) + '</td><td><b>' + hf(r.pts[t]) + '</b></td><td>' + r.tot[t] + '</td><td>' + r.putts[t] + '</td></tr>'; }).join('') + '</table></div>' +
       (r.rows.length ? '<div class="card hb-m mx-h"><div class="hb-n">In this order: ' + e(r.teams.map(function (t, i) { return r.name(i); }).join(' v ')) + '</div>' + r.rows.slice().reverse().map(function (q) { return '<div><b>' + q.h + '</b><span>' + q.res.map(function (x) { return '<small>' + (x.lab ? x.lab.charAt(0).toUpperCase() + x.lab.slice(1) : '') + x.v.join(' v ') + ': ' + (x.sp ? '<b>' + e(x.sp.map(r.name).join(' / ')) + '</b>, ' + hf(x.worth / 2) + ' each' : x.w < 0 ? (r.halve ? 'halved' : 'tied') : '<b>' + e(r.name(x.w)) + '</b>, ' + x.worth + (x.worth === 1 ? ' point' : ' points')) + '</small>'; }).join('') + '</span>' + (q.ride ? '<i>' + q.ride + ' riding</i>' : '') + '</div>'; }).join('') + '</div>' : '');
