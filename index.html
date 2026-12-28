@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roost Golf</title>
-<meta name="rl-version" content="v307, updated Dec 28">
+<meta name="rl-version" content="v308, updated Dec 28">
 <meta name="theme-color" content="#101412">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -231,7 +231,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=307">
+<link rel="stylesheet" href="theme.css?v=308">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=305"></script>
 <script src="six.js?v=302"></script>
@@ -2248,14 +2248,11 @@ function sixHtml(d, sx) {
   var nm = function (pr) { return pr.map(one).join(' &amp; '); };
   var by = function (sg) { return Math.abs(sg.tot[0] - sg.tot[1]); };
   var cur = sx.segs.filter(function (sg) { return !sg.done; })[0] || sx.segs[2];   // all done: the last six stays the big one
-  var strip = function (sg) {   // a box a hole: top pair, bottom pair, the low score in amber
-    var out = '';
-    for (var i = 0; i < 6; i++) {
-      var h = sg.holes[i], hn = h ? h.h : sg.from + i;
-      out += h ? '<div><small>' + hn + '</small>' + [0, 1].map(function (k) { return '<b' + (h.v[k] < h.v[1 - k] ? ' class="w"' : '') + '>' + esc(String(h.v[k])) + '</b>'; }).join('') + '</div>'
-        : '<div class="e"><small>' + hn + '</small></div>';
-    }
-    return '<div class="six-strip">' + out + '</div>';
+  var strip = function (sg) {   // a row a pair, its names in front (Ty, Dec 28: unnamed rows didn't say whose scores they were); the low score in amber
+    var cells = function (f) { return [0, 1, 2, 3, 4, 5].map(function (i) { return f(sg.holes[i], i); }).join(''); };
+    return '<table class="six-holes"><thead><tr><th>Hole</th>' + cells(function (h, i) { return '<th>' + (h ? h.h : sg.from + i) + '</th>'; }) + '</tr></thead><tbody>' + [0, 1].map(function (k) {
+      return '<tr><th' + (sg.thru && sg.lead === k ? ' class="w"' : '') + '>' + sg.pairs[k].map(one).join('<br>') + '</th>' + cells(function (h) { return '<td' + (h && h.v[k] < h.v[1 - k] ? ' class="w"' : '') + '>' + (h ? esc(String(h.v[k])) : '') + '</td>'; }) + '</tr>';
+    }).join('') + '</tbody></table>';
   };
   var paid = function (sg) {   // what a finished six did with its pot
     return !sx.amt ? '' : sg.res === 'win' ? '+' + $(sg.stake / 4) + ' each' : sg.res === 'carry' ? $(sg.stake) + ' carried to ' + (sg.to + 1) + '–' + (sg.to + 6) : $(sg.stake / 4) + ' back each';
