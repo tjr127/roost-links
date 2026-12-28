@@ -1924,48 +1924,48 @@ table.tall tr.par td.l { text-transform: uppercase; font-size: 12px; letter-spac
 
 /* Dec 5: Six-six-six board (six.js) */
 .six { padding: 4px 16px; }
-.six-seg { padding: 12px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
-.six-seg:last-child { border-bottom: 0; }
 .six-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .six-h span { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; color: var(--amber); }
 .six-h small { color: var(--muted, #9aa); font-size: 13px; }
-.six-r { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; font-size: 16px; }
-.six-r b { font-variant-numeric: tabular-nums; font-size: 18px; }
-.six-r.w b, .six-r.w span { color: var(--amber); }
 .six-st { color: var(--muted, #9aa); font-size: 13px; margin-top: 4px; line-height: 1.35; }
 .six-st b { color: var(--text, #fff); font-weight: 600; }
-.six-seg:not(.done):not(.live) .six-r { opacity: .75; }
-/* Dec 5 review: live six is the big block; finished / upcoming sixes fold to one line (tap to open) */
-.six-seg.cur { margin: 8px -16px; padding: 12px 16px 12px 13px; border-left: 3px solid var(--amber); background: rgba(245,177,60,.06); border-bottom: 0; }
-.six-seg.cur:not(.live) { border-left-color: var(--line, rgba(255,255,255,.18)); background: transparent; }
-.six-live { font-style: normal; font-size: 13px; font-weight: 800; letter-spacing: .08em; color: var(--amber-ink); background: var(--amber); border-radius: 999px; padding: 2px 8px; }
-.six-live.nx { background: transparent; color: var(--muted, #9aa); border: 1px solid var(--line, rgba(255,255,255,.2)); }
-.six-body { display: flex; align-items: center; gap: 12px; }
-.six-rows { flex: 1; min-width: 0; }
-.six-rows .six-r b.sm { font-size: 14px; color: var(--muted, #9aa); font-weight: 600; }
-.six-rows .six-r.w b.sm { color: var(--amber); }
-.six-hero { text-align: center; min-width: 76px; }
-.six-hero b { display: block; font-size: 30px; line-height: 1; font-weight: 800; color: var(--amber); font-variant-numeric: tabular-nums; }
-.six-hero small { display: block; font-size: 13px; color: var(--muted, #9aa); margin-top: 3px; line-height: 1.3; }
-.six-seg.cur .six-st:empty { display: none; }
-.six-seg.fold { cursor: pointer; padding: 10px 0; }
-.six-seg.fold .six-h { margin-bottom: 2px; }
-.six-seg.fold .six-st { margin-top: 0; color: var(--text, #fff); font-size: 14px; }
-.six-seg.next .six-st { color: var(--muted, #9aa); }
-.six-seg.next .six-h span { color: var(--muted, #9aa); }
-.six-chev { font-style: normal; display: inline-block; margin-left: 4px; transition: transform .15s; position: relative; top: -3px; }
-.six-seg.open .six-chev { transform: rotate(180deg); top: 3px; }
-.six-more { display: none; margin-top: 6px; }
-.six-seg.open .six-more { display: block; }
-.six-hb { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--amber); cursor: pointer; }
-table.six-ht { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
-table.six-ht th, table.six-ht td { padding: 4px 2px; text-align: center; }
-table.six-ht th { text-transform: none; letter-spacing: 0; }
-table.six-ht tr:first-child th, table.six-ht tr.par th { color: var(--muted, #9aa); font-weight: 600; font-size: 12px; }
-table.six-ht tr.par th { font-weight: 400; font-size: 12px; padding-top: 0; }
-table.six-ht tr th:first-child { text-align: left; font-weight: 600; white-space: nowrap; padding-right: 6px; }
-table.six-ht td { border-radius: 6px; }
-table.six-ht td.w { background: rgba(245,177,60,.18); color: var(--amber); font-weight: 700; }
+/* Dec 28 (Ty's pick): the Scoreboard tile */
+.six-sb { padding: 0; overflow: hidden; }
+.six-sb .six-h { align-items: center; margin: 0; padding: 14px 16px 12px; font-size: 14px; }
+.six-sb .six-h span { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.six-sb .six-h em { font-style: normal; color: var(--muted); }
+.six-sb .six-h em.on { color: var(--ink); font-weight: 600; }
+.six-sb .six-h em.on::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--amber); position: relative; top: -1px; }
+.six-sb .six-h small { font-size: 14px; }
+.six-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 10px; }
+.six-duo > div { display: flex; flex-direction: column; justify-content: space-between; padding: 12px; border-radius: 14px; background: var(--card2); color: #C9D0CA; text-align: center; }
+.six-duo > div > span { font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.six-duo b { margin-top: 8px; font: 700 56px/1 var(--num); font-variant-numeric: tabular-nums; }
+.six-duo .w { background: var(--amber); color: var(--amber-ink); }
+.six-say { padding: 14px 16px 0; text-align: center; font: 700 20px/1.2 var(--num); }
+.six-sb > .six-st { padding: 0 16px; text-align: center; font-size: 14px; }
+.six-duo + .six-st { margin-top: 12px; }
+.six-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 12px 16px 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.six-strip > div { min-height: 62px; padding: 6px 0 7px; border-radius: 10px; background: var(--card2); }
+.six-strip > .e { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.six-strip small { display: block; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.six-strip b { display: block; font: 600 15px/1.35 var(--num); color: #C9D0CA; }
+.six-strip b.w { font-weight: 700; color: var(--amber); }
+.six-mini { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.six-mini > * { all: unset; box-sizing: border-box; display: block; min-width: 0; padding: 12px 14px 14px; font-size: 14px; line-height: 1.45; color: #C9D0CA; }
+.six-mini > * + * { border-left: 1px solid var(--line); }
+.six-mini > button { cursor: pointer; }
+.six-mini > button:focus-visible { outline: 2px solid var(--amber); outline-offset: -3px; border-radius: 12px; }
+.six-mh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+.six-mh b { font-weight: 600; color: var(--ink); }
+.six-mh small { font-size: 13px; color: var(--muted); }
+.six-mp { display: block; overflow-wrap: anywhere; }
+.six-mp.w { font-weight: 600; color: var(--amber); }
+.six-chev { display: inline-block; font-style: normal; position: relative; top: -3px; transition: transform .15s; }
+.six-mini > button[aria-expanded="true"] .six-chev { transform: rotate(180deg); top: 3px; }
+.six-more { border-top: 1px solid var(--line); }
+.six-more[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .six-chev { transition: none; } }
 table.six-mt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.six-mt th { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #9aa); text-align: right; padding: 2px 0 6px 8px; }
 table.six-mt td { text-align: right; padding: 5px 0 5px 8px; font-size: 15px; }

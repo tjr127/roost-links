@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roost Golf</title>
-<meta name="rl-version" content="v306, updated Dec 28">
+<meta name="rl-version" content="v307, updated Dec 28">
 <meta name="theme-color" content="#101412">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -231,7 +231,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=304">
+<link rel="stylesheet" href="theme.css?v=307">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=305"></script>
 <script src="six.js?v=302"></script>
@@ -2230,57 +2230,59 @@ function tdSkinsState(td) {
 window.tdSkinsState = tdSkinsState;
 function teamTotHtml(td, t) { var tp = teamTp(td, t); return tp ? tpHtml(tp.d, t.total, tp.fin) : esc(t.total === '' || t.total == null ? '–' : tdVal(td.game, t.total)); }
 // Dec 5 (Ty): Six-six-six board: the three six-hole matches, who's partnered with whom, totals and money (six.js).
-// Dec 5 review (Gemini + Claude): the six being played is the big block (LIVE pill, leading pair highlighted, margin as
-// the hero number); finished sixes fold to one line and upcoming ones are a dim line, both tap to open; every six
-// opens to a hole-by-hole table; the money card counts only sixes that are paid out and ends as Tonight's money
-// (sixes + low net).
+// Dec 28 (Ty's pick, "Scoreboard"): the six being played is two big totals side by side, the pair in front lit up, with
+// a strip of hole scores under them; the other two sixes sit side by side below, and a finished one opens its holes.
+// Strokes, not holes, so it says "lead by 2". The money card counts only sixes that are paid out and ends as Tonight's
+// money (sixes + low net).
 window.sixOpen = window.sixOpen || {};
-function sixToggle(n) { window.sixOpen[n] = !window.sixOpen[n]; var el = document.getElementById('six-seg-' + n); if (el) el.classList.toggle('open', !!window.sixOpen[n]); }
+function sixToggle(n) {
+  window.sixOpen[n] = !window.sixOpen[n];
+  var b = document.getElementById('six-seg-' + n), m = document.getElementById('six-more-' + n);
+  if (b) b.setAttribute('aria-expanded', !!window.sixOpen[n]);
+  if (m) m.hidden = !window.sixOpen[n];
+}
 window.sixToggle = sixToggle;
 function sixHtml(d, sx) {
   var meN = you(), $ = function (v) { return '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : String(Math.round(v))); };
-  var nm = function (pr) { return pr.map(function (p) { return p === meN ? '<span class="me">' + esc(p) + '</span>' : esc(p); }).join(' &amp; '); };
+  var one = function (p) { return p === meN ? '<span class="me">' + esc(p) + '</span>' : esc(p); };
+  var nm = function (pr) { return pr.map(one).join(' &amp; '); };
   var by = function (sg) { return Math.abs(sg.tot[0] - sg.tot[1]); };
-  var cur = sx.segs.filter(function (sg) { return !sg.done; })[0];
-  var holes = function (sg) {
-    if (!sg.holes.length) return '';
-    var cells = function (k) { return sg.holes.map(function (h) { var a = h.v[k], b = h.v[1 - k]; return '<td' + (a < b ? ' class="w"' : '') + '>' + esc(String(a)) + '</td>'; }).join(''); };
-    return '<table class="six-ht"><tr><th>Hole</th>' + sg.holes.map(function (h) { return '<th>' + h.h + '</th>'; }).join('') + '</tr>' +
-      '<tr class="par"><th>Par</th>' + sg.holes.map(function (h) { return '<th>' + h.par + '</th>'; }).join('') + '</tr>' +
-      [0, 1].map(function (k) { return '<tr><th>' + nm(sg.pairs[k]) + '</th>' + cells(k) + '</tr>'; }).join('') + '</table>';
-  };
-  var segHtml = function (sg) {
-    var id = 'six-seg-' + sg.n, open = !!window.sixOpen[sg.n], tap = ' onclick="sixToggle(' + sg.n + ')"';
-    var hdr = function (right) { return '<div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + '</span>' + right + '</div>'; };
-    if (sg.done) {
-      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake) + ' pot, +' + $(sg.stake / 4) + ' each' : '')
-        : sg.res === 'carry' ? 'Tied' + (sx.amt ? ' · ' + $(sg.stake) + ' carried to holes ' + (sg.to + 1) + '–' + (sg.to + 6) : '')
-        : 'Tied · push' + (sx.amt ? ', ' + $(sg.stake / 4) + ' back each' : '');
-      return '<div class="six-seg done fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>Final <i class="six-chev">⌄</i></small>') +
-        '<div class="six-st">' + line + '</div><div class="six-more">' +
-        [0, 1].map(function (k) { return '<div class="six-r' + (sg.res === 'win' && sg.win === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b>' + esc(String(sg.tot[k])) + '</b></div>'; }).join('') +
-        holes(sg) + '</div></div>';
+  var cur = sx.segs.filter(function (sg) { return !sg.done; })[0] || sx.segs[2];   // all done: the last six stays the big one
+  var strip = function (sg) {   // a box a hole: top pair, bottom pair, the low score in amber
+    var out = '';
+    for (var i = 0; i < 6; i++) {
+      var h = sg.holes[i], hn = h ? h.h : sg.from + i;
+      out += h ? '<div><small>' + hn + '</small>' + [0, 1].map(function (k) { return '<b' + (h.v[k] < h.v[1 - k] ? ' class="w"' : '') + '>' + esc(String(h.v[k])) + '</b>'; }).join('') + '</div>'
+        : '<div class="e"><small>' + hn + '</small></div>';
     }
-    if (sg !== cur) {   // upcoming
-      return '<div class="six-seg next fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>' + (sx.amt ? $(sg.stake) + ' pot' : '') + '</small>') +
-        '<div class="six-st">' + nm(sg.pairs[0]) + ' v ' + nm(sg.pairs[1]) + '</div></div>';
-    }
-    // the six being played (or up next): big block
-    var pill = sg.thru || sg.began ? '<em class="six-live">LIVE</em>' : '<em class="six-live nx">NEXT</em>';
-    // hero says who's up (Gemini, 2nd pass: a bare "UP 1" read as the top pair's)
-    var short = function (pr) { return pr.map(function (p) { return esc(p); }).join(' & '); };
-    var hero = !sg.thru ? '' : sg.lead < 0 ? '<div class="six-hero"><b>AS</b><small>all square<br>thru ' + sg.thru + '</small></div>'
-      : '<div class="six-hero"><b>UP ' + by(sg) + '</b><small>' + short(sg.pairs[sg.lead]) + '<br>thru ' + sg.thru + '</small></div>';
-    var rows = [0, 1].map(function (k) {
-      return '<div class="six-r' + (sg.thru && sg.lead === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b class="sm">' + (sg.thru ? esc(String(sg.tot[k])) : '–') + '</b></div>';
-    }).join('');
-    var st = sg.thru ? '' : sg.began ? 'Hole ' + sg.began + ' counts when all four finish it' : 'Not started';
-    if (sx.amt) st += (st ? ' · ' : '') + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '');
-    return '<div class="six-seg cur' + (sg.thru ? ' live' : '') + (open ? ' open' : '') + '" id="' + id + '">' + hdr(pill) +
-      '<div class="six-body"><div class="six-rows">' + rows + '</div>' + hero + '</div><div class="six-st">' + st + '</div>' +
-      (sg.thru ? '<div class="six-hb"' + tap + '>Hole by hole <i class="six-chev">⌄</i></div><div class="six-more">' + holes(sg) + '</div>' : '') + '</div>';
+    return '<div class="six-strip">' + out + '</div>';
   };
-  var board = '<div class="card six">' + sx.segs.map(segHtml).join('') + '</div>';
+  var paid = function (sg) {   // what a finished six did with its pot
+    return !sx.amt ? '' : sg.res === 'win' ? '+' + $(sg.stake / 4) + ' each' : sg.res === 'carry' ? $(sg.stake) + ' carried to ' + (sg.to + 1) + '–' + (sg.to + 6) : $(sg.stake / 4) + ' back each';
+  };
+  var big = function (sg) {
+    var on = sg.thru || sg.began, say = sg.done ? (sg.res === 'win' ? nm(sg.pairs[sg.win]) + ' won by ' + by(sg) : 'Tied, nobody wins it')
+      : !sg.thru ? '' : sg.lead < 0 ? 'All tied up' : nm(sg.pairs[sg.lead]) + ' lead by ' + by(sg);
+    var sub = !sg.thru && sg.began ? 'Hole ' + sg.began + ' counts when all four finish it' : '';
+    if (sx.amt && sg.carryIn && !sg.done) sub += (sub ? ' · ' : '') + $(sg.carryIn) + ' of the pot carried in';
+    return '<div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + '</span><em' + (on && !sg.done ? ' class="on"' : '') + '>' + (sg.done ? 'Final' : sg.thru ? 'Thru ' + sg.thru : sg.began ? 'Live' : 'Up next') + '</em>' +
+      '<small>' + (sx.amt ? (sg.done ? paid(sg) : $(sg.stake) + ' pot') : '') + '</small></div>' +
+      '<div class="six-duo">' + [0, 1].map(function (k) {
+        return '<div' + (sg.thru && sg.lead === k ? ' class="w"' : '') + '><span>' + sg.pairs[k].map(one).join('<br>') + '</span><b>' + (sg.thru ? esc(String(sg.tot[k])) : '–') + '</b></div>';
+      }).join('') + '</div>' + (say ? '<div class="six-say">' + say + '</div>' : '') + (sub ? '<div class="six-st">' + sub + '</div>' : '') + strip(sg);
+  };
+  var small = function (sg) {
+    var tag = sg.done ? 'button' : 'div', open = !!window.sixOpen[sg.n];
+    return '<' + tag + (sg.done ? ' type="button" id="six-seg-' + sg.n + '" onclick="sixToggle(' + sg.n + ')" aria-expanded="' + open + '" aria-controls="six-more-' + sg.n + '"' : '') + '>' +
+      '<span class="six-mh"><b>' + sg.from + '–' + sg.to + '</b><small>' + (sg.done ? (sg.res === 'win' ? 'Won by ' + by(sg) : 'Tied') + ' <i class="six-chev">⌄</i>' : sx.amt ? $(sg.stake) + ' pot' : '') + '</small></span>' +
+      [0, 1].map(function (k) { return '<span class="six-mp' + (sg.res === 'win' && sg.win === k ? ' w' : '') + '">' + nm(sg.pairs[k]) + '</span>'; }).join('') + '</' + tag + '>';
+  };
+  var more = function (sg) {
+    if (!sg.done) return '';
+    return '<div class="six-more" id="six-more-' + sg.n + '"' + (window.sixOpen[sg.n] ? '' : ' hidden') + '><div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + '</span><em>' + sg.tot[0] + ' to ' + sg.tot[1] + '</em><small>' + paid(sg) + '</small></div>' + strip(sg) + '</div>';
+  };
+  var rest = sx.segs.filter(function (sg) { return sg !== cur; });
+  var board = '<div class="card six six-sb">' + big(cur) + '<div class="six-mini">' + rest.map(small).join('') + '</div>' + rest.map(more).join('') + '</div>';
   if (!sx.amt || !sx.segs.some(function (sg) { return sg.done; })) return board;
   // Money: only sixes that are paid out count (a carried pot is "riding" until a later six is won or pushed).
   var rec = function (p) {
