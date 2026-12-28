@@ -10,6 +10,9 @@ const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 's
 h = swap(h, '<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="robots" content="noindex">\n<script src="made-rules.js?v=${build}"></script>\n<script src="madeup.js?v=${build}"></script>\n<script src="guard.js?v=${build}"></script>`);
 h = swap(h, '<title>Roost Golf</title>', '<title>Roost TEST</title>');
 h = swap(h, 'name="apple-mobile-web-app-title" content="Roost Golf"', 'name="apple-mobile-web-app-title" content="Roost TEST"');
+const ver = h.match(/<meta name="rl-version" content="v(\d+), updated [A-Z][a-z]{2} \d+">/), swv = read('sw.js').match(/'roost-links-v(\d+)'/);
+if (!ver || !swv || ver[1] !== swv[1]) throw new Error('the version in index.html (rl-version) and sw.js must match');
+h = swap(h, 'name="rl-version" content="', 'name="rl-version" content="TEST ');
 h = swap(h, '<h1>Roost Golf</h1>', '<h1>Roost TEST</h1>');
 h = swap(h, '<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>\n', '');
 const live = h.match(/<script src="live\.js\?v=\d+"><\/script>\n/g); if (live?.length !== 1) throw new Error('live.js tag');
