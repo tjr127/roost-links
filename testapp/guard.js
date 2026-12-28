@@ -73,12 +73,14 @@
     var all = view && view.on ? (view.data.cards || []) : [], late = view && view.on && view.data.teeTimes && view.data.teeTimes.confirmed ? view.data.teeTimes.confirmed.late : [];
     var men = all.filter(function (c) { return late.indexOf(c.name) >= 0; }).slice(0, 4), at = -1;
     if (men.length) men[0].holes.some(function (h, i) { if (men.some(function (c) { return c.holes[i].g === ''; })) { at = i; return true; } return false; });
-    var L = { ok: true, date: day, hole: null, prev: null, manual: false, over: men.length > 0 && at < 0, mode: pick.mode, booth: false, watch: null, remote: [], jeff: [], groups: null, grp: 'auto', tv: pick.tv, hitting: null, next: null, honor: null, stop: null, rows: [] };
+    var L = { ok: true, date: day, hole: null, prev: null, manual: false, by: 'gross', over: men.length > 0 && at < 0, mode: pick.mode, booth: false, watch: null, remote: [], jeff: [], groups: null, grp: 'auto', tv: pick.tv, hitting: null, next: null, honor: null, stop: null, rows: [] };
     if (at < 0) return L;
     var h0 = men[0].holes[at]; L.hole = Number(h0.hole) || at + 1;
+    men = men.slice(); for (var q = 0; q < at; q++) men.sort(function (a, b) { return (Number(a.holes[q].g) || 999) - (Number(b.holes[q].g) || 999); });   // best gross goes first, ties keep the order
+    var gr = function (c, i) { return i < 0 || c.holes[i].g === '' ? null : Number(c.holes[i].g); };
     var up = men.filter(function (c) { return c.holes[at].g === ''; }), net = function (c, i) { return i < 0 || c.holes[i].g === '' ? null : Number(c.holes[i].g) - Number(c.holes[i].s || c.holes[i].strokes || 0); };
     L.hitting = up[0].name; L.next = up[1] ? up[1].name : null; if (at) L.prev = L.hole - 1;
-    L.rows = men.filter(function (c) { return up.indexOf(c) < 0; }).concat(up).map(function (c) { return { name: c.name, state: c === up[0] ? 'hitting' : c === up[1] ? 'next' : up.indexOf(c) < 0 ? 'done' : 'waiting', net: net(c, at), prev: net(c, at - 1) }; });
+    L.rows = men.filter(function (c) { return up.indexOf(c) < 0; }).concat(up).map(function (c) { return { name: c.name, state: c === up[0] ? 'hitting' : c === up[1] ? 'next' : up.indexOf(c) < 0 ? 'done' : 'waiting', net: net(c, at), prev: net(c, at - 1), gross: gr(c, at), prevGross: gr(c, at - 1) }; });
     return L;
   }
 

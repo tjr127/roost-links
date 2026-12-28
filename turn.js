@@ -1,6 +1,6 @@
 /*
  * Admin > Hitting order and Admin > Bar TV (Dec 19, 2026). Ty only.
- * Order: best net on the hole just played goes first; ties keep the last hole's order. Jeff (remote) goes last when his score isn't in.
+ * Order: best gross on the hole just played goes first (Ty, Dec 27); ties keep the last hole's order. Jeff (remote) goes last when his score isn't in.
  * The rules live in the Edge Function "turns" (supabase/turns/order.ts). The booth on the sim PC reads the same list, clicks the names in
  * GSPro when clicking is on, and shows the picked screen on the bar TV. Design: project docs turn-director.md and bar-tv-scoreboard.md.
  */
@@ -8,6 +8,10 @@
   var URL_ = 'https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/turns/tap';
   var L = null, timer = null, seq = 0, busy = 0, err = '', loadErr = '', sheet = '', undo = null, peekAt = 0, sentG = '';
   function e(s) { return esc(s); }
+  // The server says what the order goes by (L.by). An answer without it is the server from before Dec 27: net.
+  function by() { return L.by === 'gross' ? 'gross' : 'net'; }
+  function By() { return by() === 'gross' ? 'Gross' : 'Net'; }
+  function sc(r, prev) { return by() === 'gross' ? (prev ? r.prevGross : r.gross) : prev ? r.prev : r.net; }
   function nm(n) { return n ? teamName(n) : n; }   // Triples: GSPro's "Team1" shows as "Team KOB" (index.html); what's sent back stays Team1
   function vis(id) { var s = document.getElementById(id); return !!s && !s.classList.contains('hide'); }
   function shown() { return (vis('adminorder') || vis('admintv')) && !document.hidden; }
@@ -43,8 +47,8 @@
     return '<div class="seg2 to-seg" role="group">' + opts.map(function (o) { return '<button type="button" data-to="' + k + '" data-v="' + o[0] + '" class="' + (o[0] === cur ? 'on' : '') + '" aria-pressed="' + (o[0] === cur) + '">' + e(o[1]) + '</button>'; }).join('') + '</div>';
   }
   function rowHtml(r, i) {
-    var last = L.prev === null ? '' : r.prev === null ? (r.remote ? 'No score for ' + L.prev + ' yet' : 'No score for ' + L.prev) : 'Net ' + r.prev + ' on ' + L.prev;
-    var sub = r.state === 'done' ? (r.net === null ? 'Done, no score yet' : 'Net ' + r.net + ' on ' + L.hole) : last || (i === 0 ? 'First off' : '');
+    var last = L.prev === null ? '' : sc(r, true) === null ? (r.remote ? 'No score for ' + L.prev + ' yet' : 'No score for ' + L.prev) : By() + ' ' + sc(r, true) + ' on ' + L.prev;
+    var sub = r.state === 'done' ? (sc(r) === null ? 'Done, no score yet' : By() + ' ' + sc(r) + ' on ' + L.hole) : last || (i === 0 ? 'First off' : '');
     var tag = { hitting: 'Hitting', next: 'Up next', done: 'Done' }[r.state] || '';
     var inner = '<span class="to-n">' + (i + 1) + '</span><span class="to-t"><b>' + e(nm(r.name)) + '</b>' + (r.men && r.state !== 'done' ? '<small>' + e(r.men[0]) + ' tees off, then ' + e(r.men.slice(1).join(', ')) + '</small>' : '') + (sub ? '<small>' + e(sub) + '</small>' : '') + '</span>' + (tag ? '<span class="to-tag">' + tag + '</span>' : '');
     return r.state === 'done' ? '<div class="to-r done">' + inner + '</div>' :
@@ -68,13 +72,13 @@
     if (!L) return noL();
     var h = '', jeff = (L.jeff || [])[0], g = L.groups, hit = L.hitting && row(L.hitting);
     h += '<div class="to-sub">' + (L.over ? 'Everyone in this group is finished.' : L.hole === null ? 'Nobody is on tonight\'s card yet.' : 'Hole ' + e(L.hole) + '. ' +
-      (L.manual ? 'You changed the order.' : L.prev === null ? 'First hole, so it goes by the group list.' : 'Best net on ' + e(L.prev) + ' goes first.')) + '</div>';
+      (L.manual ? 'You changed the order.' : L.prev === null ? 'First hole, so it goes by the group list.' : 'Best ' + by() + ' on ' + e(L.prev) + ' goes first.')) + '</div>';
     if (L.stop && L.mode === 'on') h += '<div class="card to-stop"><b>Clicking stopped</b><p>' + e(L.stop.note || 'Two clicks in a row didn\'t take.') + ' Click names by hand for now. The order and the commentary keep working.</p><div><button type="button" class="go" data-to="resume">Try again</button><button type="button" data-to="mode" data-v="off">Leave it off</button></div></div>';
     if (L.rows.length) h += '<div class="to-list">' + L.rows.map(rowHtml).join('') + '</div>';
     if (hit && hit.remote) h += '<button type="button" class="en-save to-done" data-to="done" data-v="' + e(hit.name) + '"' + (busy ? ' disabled' : '') + '>' + e(nm(hit.name)) + '\u2019s done with ' + e(L.hole) + '</button>';
     if (undo) h += '<div class="to-undo"><span>' + e(nm(undo.name)) + ' is marked done with ' + e(undo.hole) + '.</span><button type="button" data-to="undone">Undo</button></div>';
-    if (L.honor) h += '<div class="to-hint">' + e(nm(L.honor.name)) + ' has the next tee, unless ' + e(nm(L.hitting)) + ' makes net ' + e(L.honor.tie ? L.honor.net : L.honor.net - 1) + ' or better.</div>';
-    if (L.manual) h += '<button type="button" class="to-link" data-to="honors">Back to best net first</button>';
+    if (L.honor) h += '<div class="to-hint">' + e(nm(L.honor.name)) + ' has the next tee, unless ' + e(nm(L.hitting)) + ' makes ' + by() + ' ' + e(sc(L.honor) - (L.honor.tie ? 0 : 1)) + ' or better.</div>';
+    if (L.manual) h += '<button type="button" class="to-link" data-to="honors">Back to best ' + by() + ' first</button>';
     h += '<div class="esw-msg err" role="status">' + e(err) + '</div>';
     h += '<div class="card to-c"><b>Clicking names in GSPro</b>' + seg('mode', [['off', 'Off'], ['watch', 'Watch'], ['on', 'On']], L.mode) + '<p>' +
       { off: 'You click the names.' + (L.booth ? ' The commentary still follows this order.' : ''), watch: 'Watching only. You click, and it logs what it would have done.', on: 'Clicks the next guy when someone holes out' + (L.remote.length ? ', and after every shot while ' + e(L.remote[0]) + ' is online' : '') + '. If you click a name yourself, it follows you.' }[L.mode] + '</p>' +

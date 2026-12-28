@@ -1,5 +1,5 @@
-// Hitting order (Dec 19, 2026). Pure rules, no database: best net on the hole just played goes first, ties keep the last hole's
-// order. A remote player (Jeff) goes last when his score isn't in. The order locks once the first man is off or Ty moves someone.
+// Hitting order (Dec 19, 2026). Pure rules, no database: best GROSS on the hole just played goes first (Ty, Dec 27; net before
+// that), ties keep the last hole's order. A remote player (Jeff) goes last when his score isn't in. The order locks once the first man is off or Ty moves someone.
 export type Row = { name: string; hole: number; par: number | null; gross: number | null; net: number | null };
 export type State = Record<string, any>;
 export const REMOTE = ["Jeff"];
@@ -17,7 +17,8 @@ function facts(s: State, rows: Row[]) {
   const scored = (n: string, h: number) => by[n]?.[h]?.gross != null;
   const fin = (n: string, h: number) => scored(n, h) || (s.done[n] || []).includes(h);
   const net = (n: string, h: number) => scored(n, h) && by[n][h].net != null ? Number(by[n][h].net) : null;
-  return { by, holes, card, scored, fin, net };
+  const gross = (n: string, h: number) => scored(n, h) ? Number(by[n][h].gross) : null;
+  return { by, holes, card, scored, fin, net, gross };
 }
 type F = ReturnType<typeof facts>;
 
@@ -43,7 +44,7 @@ function order(s: State, f: F, G: string[], h: number): string[] {
   if (i <= 0 && !s.manual[h] && !G.some((n) => f.fin(n, h))) return G.slice();
   if (locked(s, f, G, h)) return keep(s.orders[h]);
   if (i <= 0) return G.slice();
-  const p = f.holes[i - 1], base = order(s, f, G, p), v = (n: string) => f.net(n, p) ?? 999;
+  const p = f.holes[i - 1], base = order(s, f, G, p), v = (n: string) => f.gross(n, p) ?? 999;
   return base.map((n, k) => ({ n, k })).sort((a, b) => v(a.n) - v(b.n) || a.k - b.k).map((x) => x.n);
 }
 
@@ -63,7 +64,7 @@ export function view(s: State, rows: Row[], now: number) {
   const jeff = REMOTE.filter((n) => f.card.includes(n)).map((n) => ({ name: n, local: !remote(n) }));
   const out: State = { ok: true, night: s.night, mode: s.mode, tv: s.tv, stop: s.stop, watch: s.watch, booth: now - (s.boothAt || 0) < 20000,
     clicking: s.mode === "on" && !s.stop, group: g.which, grp: s.grp, groups: s.groups, jeff, remote: s.remote.filter((n: string) => G.includes(n)),
-    hole: h, over: !!G.length && h === null, hitting: null, next: null, honor: null, manual: false, rows: [] };
+    hole: h, over: !!G.length && h === null, hitting: null, next: null, honor: null, manual: false, by: "gross", rows: [] };
   if (h === null) return out;
   // Dec 21: holes after the current one can't have a real lock yet; one left over (scores cleared and replayed) would freeze an old order.
   for (const k of Object.keys(s.orders)) if (Number(k) > h) { delete s.orders[k]; delete s.locks[k]; delete s.manual[k]; }
@@ -72,11 +73,11 @@ export function view(s: State, rows: Row[], now: number) {
   const i = f.holes.indexOf(h), p = i > 0 ? f.holes[i - 1] : null, left = o.filter((n) => !f.fin(n, h));
   out.hitting = left[0]; out.next = left[1] || null; out.manual = !!s.manual[h]; out.prev = p;
   if (!out.next && i < f.holes.length - 1) {   // one man left: who has the next tee unless he beats it
-    const rest = o.filter((n) => n !== left[0] && f.net(n, h) !== null).sort((a, b) => f.net(a, h)! - f.net(b, h)! || o.indexOf(a) - o.indexOf(b));
-    if (rest.length) out.honor = { name: rest[0], net: f.net(rest[0], h), tie: o.indexOf(left[0]) < o.indexOf(rest[0]) };
+    const rest = o.filter((n) => n !== left[0] && f.gross(n, h) !== null).sort((a, b) => f.gross(a, h)! - f.gross(b, h)! || o.indexOf(a) - o.indexOf(b));
+    if (rest.length) out.honor = { name: rest[0], net: f.net(rest[0], h), gross: f.gross(rest[0], h), tie: o.indexOf(left[0]) < o.indexOf(rest[0]) };
   }
   out.rows = o.map((n) => ({ name: n, state: f.fin(n, h) ? "done" : n === out.hitting ? "hitting" : n === out.next ? "next" : "",
-    prev: p === null ? null : f.net(n, p), net: f.net(n, h), remote: remote(n), marked: !f.scored(n, h) && f.fin(n, h) }));
+    prev: p === null ? null : f.net(n, p), net: f.net(n, h), prevGross: p === null ? null : f.gross(n, p), gross: f.gross(n, h), remote: remote(n), marked: !f.scored(n, h) && f.fin(n, h) }));
   if (tri) {   // men = the team's order on this hole: swing n is men[(n - 1) % men.length]
     const men = (n: string) => { const t = tri[Number(n.slice(4)) - 1] || []; return t.map((_, k) => t[(i + k) % t.length]); };
     out.tri = true; out.rows = out.rows.map((x: any) => ({ ...x, men: men(x.name) })); out.men = men(out.hitting);

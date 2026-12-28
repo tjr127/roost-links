@@ -3091,7 +3091,7 @@ function renderField() {
         gPre = '<div class="rl-sec"><p><b>How triples works</b></p>' +
           '<p>1. <b>Tee shots rotate</b> every hole, in the team’s order. After the tee shot the next man hits, and so on until it’s in the hole.' + (ncTw ? ' A team of two goes back and forth.' : '') + '</p>' +
           '<p>2. A mulligan or a penalty stroke doesn’t use up a turn: the same man hits again after a mulligan.</p>' +
-          '<p>3. The team with the best net on a hole goes first on the next one. Each team plays the hole out.</p>' +
+          '<p>3. The team with the best gross score on a hole goes first on the next one. Each team plays the hole out.</p>' +
           '<p>4. <b>One score per team</b> on each hole. Lowest total after ' + ncHoles + ' holes wins.</p>' +
           (ncNet ? '<p>Strokes: each team gets <b>one handicap</b>, a third of its three course handicaps added together' + (ncTw ? ' (half for a team of two)' : '') + '. The strokes come off on the hardest holes first.' + (ncHt ? ' Tonight: ' + ncHt + '.' : '') + '</p>' : '<p>Gross scores tonight, no strokes.</p>') +
           (ncPot ? '<p>Money: $' + ncPot + ' a man. Winning team takes the pot. ' + ncTie + '</p>' : '') + '</div>';
@@ -3293,7 +3293,7 @@ function renderField() {
 <script src="hio.js?v=228"></script>
 <script src="producer.js?v=265"></script>
 <script src="interview.js?v=280"></script>
-<script src="turn.js?v=298"></script>
+<script src="turn.js?v=300"></script>
 <script src="setup.js?v=298"></script>
 <script src="earnings.js?v=296"></script>
 <script src="notif.js?v=262"></script>
