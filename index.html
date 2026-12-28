@@ -233,7 +233,7 @@
 <link rel="stylesheet" href="theme.css?v=299">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
-<script src="six.js?v=228"></script>
+<script src="six.js?v=302"></script>
 <script src="ass.js?v=228"></script>
 <script src="bets.js?v=301"></script>
 <script src="duo.js?v=291"></script>
@@ -2252,7 +2252,7 @@ function sixHtml(d, sx) {
     var id = 'six-seg-' + sg.n, open = !!window.sixOpen[sg.n], tap = ' onclick="sixToggle(' + sg.n + ')"';
     var hdr = function (right) { return '<div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + '</span>' + right + '</div>'; };
     if (sg.done) {
-      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake) + ' pot, ' + $(sg.stake / 2) + ' each' : '')
+      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake) + ' pot, +' + $(sg.stake / 4) + ' each' : '')
         : sg.res === 'carry' ? 'Tied' + (sx.amt ? ' · ' + $(sg.stake) + ' carried to holes ' + (sg.to + 1) + '–' + (sg.to + 6) : '')
         : 'Tied · push' + (sx.amt ? ', ' + $(sg.stake / 4) + ' back each' : '');
       return '<div class="six-seg done fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>Final <i class="six-chev">⌄</i></small>') +
@@ -2265,7 +2265,7 @@ function sixHtml(d, sx) {
         '<div class="six-st">' + nm(sg.pairs[0]) + ' v ' + nm(sg.pairs[1]) + '</div></div>';
     }
     // the six being played (or up next): big block
-    var pill = sg.thru ? '<em class="six-live">LIVE</em>' : '<em class="six-live nx">NEXT</em>';
+    var pill = sg.thru || sg.began ? '<em class="six-live">LIVE</em>' : '<em class="six-live nx">NEXT</em>';
     // hero says who's up (Gemini, 2nd pass: a bare "UP 1" read as the top pair's)
     var short = function (pr) { return pr.map(function (p) { return esc(p); }).join(' & '); };
     var hero = !sg.thru ? '' : sg.lead < 0 ? '<div class="six-hero"><b>AS</b><small>all square<br>thru ' + sg.thru + '</small></div>'
@@ -2273,7 +2273,7 @@ function sixHtml(d, sx) {
     var rows = [0, 1].map(function (k) {
       return '<div class="six-r' + (sg.thru && sg.lead === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b class="sm">' + (sg.thru ? esc(String(sg.tot[k])) : '–') + '</b></div>';
     }).join('');
-    var st = sg.thru ? '' : 'Not started';
+    var st = sg.thru ? '' : sg.began ? 'Hole ' + sg.began + ' counts when all four finish it' : 'Not started';
     if (sx.amt) st += (st ? ' · ' : '') + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '');
     return '<div class="six-seg cur' + (sg.thru ? ' live' : '') + (open ? ' open' : '') + '" id="' + id + '">' + hdr(pill) +
       '<div class="six-body"><div class="six-rows">' + rows + '</div>' + hero + '</div><div class="six-st">' + st + '</div>' +
@@ -3293,7 +3293,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=301"></script>
+<script src="tonight.js?v=302"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>
