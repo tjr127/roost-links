@@ -6,6 +6,7 @@
 #  - It only ever reads from OBS (GetCurrentProgramScene, GetSourceScreenshot). It has no way to switch or change anything.
 #  - It answers /watch (the page) and /watch/pic (the picture) on the panel's port. Which of the two listeners gets plain /watch depends on
 #    Windows, so the panel's one can serve the page as well.
+#  - Sound (RoostSound.cs, its own thread, /watch/sound/) starts with this worker but listens to nothing until a page turns its sound on.
 # Windows PowerShell 5.1. ASCII only.
 
 $WatchWorker = {
@@ -83,6 +84,15 @@ $WatchWorker = {
     }
 
     try { $l = New-Object Net.HttpListener; $l.Prefixes.Add($(if ($S.PanelLan) { "http://+:$($S.PanelPort)/watch/" } else { "http://localhost:$($S.PanelPort)/watch/" })); $l.Start() } catch { $S.WatchErr = $_.Exception.Message; return }
+    $snd = $false
+    try {
+        $cs = Join-Path (Split-Path ([string]$S.WatchPage)) 'RoostSound.cs'
+        if (Test-Path $cs) {
+            if (-not ('RoostSound' -as [type])) { Add-Type -TypeDefinition ([IO.File]::ReadAllText($cs)) }
+            if ($S.WatchSoundFake) { [RoostSound]::Fake = $true }
+            [RoostSound]::Start($(if ($S.PanelLan) { "http://+:$($S.PanelPort)/watch/sound/" } else { "http://localhost:$($S.PanelPort)/watch/sound/" }), [string]$S.LogFile); $snd = $true
+        }
+    } catch { Watch-Log ('no sound for the page: ' + $_.Exception.Message) }
     $S.WatchOk = $true; $seen = Get-Date; $script:Said = ''
     $wait = $l.BeginGetContext($null, $null)
     while (-not $S.Stop) {
@@ -111,5 +121,6 @@ $WatchWorker = {
             }
         } catch {} finally { if (-not $done) { try { $ctx.Response.Close() } catch {} } }
     }
+    if ($snd) { try { [RoostSound]::Stop() } catch {} }
     Watch-Close; try { $l.Close() } catch {}
 }

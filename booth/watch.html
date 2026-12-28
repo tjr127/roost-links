@@ -4,7 +4,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Bar TV">
 <title>Bar TV</title>
-<!-- Dec 27, 2026 (Ty): watch-only. No buttons, and it only ever asks for a picture (Booth-Watch.ps1). -->
+<!-- Dec 27, 2026 (Ty): watch-only. It only ever asks for a picture (Booth-Watch.ps1) and, once its one button is tapped, for the sound (RoostSound.cs). -->
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:#000;color:#edefea;font:500 17px/1.35 "Space Grotesk",Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
@@ -15,11 +15,17 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 #line{margin:0;padding:0 18px;color:#9ba59e;text-align:center}
 #line b{color:#edefea;font-weight:600}
 .off #line{color:#f5b13c}.off #line b{color:#f5b13c}
+#snd{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;min-width:48px;padding:0 20px;border:1px solid #4a554d;border-radius:24px;background:#101412;color:#edefea;font:inherit;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#snd svg{width:22px;height:22px;flex:none}
+#snd .x,#snd[aria-pressed=true] .w{display:block}#snd .w,#snd[aria-pressed=true] .x{display:none}
+#snd[aria-pressed=true]{border-color:#f5b13c}
+#snd:focus-visible{outline:3px solid #f5b13c;outline-offset:3px}
 /* a phone on its side: the picture fills the screen, and the line only shows when something is wrong */
-@media (min-aspect-ratio:16/10){#line{display:none}.off #line{display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:86vw;padding:14px 22px;border-radius:12px;background:#101412;border:1px solid #f5b13c}}
+@media (min-aspect-ratio:16/10){#snd{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:48px;padding:0;background:#101412cc}#snd span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#line{display:none}.off #line{display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:86vw;padding:14px 22px;border-radius:12px;background:#101412;border:1px solid #f5b13c}}
 @media (prefers-reduced-motion:reduce){#tv{transition:none}}
 </style></head>
 <body><img id="tv" alt="What the bar TV is showing"><p id="line" role="status">Getting the picture</p>
+<button id="snd" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="x" d="m16 9.5 5 5m0-5-5 5"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/></svg><span>Turn sound on</span></button>
 <script>
 {
 const tv=document.getElementById('tv'),line=document.getElementById('line'),EVERY=1000;
@@ -47,14 +53,62 @@ async function look(){
       const next=URL.createObjectURL(await r.blob()),im=new Image();im.src=next;
       try{await im.decode()}catch(e){URL.revokeObjectURL(next);throw e}
       tv.src=next;if(url)URL.revokeObjectURL(url);url=next;
-      last=Date.now();bad=0;say(false,'Live','a new picture every second, no sound');
+      last=Date.now();bad=0;say(false,'Live','a new picture every second');
     }
   }catch(e){trouble("Can't reach the booth.")}
   clearTimeout(t);busy=false;
   if(!document.hidden)timer=setTimeout(look,bad?2000:Math.max(150,EVERY-(Date.now()-from)));
 }
 // screen off or another app in front: stop asking, so the 3090 stops working for it
-document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)look()});
+document.addEventListener('visibilitychange',()=>{clearTimeout(timer);hush();if(!document.hidden){look();if(want)play()}});
 look();
+
+// ---- Sound: off until the button is tapped, every time the page is opened (Ty's bar has its own speakers, and an iPad only plays after a tap).
+// Pieces of about 0.2 s are lined up end to end, half a second ahead, so a Wi-Fi hiccup isn't heard.
+const btn=document.getElementById('snd'),word=btn.querySelector('span'),AHEAD=.5,FAR=1.5;
+const lined=new Set();
+let want=false,ctx=null,run=0,ask=null,pos=-1,at=0;
+const label=t=>{if(word.textContent!==t)word.textContent=t};
+function hush(){run++;if(ask)ask.abort();ask=null;pos=-1;at=0;for(const s of lined)s.stop();lined.clear();if(ctx)ctx.suspend().catch(()=>{})}
+function queue(b,from,rate){
+  const n=b.byteLength>>1;if(!n)return;
+  const s=new Int16Array(b),now=ctx.currentTime,cut=from!==pos||at<now+.03;
+  if(!cut&&at-now>FAR){pos=from+n;return}            // too far behind: leave a piece out
+  if(cut)at=Math.ceil((now+AHEAD)*rate)/rate;
+  const a=ctx.createBuffer(1,n,rate),f=a.getChannelData(0),ramp=Math.min(240,n);
+  for(let i=0;i<n;i++)f[i]=s[i]/32768;
+  if(cut)for(let i=0;i<ramp;i++)f[i]*=i/ramp;        // no click where it starts again
+  const src=ctx.createBufferSource();src.buffer=a;src.connect(ctx.destination);src.onended=()=>lined.delete(src);lined.add(src);src.start(at);
+  at+=n/rate;pos=from+n;
+}
+async function play(){
+  const me=++run,ok=()=>me===run&&want&&!document.hidden;
+  try{await ctx.resume()}catch(e){}
+  while(ok()){
+    // after a call or another app's sound the iPad can want a new tap
+    if(ctx.state!=='running'){label('Tap for sound');await new Promise(r=>setTimeout(r,500));continue}
+    const stop=ask=new AbortController(),t=setTimeout(()=>stop.abort(),5000);
+    let bad=false;
+    try{
+      const r=await fetch('/watch/sound/pcm?from='+pos,{cache:'no-store',signal:stop.signal});
+      if(!r.ok)throw 0;
+      const b=await r.arrayBuffer();if(!ok())break;
+      queue(b,+r.headers.get('X-From'),+r.headers.get('X-Rate'));label('Turn sound off');
+    }catch(e){bad=true}
+    clearTimeout(t);
+    if(bad&&ok()){label('No sound from the booth');pos=-1;await new Promise(r=>setTimeout(r,1500))}
+  }
+}
+btn.addEventListener('click',()=>{
+  if(want&&ctx&&ctx.state!=='running'){play();return}
+  want=!want;btn.setAttribute('aria-pressed',want);
+  if(!want){hush();label('Turn sound on');return}
+  if(!ctx){
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}   // plays with an iPhone's ring switch on silent too
+    const C=window.AudioContext||window.webkitAudioContext;
+    try{ctx=new C({sampleRate:48000})}catch(e){ctx=new C()}
+  }
+  label('Getting the sound');play();
+});
 }
 </script></body></html>
