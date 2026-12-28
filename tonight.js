@@ -226,7 +226,10 @@
   function nightTile(d, y) {
     var m = ernNight(d, y) || nightMoney(d, y); if (!m) return '';
     var big = (m.net > 0.004 ? '+' : m.net < -0.004 ? '−' : '') + money(Math.abs(m.net));
-    return tile('night', 'Money', big, 'Won ' + money(m.won) + ' · paid in ' + money(m.paid) + ' (' + m.parts.join(', ') + ')' + (m.ctp ? '. Settle up: ' + (m.net - m.ctp > 0.004 ? '+' : m.net - m.ctp < -0.004 ? '−' : '') + money(Math.abs(m.net - m.ctp)) + ', CTP isn’t in it' : ''), m.net > 0.004 ? 'win' : m.net < -0.004 ? 'loss' : '');
+    // Dec 28 (666 bot round): game by game, the way Settle up says it. "Won $5 · paid in $21" counted a tied six's stake coming back as money won.
+    var L = nightMoney(d, y), sm = 0, rows = ((L && L.rows) || []).map(function (r) { sm += r.net; return { k: r.k, net: r.net }; }), nm = { 'low net': 'net', 'six-six-six': '666', 'low putts': 'low putts', 'high putts': 'high putts', 'head-to-head': 'matches', 'team points': 'team' };
+    var byGame = rows.length && Math.abs(sm - m.net) < 0.005 ? rows.map(function (r) { return (nm[r.k] || r.k) + ' ' + (r.net > 0.004 ? '+' : r.net < -0.004 ? '−' : '') + money(Math.abs(r.net)); }).join(' · ') : '';
+    return tile('night', 'Money', big, (byGame ? byGame.charAt(0).toUpperCase() + byGame.slice(1) : 'Won ' + money(m.won) + ' · paid in ' + money(m.paid) + ' (' + m.parts.join(', ') + ')') + (m.ctp ? '. Settle up: ' + (m.net - m.ctp > 0.004 ? '+' : m.net - m.ctp < -0.004 ? '−' : '') + money(Math.abs(m.net - m.ctp)) + ', CTP isn’t in it' : ''), m.net > 0.004 ? 'win' : m.net < -0.004 ? 'loss' : '');
   }
   // Payouts (Ty, Nov 24): $5 a player for low net (winner takes all, ties split) and $5 a player for the team game
   // (winning team splits it by team size). Team ties: lowest combined net, then lowest combined putts; say so.

@@ -2296,19 +2296,23 @@ function sixHtml(d, sx) {
     sx.order.forEach(function (p) { low[p] = (lw.indexOf(p) >= 0 ? lowAmt * n / lw.length : 0) - lowAmt; });
     if (!lw.length) lowOn = false;
   }
-  var rows = sx.order.map(function (p) { var six = (sx.won[p] || 0) - sx.amt * sx.settled; return { p: p, six: six, low: lowOn ? low[p] : 0, tot: six + (lowOn ? low[p] : 0) }; });
+  // Dec 28 (666 bot round): the night's other bets (low putts) count in "Tonight's money" too, so its total is the one in Settle up
+  var oth = sx.done && window.nightRows ? nightRows(d).games.filter(function (g) { return g.k !== 'six-six-six' && g.k !== 'low net'; }) : [];
+  var othOn = oth.length > 0, othLab = oth.every(function (g) { return / putts$/.test(g.k); }) ? 'Putts' : 'Other';
+  var othOf = function (p) { return oth.reduce(function (a, g) { return a + (g.net[p] || 0); }, 0); };
+  var rows = sx.order.map(function (p) { var six = (sx.won[p] || 0) - sx.amt * sx.settled, lo = lowOn ? low[p] : 0, ot = othOf(p); return { p: p, six: six, low: lo, oth: ot, tot: six + lo + ot }; });
   rows.sort(function (a, b) { return b.tot - a.tot; });
   var sg$ = function (v) { return (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + $(Math.abs(v)); };
   var cls = function (v) { return v > 0.004 ? ' class="w"' : v < -0.004 ? ' class="l"' : ''; };
-  var title = sx.done ? (lowOn ? 'Tonight’s money' : 'Payouts') : 'Money so far';
-  var note = sx.done ? 'Net of buy-ins: each man put in ' + $(sx.paid) + ' on the sixes ($' + sx.amt + ' a six)' + (lowOn ? ' and ' + $(lowAmt) + ' on low net.' : '.')
+  var title = sx.done ? (lowOn || othOn ? 'Tonight’s money' : 'Payouts') : 'Money so far';
+  var note = sx.done ? 'Net of buy-ins: each man put in ' + $(sx.paid) + ' on the sixes ($' + sx.amt + ' a six)' + (lowOn ? (othOn ? ', ' : ' and ') + $(lowAmt) + ' on low net' : '') + (othOn ? ' and ' + $(oth.reduce(function (a, g) { return a + (g.paid[sx.order[0]] || 0); }, 0)) + ' on ' + (othLab === 'Putts' ? 'putts' : 'the other bets') : '') + '.'
     : (sx.riding ? '<b>' + $(sx.riding) + ' riding</b> on holes ' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { from: '' }).from + '–' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { to: '' }).to + '. ' : '') +
       (sx.settled ? 'Counts the ' + (sx.settled === 1 ? 'six' : sx.settled + ' sixes') + ' paid out so far.' : 'Nothing paid out yet.');
   return board + '<div class="card six six-pay"><div class="six-h"><span>' + title + '</span><small>' + (sx.done ? 'All 3 sixes' : sx.settled + ' of 3 sixes paid') + '</small></div>' +
-    '<table class="six-mt"><tr><th></th><th>W–L' + (sx.segs.some(function (sg) { return sg.done && sg.res !== 'win'; }) ? '–T' : '') + '</th><th>Sixes</th>' + (lowOn ? '<th>Low net</th><th>Total</th>' : '') + '</tr>' +
+    '<table class="six-mt"><tr><th></th><th>W–L' + (sx.segs.some(function (sg) { return sg.done && sg.res !== 'win'; }) ? '–T' : '') + '</th><th>Sixes</th>' + (lowOn ? '<th>Low net</th>' : '') + (othOn ? '<th>' + othLab + '</th>' : '') + (lowOn || othOn ? '<th>Total</th>' : '') + '</tr>' +
     rows.map(function (r) {
       return '<tr><td>' + (r.p === meN ? '<span class="me">' + esc(r.p) + '</span>' : esc(r.p)) + '</td><td class="rec">' + rec(r.p) + '</td><td' + cls(r.six) + '>' + sg$(r.six) + '</td>' +
-        (lowOn ? '<td' + cls(r.low) + '>' + sg$(r.low) + '</td><td' + cls(r.tot) + '><b>' + sg$(r.tot) + '</b></td>' : '') + '</tr>';
+        (lowOn ? '<td' + cls(r.low) + '>' + sg$(r.low) + '</td>' : '') + (othOn ? '<td' + cls(r.oth) + '>' + sg$(r.oth) + '</td>' : '') + (lowOn || othOn ? '<td' + cls(r.tot) + '><b>' + sg$(r.tot) + '</b></td>' : '') + '</tr>';
     }).join('') + '</table><div class="six-st">' + note + '</div></div>';
 }
 // Dec 5 (Ty): ASS board (ass.js): Alt shot › Scramble › Shamble progress, the Points card (opens with what's up on the
@@ -3293,7 +3297,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=302"></script>
+<script src="tonight.js?v=303"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>
