@@ -29,7 +29,7 @@
   // Most one man can lose. men: how many are playing.
   function risk(h, men, is18) {
     var x = spansOf(h.over, is18).length, all = h.who === 'all', c = all ? men * (men - 1) / 2 : Math.ceil(men / 2), g = !all && men % 2 ? share(h.amt, men - 1) : 0;
-    return { matches: c, each: all ? men - 1 : 1, bets: x, most: x * (all ? h.amt * (men - 1) : g ? Math.max(h.amt + g, g * (men - 1)) : h.amt) };
+    return { matches: c, each: all ? men - 1 : 1, bets: x, most: x * (all ? h.amt * (men - 1) : g ? Math.max(h.amt + g, g * (men - 1)) : h.amt), part: g, others: men - 1 };
   }
 
   function h2hBets(d) {
@@ -408,6 +408,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
         var parts = r.games.filter(function (g) { return g.money[p]; }).map(function (g) { return e(GL[g.k] || g.k) + ' <b class="' + cl(g.money[p]) + '">' + sg(g.money[p]) + '</b>'; });
         return '<div class="hb-a"><span><b>' + e(p) + '</b><small>' + (parts.join(' · ') || 'Even on everything') + '</small></span><b class="' + cl(r.tot[p]) + '">' + sg(r.tot[p]) + '</b></div>';
       }).join('') +
+      (function () { var b9 = !past && d ? h2hBets(d) : null, g9 = b9 && b9.amt ? b9.list.filter(function (m) { return !m.b && m.spans.some(function (s) { return s.cents; }); })[0] : null; return g9 ? '<p class="hb-n">Matches: everybody else has an even share of ' + e(g9.a) + '’s match with the ghost, ' + usd(Math.abs(g9.spans.reduce(function (t, s) { return t + s.cents; }, 0)) / (r.men.filter(function (p) { return p !== ROOST; }).length - 1)) + ' a man.</p>' : ''; })() +
       r.roost.map(function (x) { var n = /^putt/i.test(x.k) ? 'putting pot' : 'Garbage pot'; return '<p class="hb-n">' + (x.c > 0 ? 'The ' + n + ' tied. The Roost holds that ' + usd(x.c) + ' until somebody wins it.' : e(x.p) + ' won the ' + n + '. ' + usd(x.c) + ' of it was carried over from earlier nights, so that part comes from The Roost.') + '</p>'; }).join('') +
       (r.nets ? '<p class="hb-n">What goes into The Roost tonight pays for what comes out of it, so only the difference changes hands.</p>' : '') +
       r.held.map(function (h) { return '<p class="hb-n">' + e(GL[h.k] || h.k) + ' isn’t in here: it has no winner yet.</p>'; }).join('') +

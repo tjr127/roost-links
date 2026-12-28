@@ -12,6 +12,7 @@
  * window.sixCalc(d) -> null, or { order, game, amt, gross, segs: [...], won: { name: $ }, paid: $ a man, done }
  *   seg = { n, from, to, pairs: [[a, b], [c, d]], tot: [x, y], thru, done, res: 'live'|'win'|'carry'|'push',
  *           win: 0|1|-1, lead: 0|1|-1, stake, carryIn, holes: [{ h, par, v: [x, y] }] }
+ *   (began = the hole being played when somebody already has a score on it, else 0)
  * Also settled (sixes paid out so far) and riding (a carried pot waiting on the next six).
  */
 (function () {
@@ -49,6 +50,8 @@
         var tv = [teamVal(game, v[0][0], v[0][1], hn, par), teamVal(game, v[1][0], v[1][1], hn, par)];
         tot[0] += tv[0]; tot[1] += tv[1]; thru++; hs.push({ h: hn, par: par, v: tv });
       }
+      // Dec 28: began = the hole being played, once anybody has a score in this six (thru waits for all four)
+      var began = 0; if (thru < 6) o.forEach(function (p) { if (val(p, s * 6 + thru) !== null) { var mb = meta(s * 6 + thru); began = (mb && num(mb.hole)) || s * 6 + thru + 1; } });
       // Dec 5 review: a carried pot only rides on the six right after the tie (a later six shows its own pot until then).
       var done = thru === 6, carryIn = s === 0 || done || segs[s - 1].done ? carry : 0, stake = pot + carryIn, res = 'live', win = -1;
       var lead = thru ? (tot[0] < tot[1] ? 0 : tot[1] < tot[0] ? 1 : -1) : -1;
@@ -60,7 +63,7 @@
           res = 'win'; win = lead; pairs[win].forEach(function (p) { won[p] += stake / 2; }); carry = 0;
         }
       }
-      segs.push({ n: s + 1, from: s * 6 + 1, to: s * 6 + 6, pairs: pairs, tot: tot, thru: thru, done: done, res: res, win: win, lead: lead, stake: stake, carryIn: carryIn, holes: hs });
+      segs.push({ n: s + 1, from: s * 6 + 1, to: s * 6 + 6, pairs: pairs, tot: tot, thru: thru, began: began, done: done, res: res, win: win, lead: lead, stake: stake, carryIn: carryIn, holes: hs });
     });
     // settled = sixes whose money has been paid out (a carried six settles with the next six that's won or pushed);
     // riding = a carried pot still waiting on the next six.

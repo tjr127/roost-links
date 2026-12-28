@@ -230,14 +230,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=296">
+<link rel="stylesheet" href="theme.css?v=299">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=277"></script>
-<script src="six.js?v=228"></script>
+<script src="six.js?v=302"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=298"></script>
+<script src="bets.js?v=301"></script>
 <script src="duo.js?v=291"></script>
-<script src="night.js?v=298"></script>
+<script src="night.js?v=299"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=249"></script>
 </head>
@@ -1936,10 +1936,14 @@ function ghostOdds(d) {
       return names.map(function (n) { return n === cand && k === g.team ? valsOf(cand) : (function () { var ps = (t.players || []).filter(function (p) { return p.name === n; })[0]; return ps ? ps.scores || [] : valsOf(n); })(); });
     });
   };
+  // Dec 28: every draw is worked out on the same holes, the ones everybody who has started has finished. Without that the man
+  // with the most holes in was always the "worst case" (Clint's 88 after two holes behind KOB's 54 after one).
+  var started = (d.cards || []).map(function (c) { return valsOf(c.name); }).filter(function (v) { return v.some(function (x) { return tdNum(x) !== null; }); });
+  var level = holes.map(function (hh, h) { return hh.counted !== false && started.length > 0 && started.every(function (v) { return tdNum(v[h]) !== null; }); });
   var totals = function (rows) {
     var tot = rows.map(function () { return 0; }), any = rows.map(function () { return false; });
     holes.forEach(function (hh, h) {
-      if (hh.counted === false) return;
+      if (!level[h]) return;
       var sc = rows.map(function (r) { var v = r.map(function (x) { return tdNum(x[h]); }); return r.length >= minP && v.every(function (x) { return x !== null; }) ? v : null; });
       if (game === 'Low Ball/Low Total') {
         if (sc.some(function (x) { return !x; })) return;
@@ -1959,7 +1963,7 @@ function ghostOdds(d) {
     return { name: n, total: me, result: better ? 'lose' : same ? 'tie' : 'win', place: better + 1 };
   });
   list.sort(function (a, b) { if (a.total === null) return 1; if (b.total === null) return -1; return low ? a.total - b.total : b.total - a.total; });
-  return { team: g.team, low: low, list: list };
+  return { team: g.team, low: low, list: list, n: level.filter(Boolean).length, all: holes.filter(function (hh) { return hh.counted !== false; }).length };
 }
 window.ghostOdds = ghostOdds;
 function ghostCard(d) {
@@ -1968,11 +1972,11 @@ function ghostCard(d) {
   var mates = ((gN.teams || [])[g.team] || []).filter(function (x) { return x !== 'Ghost'; });
   if (g.name && g.hand) return '<div class="card ghc"><b>\ud83d\udc7b ' + esc(g.name) + ' is the ghost</b><small>' + esc(g.name) + ' is ' + esc(mates.join(' & ')) + '\u2019s ghost: his round counts for ' + esc(tn) + ' too.</small></div>';
   if (g.name) return '<div class="card ghc"><b>\ud83d\udc7b The wheel picked ' + esc(g.name) + '</b><small>' + esc(g.name) + ' is ' + esc(mates.join(' & ')) + '\u2019s ghost: his round counts for ' + esc(tn) + ' too.</small></div>';
-  var o = ghostOdds(d), fmt = function (v) { return v === null ? '–' : (game0 === 'Low Ball/Low Total' ? tdPts(v) : String(Math.round(v * 10) / 10)); }, game0 = String((d.teamDetail || {}).game || '');
-  var head = '<b>\ud83d\udc7b ' + esc(tn) + '\u2019s ghost is spun for at the end</b><small>' + esc(mates.join(' & ')) + (mates.length === 1 ? ' gets' : ' get') + ' one of these guys\u2019 rounds. ' + (g.spin && g.spin.state === 'ready' ? 'The wheel is about to spin!' : 'What each draw would mean right now:') + '</small>';
+  var o = ghostOdds(d), odd = o, fmt = function (v) { return v === null ? '–' : (game0 === 'Low Ball/Low Total' ? tdPts(v) : String(Math.round(v * 10) / 10)); }, game0 = String((d.teamDetail || {}).game || '');
+  var head = '<b>\ud83d\udc7b ' + esc(tn) + '\u2019s ghost is spun for at the end</b><small>' + esc(mates.join(' & ')) + (mates.length === 1 ? ' gets' : ' get') + ' one of these guys\u2019 rounds. ' + (g.spin && g.spin.state === 'ready' ? 'The wheel is about to spin!' : 'What each draw would mean right now' + (odd && odd.n && odd.n < odd.all ? ', after the ' + (odd.n === 1 ? 'one hole' : odd.n + ' holes') + ' everybody has finished' : '') + ':') + '</small>';
   if (!o || o.skins) return '<div class="card ghc">' + head + (o && o.skins ? (o.spans ? '<small>The team bets are paid once he\u2019s drawn.</small>' : '<small>Best and worst case aren\u2019t worked out for Team Skins.</small>') : '') + '</div>';
   var ok = o.list.filter(function (x) { return x.total !== null; });
-  if (!ok.length) return '<div class="card ghc">' + head + '<small>Nothing to compare until scores are in.</small></div>';
+  if (!ok.length) return '<div class="card ghc">' + head + '<small>Nothing to compare until everybody has finished a hole.</small></div>';
   var lab = { win: 'wins', tie: 'ties', lose: 'loses' };
   var rows = o.list.map(function (x) { return '<div class="ghr ' + x.result + '"><span>' + esc(x.name) + '</span><i>' + fmt(x.total) + '</i><em>' + (x.result ? (x.result === 'lose' ? ordPlace(x.place) : lab[x.result]) : '') + '</em></div>'; }).join('');
   var b = ok[0], w = ok[ok.length - 1];
@@ -2098,10 +2102,12 @@ function tdHoleUse(game, hole, vals, flipped, birdie, cx) {
 }
 // Dec 27 (Ty): while teams have played different holes, places count only the holes every team that has started has
 // finished (a team thru 3 with 41 isn't "1 back" of one thru 4 with 40). Only for games whose total is the sum of the
-// holes; Vegas numbers and Team Skins keep the feed's total. Returns null when the totals are already fair.
+// holes. Dec 28 (the five-man ghost round): Vegas, Reverse Vegas and Daytona too, their hole numbers don't depend on the other
+// teams (KOB & Clint "led by 32" with a hole less played). Bird Flip, 3 Man Vegas and Team Skins keep the feed's total.
+// Returns null when the totals are already fair.
 function tdFair(td) {
   var ts = ((td && td.teams) || []).filter(function (t) { return t.eligible && tdNum(t.total) !== null; });
-  if (ts.length < 2 || td.run || /^Team Skins|Vegas|Daytona/.test(String(td.game || ''))) return null;
+  if (ts.length < 2 || td.run || /^Team Skins|Bird Flip|^3 Man/.test(String(td.game || ''))) return null;
   var idx = (td.holes || []).map(function (h, i) { return h.counted === false ? -1 : i; }).filter(function (i) { return i >= 0; });
   var on = ts.filter(function (t) { return idx.some(function (i) { return tdNum((t.team || [])[i]) !== null; }); });
   if (on.length < 2) return null;
@@ -2246,7 +2252,7 @@ function sixHtml(d, sx) {
     var id = 'six-seg-' + sg.n, open = !!window.sixOpen[sg.n], tap = ' onclick="sixToggle(' + sg.n + ')"';
     var hdr = function (right) { return '<div class="six-h"><span>Holes ' + sg.from + '–' + sg.to + '</span>' + right + '</div>'; };
     if (sg.done) {
-      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake) + ' pot, ' + $(sg.stake / 2) + ' each' : '')
+      var line = sg.res === 'win' ? '<b>' + nm(sg.pairs[sg.win]) + '</b> won by ' + by(sg) + (sx.amt ? ' · ' + $(sg.stake) + ' pot, +' + $(sg.stake / 4) + ' each' : '')
         : sg.res === 'carry' ? 'Tied' + (sx.amt ? ' · ' + $(sg.stake) + ' carried to holes ' + (sg.to + 1) + '–' + (sg.to + 6) : '')
         : 'Tied · push' + (sx.amt ? ', ' + $(sg.stake / 4) + ' back each' : '');
       return '<div class="six-seg done fold' + (open ? ' open' : '') + '" id="' + id + '"' + tap + '>' + hdr('<small>Final <i class="six-chev">⌄</i></small>') +
@@ -2259,7 +2265,7 @@ function sixHtml(d, sx) {
         '<div class="six-st">' + nm(sg.pairs[0]) + ' v ' + nm(sg.pairs[1]) + '</div></div>';
     }
     // the six being played (or up next): big block
-    var pill = sg.thru ? '<em class="six-live">LIVE</em>' : '<em class="six-live nx">NEXT</em>';
+    var pill = sg.thru || sg.began ? '<em class="six-live">LIVE</em>' : '<em class="six-live nx">NEXT</em>';
     // hero says who's up (Gemini, 2nd pass: a bare "UP 1" read as the top pair's)
     var short = function (pr) { return pr.map(function (p) { return esc(p); }).join(' & '); };
     var hero = !sg.thru ? '' : sg.lead < 0 ? '<div class="six-hero"><b>AS</b><small>all square<br>thru ' + sg.thru + '</small></div>'
@@ -2267,7 +2273,7 @@ function sixHtml(d, sx) {
     var rows = [0, 1].map(function (k) {
       return '<div class="six-r' + (sg.thru && sg.lead === k ? ' w' : '') + '"><span>' + nm(sg.pairs[k]) + '</span><b class="sm">' + (sg.thru ? esc(String(sg.tot[k])) : '–') + '</b></div>';
     }).join('');
-    var st = sg.thru ? '' : 'Not started';
+    var st = sg.thru ? '' : sg.began ? 'Hole ' + sg.began + ' counts when all four finish it' : 'Not started';
     if (sx.amt) st += (st ? ' · ' : '') + $(sg.stake) + ' pot' + (sg.carryIn ? ' (' + $(sg.carryIn) + ' carried in)' : '');
     return '<div class="six-seg cur' + (sg.thru ? ' live' : '') + (open ? ' open' : '') + '" id="' + id + '">' + hdr(pill) +
       '<div class="six-body"><div class="six-rows">' + rows + '</div>' + hero + '</div><div class="six-st">' + st + '</div>' +
@@ -2290,19 +2296,23 @@ function sixHtml(d, sx) {
     sx.order.forEach(function (p) { low[p] = (lw.indexOf(p) >= 0 ? lowAmt * n / lw.length : 0) - lowAmt; });
     if (!lw.length) lowOn = false;
   }
-  var rows = sx.order.map(function (p) { var six = (sx.won[p] || 0) - sx.amt * sx.settled; return { p: p, six: six, low: lowOn ? low[p] : 0, tot: six + (lowOn ? low[p] : 0) }; });
+  // Dec 28 (666 bot round): the night's other bets (low putts) count in "Tonight's money" too, so its total is the one in Settle up
+  var oth = sx.done && window.nightRows ? nightRows(d).games.filter(function (g) { return g.k !== 'six-six-six' && g.k !== 'low net'; }) : [];
+  var othOn = oth.length > 0, othLab = oth.every(function (g) { return / putts$/.test(g.k); }) ? 'Putts' : 'Other';
+  var othOf = function (p) { return oth.reduce(function (a, g) { return a + (g.net[p] || 0); }, 0); };
+  var rows = sx.order.map(function (p) { var six = (sx.won[p] || 0) - sx.amt * sx.settled, lo = lowOn ? low[p] : 0, ot = othOf(p); return { p: p, six: six, low: lo, oth: ot, tot: six + lo + ot }; });
   rows.sort(function (a, b) { return b.tot - a.tot; });
   var sg$ = function (v) { return (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + $(Math.abs(v)); };
   var cls = function (v) { return v > 0.004 ? ' class="w"' : v < -0.004 ? ' class="l"' : ''; };
-  var title = sx.done ? (lowOn ? 'Tonight’s money' : 'Payouts') : 'Money so far';
-  var note = sx.done ? 'Net of buy-ins: each man put in ' + $(sx.paid) + ' on the sixes ($' + sx.amt + ' a six)' + (lowOn ? ' and ' + $(lowAmt) + ' on low net.' : '.')
+  var title = sx.done ? (lowOn || othOn ? 'Tonight’s money' : 'Payouts') : 'Money so far';
+  var note = sx.done ? 'Net of buy-ins: each man put in ' + $(sx.paid) + ' on the sixes ($' + sx.amt + ' a six)' + (lowOn ? (othOn ? ', ' : ' and ') + $(lowAmt) + ' on low net' : '') + (othOn ? ' and ' + $(oth.reduce(function (a, g) { return a + (g.paid[sx.order[0]] || 0); }, 0)) + ' on ' + (othLab === 'Putts' ? 'putts' : 'the other bets') : '') + '.'
     : (sx.riding ? '<b>' + $(sx.riding) + ' riding</b> on holes ' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { from: '' }).from + '–' + (sx.segs.filter(function (sg) { return !sg.done; })[0] || { to: '' }).to + '. ' : '') +
       (sx.settled ? 'Counts the ' + (sx.settled === 1 ? 'six' : sx.settled + ' sixes') + ' paid out so far.' : 'Nothing paid out yet.');
   return board + '<div class="card six six-pay"><div class="six-h"><span>' + title + '</span><small>' + (sx.done ? 'All 3 sixes' : sx.settled + ' of 3 sixes paid') + '</small></div>' +
-    '<table class="six-mt"><tr><th></th><th>W–L' + (sx.segs.some(function (sg) { return sg.done && sg.res !== 'win'; }) ? '–T' : '') + '</th><th>Sixes</th>' + (lowOn ? '<th>Low net</th><th>Total</th>' : '') + '</tr>' +
+    '<table class="six-mt"><tr><th></th><th>W–L' + (sx.segs.some(function (sg) { return sg.done && sg.res !== 'win'; }) ? '–T' : '') + '</th><th>Sixes</th>' + (lowOn ? '<th>Low net</th>' : '') + (othOn ? '<th>' + othLab + '</th>' : '') + (lowOn || othOn ? '<th>Total</th>' : '') + '</tr>' +
     rows.map(function (r) {
       return '<tr><td>' + (r.p === meN ? '<span class="me">' + esc(r.p) + '</span>' : esc(r.p)) + '</td><td class="rec">' + rec(r.p) + '</td><td' + cls(r.six) + '>' + sg$(r.six) + '</td>' +
-        (lowOn ? '<td' + cls(r.low) + '>' + sg$(r.low) + '</td><td' + cls(r.tot) + '><b>' + sg$(r.tot) + '</b></td>' : '') + '</tr>';
+        (lowOn ? '<td' + cls(r.low) + '>' + sg$(r.low) + '</td>' : '') + (othOn ? '<td' + cls(r.oth) + '>' + sg$(r.oth) + '</td>' : '') + (lowOn || othOn ? '<td' + cls(r.tot) + '><b>' + sg$(r.tot) + '</b></td>' : '') + '</tr>';
     }).join('') + '</table><div class="six-st">' + note + '</div></div>';
 }
 // Dec 5 (Ty): ASS board (ass.js): Alt shot › Scramble › Shamble progress, the Points card (opens with what's up on the
@@ -2477,8 +2487,9 @@ function renderTeams(d) {
     html = '<div class="card tlb">' + o.list.map(function (t) {
       var r = o.rank[t.name], open = !!teamOpen[t.name]; if (open) anyOpen = true;
       var th = tThru(t), h = tHcp(t), g = r && th ? tdGapText(r) : '';
-      var right = th ? '<span class="score" data-fx="t|' + esc(t.name) + '">' + scoreOf(t) + '</span><small>' + (td.run ? esc(td.run.label) : 'thru ' + th) + '</small>'
-        : '<small>Not started</small>';
+      var fv = fair && /Vegas|Daytona/.test(td.game) && t.eligible ? fair.val[t.name] : undefined;   // Dec 28: 238 'leading' 226 reads wrong (lowest wins), so these show the number the place goes by
+      var right = th ? '<span class="score" data-fx="t|' + esc(t.name) + '">' + (fv !== undefined ? esc(String(fv)) : scoreOf(t)) + '</span><small>' + (td.run ? esc(td.run.label) : fv !== undefined ? 'after ' + fair.n : 'thru ' + th) + '</small>'
+        : '<small>' + ((t.players || []).some(function (p) { return (p.scores || []).some(function (x) { return tdNum(x) !== null; }); }) ? 'Waiting for the ghost' : 'Not started') + '</small>';
       return '<div class="tlb-row tap' + (r && r.place === 1 && th ? ' first' : '') + (open ? ' open' : '') + '" data-team="' + esc(t.name) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         '<span class="tlb-pl">' + (r && th ? esc(tdPlaceText(r).replace(/(st|nd|rd|th)$/, '')) : '<i></i>') + '</span>' +
         '<span class="tlb-mid"><b>' + nmList(t) + '</b><small>' + esc(teamName(t)) + (hcTxt(t) ? ' · ' + esc(hcTxt(t)) : '') + (g ? ' · ' + esc(g === 'tied' ? (tw ? 'tied' : 'tied for the lead') : /^by /.test(g) ? (tw ? 'won ' : part ? 'ahead ' : 'leads ') + g : g) : '') + '</small>' + mbLine(t) + '</span>' +
@@ -3286,7 +3297,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=298"></script>
+<script src="tonight.js?v=303"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>
