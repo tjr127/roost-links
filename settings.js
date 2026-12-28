@@ -117,6 +117,9 @@
     }
     if (a) html += '<div class="st-card st-acct"><p class="st-note">Signed in as <b>' + e(a.name) + '</b>' + (a.admin ? ' (can edit all scores)' : '') + '</p><button type="button" class="st-out-btn" data-st="signout">Sign out</button></div>';
     if (msg.text) html += '<div class="st-msg' + (msg.err ? ' err' : '') + '">' + e(msg.text) + '</div>';
+    // Dec 28: which version this phone is running (the rl-version line in index.html; the TEST build puts TEST in front).
+    var ver = document.querySelector('meta[name="rl-version"]');
+    if (ver) html += '<div class="st-ver">' + e(ver.content) + '</div>';
     html += '</div>';
     ov.innerHTML = html;
   }
