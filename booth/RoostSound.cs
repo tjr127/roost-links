@@ -22,11 +22,12 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 public static class RoostSound {
   public static bool Fake = false;            // cloud tests only: a steady tone instead of the PC's sound
   public static string Error = "";
-  const int Ring = 1 << 18, Pad = 80, Piece = 200, Back = 300, Idle = 5000, Most = 12;   // samples kept (5 s); the rest in ms, and how many may wait at once
+  const int Ring = 1 << 18, Pad = 150, Piece = 200, Back = 300, Idle = 5000, Most = 12;   // samples kept (5 s); the rest in ms, and how many may wait at once
   static readonly short[] buf = new short[Ring];
   static long pos = 0; static int rate = 48000, chans = 2; static volatile bool on; static Thread th; static string log = "", said = "";
-  static object en, dev; static RsIClient cl; static RsICap cap; static float[] tmp = new float[0];
-  static readonly Stopwatch sw = Stopwatch.StartNew(); static long t0 = 0, p0 = 0, firstPos = 0, fakeN = 0; static bool isOpen = false;   // t0/p0: the last moment sound came in, and the sample number then
+  static object en, dev; static RsIClient cl; static RsICap cap; static float[] tmp = new float[0]; static short[] got = new short[4800]; static int gotN = 0;
+  static readonly Stopwatch sw = Stopwatch.StartNew(); static long t0 = 0, p0 = 0, firstPos = 0, fakeN = 0; static bool isOpen = false;   // the clock: sample p0 belongs to moment t0
+  static long dataAt = 0, packets = 0, padded = 0, dropped = 0, quietest = 0; static bool filled = false;
   class Ask { public HttpListenerContext c; public long from, till; }
 
   public static void Start(string prefix, string logFile) {
@@ -49,7 +50,7 @@ public static class RoostSound {
       } finally { Marshal.FreeCoTaskMem(f); }
       Guid g2 = new Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"); Ck(cl.GetService(ref g2, out o), "service"); cap = (RsICap)o; Ck(cl.Start(), "start");
     }
-    t0 = sw.ElapsedMilliseconds; p0 = firstPos = pos; fakeN = 0; isOpen = true;
+    t0 = dataAt = sw.ElapsedMilliseconds; p0 = firstPos = pos; packets = padded = dropped = quietest = 0; filled = false; fakeN = 0; isOpen = true;
   }
   static void Close() {
     try { if (cl != null) cl.Stop(); } catch { }
@@ -58,7 +59,7 @@ public static class RoostSound {
   }
   static void Put(short s) { buf[(int)(pos & (Ring - 1))] = s; pos++; }
   static void Drain() {
-    long now = sw.ElapsedMilliseconds; bool any = false;
+    long now = sw.ElapsedMilliseconds; gotN = 0;
     if (Fake) { long want = (now - t0) * rate / 1000; for (; fakeN < want; fakeN++) Put((short)(4500 * Math.Sin(2 * Math.PI * 440 * pos / rate))); return; }
     while (true) {
       uint n; Ck(cap.GetNextPacketSize(out n), "packet"); if (n == 0) break;
@@ -66,11 +67,23 @@ public static class RoostSound {
       int len = (int)fr * chans; if (tmp.Length < len) tmp = new float[len];
       bool quiet = (fl & 2) != 0; if (!quiet) Marshal.Copy(p, tmp, 0, len);
       Ck(cap.ReleaseBuffer(fr), "release");
-      for (int i = 0; i < fr; i++) { float x = quiet ? 0 : (chans > 1 ? (tmp[i * chans] + tmp[i * chans + 1]) / 2 : tmp[i]); Put((short)Math.Max(-32768, Math.Min(32767, x * 32767))); }
-      any = true;
+      for (int i = 0; i < fr; i++) { float x = quiet ? 0 : (chans > 1 ? (tmp[i * chans] + tmp[i * chans + 1]) / 2 : tmp[i]); if (gotN == got.Length) Array.Resize(ref got, gotN * 2); got[gotN++] = (short)Math.Max(-32768, Math.Min(32767, x * 32767)); }
+      packets++;
     }
-    // Windows sends nothing at all while nothing plays: fill in the silence by the clock, so the page's sound keeps running
-    if (any) { t0 = now; p0 = pos; } else if (now - t0 > Pad) { long want = p0 + (now - t0) * rate / 1000; while (pos < want) Put(0); }
+    Feed(got, gotN, now);
+  }
+  // Puts what came in after what is there, by the clock. Windows sends nothing at all while nothing plays: that silence is filled in, so the page's sound keeps
+  // running, and what then comes in late for a moment already filled is left out.
+  // (On the 3090 Voicemeeter keeps sending, also when it is quiet: nothing was filled in or left out there, Dec 27.)
+  static void Feed(short[] d, int n, long now) {
+    long want = p0 + (now - t0) * rate / 1000;
+    if (n == 0) { if (now - dataAt > Pad && want > pos) { padded += want - pos; filled = true; while (pos < want) Put(0); } return; }
+    if (now - dataAt > quietest) quietest = now - dataAt;
+    dataAt = now; int skip = 0; long ahead = pos + n - want;
+    if (filled && ahead > rate / 50) { skip = (int)Math.Min(n, ahead); dropped += skip; }
+    if (skip < n) filled = false;
+    for (int i = skip; i < n; i++) Put(d[i]);
+    if (skip == 0) p0 += (pos - want) / 64;   // follow the sound card's own clock, slowly
   }
 
   static readonly Regex home = new Regex(@"^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|[\w-]+(\.local)?)(:\d+)?$");   // the panel's rule: home network only
@@ -105,7 +118,7 @@ public static class RoostSound {
           try { Open(); said = ""; Say("a page has its sound on, " + rate + " Hz"); } catch (Exception e) { Close(); tryAt = now + 2000; if (said != e.Message) { said = e.Message; Say("can't listen: " + e.Message); } }
         }
         if (isOpen) {
-          if (now - asked > Idle) { Close(); Say("nobody is listening: let go"); }
+          if (now - asked > Idle) { Close(); Say(string.Format("nobody is listening: let go ({0} packets, filled in {1} ms, left out {2} ms, longest wait {3} ms)", packets, padded * 1000 / rate, dropped * 1000 / rate, quietest)); }
           // the main output was changed or unplugged: open the new one on the next turn
           else try { Drain(); } catch (Exception e) { Say("lost: " + e.Message); Close(); tryAt = now + 500; }
         }
