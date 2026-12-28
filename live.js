@@ -140,7 +140,7 @@
   function liveVegas(d, by) {
     var td = d.teamDetail;
     if (!td || !GAMES[td.game] || !td.holes || !td.teams || !td.teams.length) return;
-    var game = String(td.game), net = String(td.scoring) === 'Net', min = Number(td.minPlayers) || 1;
+    var game = String(td.game), net = String(td.scoring) !== 'Stableford', min = Number(td.minPlayers) || 1;
     var holes = td.holes, nH = holes.length, nT = td.teams.length;
     var num = function (s) { return s === '' || s === null || s === undefined || isNaN(Number(s)) ? null : Number(s); };
     var val = function (r) {

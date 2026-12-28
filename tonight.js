@@ -202,6 +202,11 @@
     return tile('team', 'With ' + e(mate), hf(r.pts[t]) + (r.pts[t] === 1 ? ' pt' : ' pts') + (r.thru ? dif > 0 ? ' · up ' + hf(dif) : dif < 0 ? ' · down ' + hf(-dif) : ' · level' : ''), e(r.cur.name) + ' · hole ' + r.next + ' is worth ' + r.worth, dif > 0 ? 'win' : '');
   }
   // Dec 23: your head-to-heads: one match = where it stands; more than one = how many you're up in, down in and level.
+  // Dec 28: "plus your $5 matches" didn't say how many: "your 3 matches at $5".
+  function betsMine(d, y) {
+    var r = window.h2hBets && y ? h2hBets(d) : null, n = r ? r.list.filter(function (m) { return m.a === y || m.b === y; }).length : 0, a = money(nightCfg(d).h2h.amt);
+    return n > 1 ? 'your ' + n + ' matches at ' + a : 'your ' + a + ' match' + (n ? '' : 'es');
+  }
   function betsTile(d, y, done) {
     var r = window.h2hBets && y ? h2hBets(d) : null; if (!r) return '';
     var L = r.list.filter(function (m) { return m.a === y || m.b === y; }); if (!L.length) return '';
@@ -424,7 +429,7 @@
         var bt0 = betsTile(d, y, done); if (bt0) out.push(bt0);
         var cntB = function (k) { return window.betsCount && nightCfg(d) ? betsCount(nightCfg(d), k) : 1; };
         var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : cntB('team')), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length * cntB('low'), pS = (potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) * (d.cards || []).length;
-        if (bt0 && done) {} else if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), money((pT + pL + pS) / ((d.cards || []).length || 1)) + ' a man: ' + [pT ? (sixOn(d) ? 'sixes ' + money(potOf(d, 'team') * 3) : 'team ' + money(potOf(d, 'team') * cntB('team'))) : '', pL ? 'low net ' + money(potOf(d, 'low') * cntB('low')) : '', pS ? 'putts ' + money(potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) : ''].filter(Boolean).join(', ') + (bt0 && Number(((nightCfg(d) || {}).h2h || {}).amt) ? ' · plus your ' + money(nightCfg(d).h2h.amt) + ' matches' : ''), ''));   // Dec 27: say the matches come on top
+        if (bt0 && done) {} else if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), money((pT + pL + pS) / ((d.cards || []).length || 1)) + ' a man: ' + [pT ? (sixOn(d) ? 'sixes ' + money(potOf(d, 'team') * 3) : 'team ' + money(potOf(d, 'team') * cntB('team'))) : '', pL ? 'low net ' + money(potOf(d, 'low') * cntB('low')) : '', pS ? 'putts ' + money(potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) : ''].filter(Boolean).join(', ') + (bt0 && Number(((nightCfg(d) || {}).h2h || {}).amt) ? ' · plus ' + betsMine(d, y) : ''), ''));   // Dec 27: say the matches come on top
         else if (!bt0 && ['team', 'low', 'lputt', 'hputt'].some(function (k) { return funOf(d, k); })) out.push(tile('team', 'Playing for', 'Just for fun', 'No money tonight'));
         else if (!bt0) out.push(tile('match', 'Your match', 'Casual round', ''));
       } else out.push(tile('match', 'Your match', 'No match tonight', ''));
@@ -436,6 +441,7 @@
           var gt = fr && num(fr.gross) !== null ? num(fr.gross) : q.sg, nt = fr && num(fr.net) !== null ? num(fr.net) : null;
           var nd = (d.posted || fin) && nt !== null ? nt - q.pg : (q.nn ? q.sn - q.pn : null);
           if ((nightCfg(d) || {}).fmt === 'ass' || (nightCfg(d) || {}).fmt === 'mix') nd = null;   // Dec 5: ASS nets are worked out per six (ass.js), not the sheet's
+          if (window.grossNight && grossNight(d)) nd = null;   // Dec 28: no strokes, so net says the same thing twice
           var big = tpHtml(gt - q.pg, gt, fin) + ' <span class="tn-u">gross</span>' + (nd !== null ? ' · ' + tpHtml(nd, nt !== null ? nt : q.sn, fin) + ' <span class="tn-u">net</span>' : '');
           scoreT = tile('score', oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team score' : 'Your score', big, fin ? 'Finished' : q.played ? 'Thru ' + q.played : 'Not started');
         }
@@ -443,7 +449,7 @@
       var c = T && T.confirmed, grp = c ? ((c.early || []).indexOf(y) >= 0 ? 'Early' : (c.late || []).indexOf(y) >= 0 ? 'Late' : '') : '';
       var card = (d.cards || []).filter(function (x) { return x.name === y; })[0], tees = card && card.tees ? e(card.tees) + ' tees' : '';
       if (grp) teeT = tile('tee', 'Tee time', grp + ' · ' + e((T.times || {})[grp] || ''), tees);
-      else if (tees) teeT = tile('tee', 'Tees', tees, card.hcp !== undefined && card.hcp !== '' ? (oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team handicap ' : 'Course handicap ') + e(card.hcp) : '');
+      else if (tees) teeT = tile('tee', 'Tees', tees, window.grossNight && grossNight(d) ? 'No strokes tonight' : card.hcp !== undefined && card.hcp !== '' ? (oneBallFmt((nightCfg(d) || {}).fmt) ? 'Team handicap ' : 'Course handicap ') + e(card.hcp) : '');
     }
     var td = d.teamDetail, teams = (td && td.teams) || [];
     var sx = window.sixCalc ? sixCalc(d) : null, ar = window.assCalc ? assCalc(d) : null, spB = window.spanBets ? spanBets(d) : {}, mxB = window.mixNight ? mixNight(d) : null;

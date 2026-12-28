@@ -74,7 +74,7 @@
         if (gho) others.forEach(function (p) { pay(p, -s.lead * part * 100); }); else pay(b, -s.cents);
       });
       return { a: a, b: b, ghost: gho, part: part, others: others.length, rows: rows, spans: spans, done: spans.every(function (s) { return s.done; }),
-        strokes: gho ? 'Both use their own strokes' : mp ? (dif ? hi + ' gets ' + Math.abs(dif) : 'No strokes') : 'Full strokes for both', to: hi, n: Math.abs(dif) };
+        strokes: gho ? 'Both use their own strokes' : mp ? (dif ? hi + ' gets ' + Math.abs(dif) : 'No strokes') : gross ? 'No strokes' : 'Full strokes for both', to: hi, n: Math.abs(dif) };
     });
     return { cfg: h, mp: mp, amt: amt, men: men, list: list, money: money, won: won, lost: lost, done: list.every(function (m) { return m.done; }), risk: risk({ over: h.over, who: h.who, amt: amt }, men.length, is18) };
   }
@@ -293,7 +293,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   // Tap a card for the holes (and, against the ghost, who puts in what).
   function spanBox(m, s, y, fun) {
     var mine = y && (m.a === y || m.b === y), side = m.a === y ? 1 : -1, L = s.lead > 0 ? m.a : m.ghost ? 'The ghost' : m.b, won = s.lead * side > 0, big, sub, c = '';
-    var pts = /to/.test(s.score) ? s.score.split(' to ').map(Number) : null; if (pts) { if (mine ? side < 0 : pts[1] > pts[0]) pts.reverse(); pts = pts.join('–'); }
+    var pts = /to/.test(s.score) ? s.score.split(' to ').map(Number) : null; if (pts) { if (mine ? side < 0 : pts[1] > pts[0]) pts.reverse(); pts = pts.join('–') + ' pts'; }
     if (mine && s.lead) c = won ? 'up' : 'dn';
     if (!s.thru) { big = 'To play'; sub = fun ? '' : m.ghost ? '' : 'for ' + usd(m.amt * 100); }
     else if (!s.lead) { big = pts || (s.done ? 'Tied' : 'Even'); sub = s.done ? (pts ? 'Tied' : fun ? '' : '$0') : s.left + ' to play'; }

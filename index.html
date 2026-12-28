@@ -232,14 +232,14 @@
 <link rel="stylesheet" href="app.css?v=261">
 <link rel="stylesheet" href="theme.css?v=299">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<script src="live.js?v=277"></script>
+<script src="live.js?v=304"></script>
 <script src="six.js?v=302"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=301"></script>
+<script src="bets.js?v=304"></script>
 <script src="duo.js?v=291"></script>
 <script src="night.js?v=299"></script>
 <script src="app.js?v=263"></script>
-<script src="rules.js?v=249"></script>
+<script src="rules.js?v=304"></script>
 </head>
 <body>
 <header>
@@ -2134,7 +2134,7 @@ function tdOrder(td) {
 // Nov 24: Net team games show the team total to par. Each counted hole adds par once (Min, Max, Alt, Avg) or once per
 // player (Sum). Vegas numbers and Stableford points aren't strokes, so they stay as they are.
 function teamTp(td, t) {
-  if (!td || !/net/i.test(td.scoring || '') || !t || !t.eligible) return null;
+  if (!td || !/net|gross/i.test(td.scoring || '') || !t || !t.eligible) return null;
   var k = { 'Min': 1, 'Max': 1, 'Alt-Min-Max': 1, 'Min-Max': 1, 'Avg': 1, 'Sum': (t.players || []).length }[td.game];   // Dec 4 (Ty): Money Ball shows its raw total, not to par
   if (!k) return null;
   var par = 0, any = false, all = true;
@@ -2625,7 +2625,7 @@ function teamDetailHtml(td, t, o, thru, inline) {
     var s = 0, any = false;
     var pp = 0, all = true;
     hs.forEach(function (x) { var v = tdNum(p.scores[x.i]), hp = tdNum(x.h.par); if (v !== null) { s += v; any = true; if (hp !== null) pp += hp; } else all = false; });
-    var netTp = /net/i.test(td.scoring || '');
+    var netTp = /net|gross/i.test(td.scoring || '');
     return '<td class="n">' + (any ? (netTp ? tpHtml(s - pp, tdFmt(s), all) : tdFmt(s)) : '') + '</td>';
   }).join('');
   // Dec 4 (Ty): on a Scramble every partner's cells are the team's score, so show one team column instead:
@@ -2667,7 +2667,8 @@ function renderField() {
     list = list.map(function (x) { if (num(x.gross) !== null || gsum[x.player] === undefined) return x; var y = cp(x); y.gross = String(gsum[x.player]); return y; });
     list = tpField(list, data && data.cards, !!(data && data.posted));
     var sel = document.getElementById('fieldsort');
-    var by = sel.value || 'net';
+    var by = sel.value || 'net', oneCol = grossNight(data);   // Dec 28: no strokes tonight, so net = gross: one column
+    if (oneCol && by === 'net') by = 'gross';
     // Nov 24: BBB column sorts too (high to low); falls back to net when BBB is off.
     if (by === 'bbb') { var bp = window.bbbOn && bbbOn() && window.bbbState ? bbbState().pts : null; if (!bp) by = 'net'; else list = list.map(function (x) { var y = cp(x); y.bbb = bp[x.player] ? String(bp[x.player].t) : ''; return y; }); }
     // Gross and Net sort by score to par (fair while rounds are in progress); same order as totals once everyone is done.
@@ -2723,13 +2724,13 @@ function renderField() {
     }
     var pos = posOf(rows, function (r) { return r.x; });
     document.getElementById('fieldcard').innerHTML = list.length ?
-      '<table class="fld"><colgroup><col class="c-p"><col><col class="c-m c-w"><col class="c-m c-w"><col class="c-m"><col class="c-m"></colgroup><tr><th>#</th><th>Player</th>' + th('gross', 'Gross') + th('net', 'Net') + th('pts', 'STBF') + th('putts', 'Putts') + '</tr>' +
+      '<table class="fld"><colgroup><col class="c-p"><col><col class="c-m c-w">' + (oneCol ? '' : '<col class="c-m c-w">') + '<col class="c-m"><col class="c-m"></colgroup><tr><th>#</th><th>Player</th>' + th('gross', 'Gross') + (oneCol ? '' : th('net', 'Net')) + th('pts', 'STBF') + th('putts', 'Putts') + '</tr>' +
       rows.map(function (r, i) {
         var x = r.x, t = num(x.thru), st = t === null ? '' : (holesF && t >= holesF ? 'Finished' : t ? 'Thru ' + t : 'Not started');
         function fx(k) { return ' data-fx="f|' + esc(x.player) + '|' + k + '"'; }
         return '<tr data-fxrow="' + esc(x.player) + '" data-fcard="' + esc(x.player) + '"' + (fldIsOpen('', x.player) ? ' class="open"' : '') + '><td class="fld-p">' + pos[i] + '</td><td class="fld-n">' + fldName('', x.player, nm(x.player) + mwin(lpaid && lpaid[x.player])) + (st ? '<small data-fxstate="fin2|' + esc(x.player) + '" data-v="' + (st === 'Finished' ? 1 : 0) + '">' + st + '</small>' : '') + '</td><td class="n' + (by === 'gross' ? ' b' : '') + '"' + fx('gross') + '>' + bv(x, 'gross', bestGross) +
-          '</td><td class="n' + (by === 'net' ? ' b' : '') + '"' + fx('net') + '>' + bv(x, 'net', bestNet) +
-          '</td><td class="n' + (by === 'pts' ? ' b' : '') + '"' + fx('pts') + '>' + bv(x, 'pts', bestPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '"' + fx('putts') + '>' + (win[x.player] && !lpaid ? '<span class="putw' + (doneF.length < list.length ? ' sofar' : '') + '" title="Putting challenge leader">' + esc(x.putts) + '</span>' : esc(x.putts)) + '</td></tr>' + fldDrawer('', x.player, 6);
+          (oneCol ? '' : '</td><td class="n' + (by === 'net' ? ' b' : '') + '"' + fx('net') + '>' + bv(x, 'net', bestNet)) +
+          '</td><td class="n' + (by === 'pts' ? ' b' : '') + '"' + fx('pts') + '>' + bv(x, 'pts', bestPts) + '</td><td class="n' + (by === 'putts' ? ' b' : '') + '"' + fx('putts') + '>' + (win[x.player] && !lpaid ? '<span class="putw' + (doneF.length < list.length ? ' sofar' : '') + '" title="Putting challenge leader">' + esc(x.putts) + '</span>' : esc(x.putts)) + '</td></tr>' + fldDrawer('', x.player, oneCol ? 5 : 6);
       }).join('') + '</table><div class="tleg">Tap a player for the full scorecard.</div>' : '<div class="empty">No scores yet</div>';
     if (window.bbbAfterField) bbbAfterField();   // Nov 24: Bingo Bango Bongo card + column (bbb.js)
   }
@@ -3007,8 +3008,21 @@ function renderField() {
   }
   window.h2hNow = h2hNow;
 
+  // Dec 28 (gross casual nights): the sheet only knows Net and Stableford, so a no-strokes night came through as "Net Vegas"
+  // with "net scores" in the rules. Same numbers, right word.
+  function grossNight(d) { return !!(d && d.roundType === 'Casual' && d.night && d.night.hcp === 'gross'); }
+  window.grossNight = grossNight;
+  function grossSay(d) {
+    if (!grossNight(d)) return d;
+    [d.teamGame, d.teamDetail].forEach(function (g) {
+      if (!g) return;
+      if (g.scoring === 'Net') g.scoring = 'Gross';
+      if (typeof g.desc === 'string') g.desc = g.desc.replace(/\bnet (?=scores?\b)/g, '');
+    });
+    return d;
+  }
   function render(d) {
-    d = ghostMark(postedFix(d));
+    d = grossSay(ghostMark(postedFix(d)));
     // Dec 6: older team-game alerts say "1 skins"; show "1 skin".
     if (d && d.news) Object.keys(d.news).forEach(function (k) { (Array.isArray(d.news[k]) ? d.news[k] : []).forEach(function (m) { if (m && typeof m.body === 'string') m.body = m.body.replace(/\b1 skins\b/g, '1 skin'); }); });
     applyEswPins_(d);
@@ -3297,7 +3311,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=303"></script>
+<script src="tonight.js?v=304"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>

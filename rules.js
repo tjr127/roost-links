@@ -131,6 +131,9 @@
       (counted && counted !== 'Total' ? '<li>Tonight only <b>' + e(counted.toLowerCase()) + '</b> count (teams get reshuffled every 6 holes).</li>' : '') +
       '<li>Handicap strokes come from each player\'s course handicap for tonight\'s nine, same as the match play.</li>' +
       '</ul>';
+    // Dec 28: a gross casual night: no strokes, so no net and no handicap line.
+    if (scoring === 'Gross') html = html.replace(SCORING.Net, 'Each player\'s number on a hole is his <b>gross score</b>: no handicap strokes tonight.')
+      .replace(/<li>Handicap strokes come[^]*?<\/li>/, '').replace(/ Best played Net\./, '').replace(/\bNet (?=\d)/g, 'Scores of ').replace(/\bnet /g, '');
     return html;
   };
 })();
