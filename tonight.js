@@ -73,7 +73,7 @@
     var cardOf = function (nm) { return (d.cards || []).filter(function (c) { return c.name === nm; })[0]; };
     var units = [];
     var thruOf = function (c) { return c && window.tpCard ? tpCard(c).played : 0; };
-    if (cfg && oneBallFmt(cfg.fmt)) (cfg.teams || []).forEach(function (tm) { if (tm.length) units.push({ who: tm, label: tm.join(' & '), v: num(fieldOf(d, tm[0]).putts), fin: cardFin(cardOf(tm[0])) || !!d.posted, thru: thruOf(cardOf(tm[0])) }); });
+    if (cfg && oneBallFmt(cfg.fmt)) (cfg.teams || []).forEach(function (tm) { if (tm.length) units.push({ who: tm, label: triFirst(tm, d) ? teamName(tm, d) : tm.join(' & '), v: num(fieldOf(d, tm[0]).putts), fin: cardFin(cardOf(tm[0])) || !!d.posted, thru: thruOf(cardOf(tm[0])) }); });
     else (d.cards || []).forEach(function (c) { units.push({ who: [c.name], label: c.name, v: num(fieldOf(d, c.name).putts), fin: cardFin(c) || !!d.posted, thru: thruOf(c) }); });
     var done = units.filter(function (u) { return u.fin && u.v !== null; });
     var best = done.length ? (hi ? Math.max : Math.min).apply(null, done.map(function (u) { return u.v; })) : null;
@@ -320,11 +320,11 @@
     if (window.spanBets && spanBets(d).team) return null;   // Dec 27: a bet on part of the round isn't won over all 18; its own card says who won
     var tr = teamResult(d); if (!tr || !tr.winners.length) return null;
     var rk = tdOrder(d.teamDetail).rank[tr.winners[0].name], amt = potOf(d, 'team'), sk = /^Team Skins/.test(d.teamDetail.game), pt = d.teamDetail.game === 'Low Ball/Low Total';
-    return { names: tr.winners.map(teamNames).join(' / '), split: tr.winners.length > 1,
+    return { names: tr.winners.map(function (t) { return teamNames(t, d); }).join(' / '), split: tr.winners.length > 1,
       by: tr.how && tr.winners.length === 1 ? 'on the ' + tr.how + ' tiebreak' : tr.winners.length === 1 && rk && rk.lead ? 'by ' + tdPts(rk.lead) + (sk ? ' skin' : pt ? ' point' : '') + ((sk || pt) && Number(rk.lead) !== 1 ? 's' : '') : '',
       up: amt > 0 ? (tr.even ? upBy(tr.share - amt) + ' each' : 'splitting ' + money(tr.pot)) : '' };
   };
-  function teamNames(t) { return (t.players || []).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; }).join(' & '); }
+  function teamNames(t, d) { return triFirst(t, d) ? teamName(t, d) : (t.players || []).map(function (p) { return (p.ghost ? '\ud83d\udc7b ' : '') + p.name; }).join(' & '); }
 
   // Season tile (Nov 24): your place and points in the regular-season standings (d.standings), gap to the leader / next.
   function seasonTile(d, y) {
@@ -473,7 +473,7 @@
             var lostTb = r && r.place === 1 && tr.how;
             out.push(tile('team', 'Team game', lostTb ? 'T1 · lost tiebreak' : (r ? e(tdPlaceText(r)) : '–') + ' of ' + teams.length,
               gs ? 'But you won ' + money(gs) + ' as the \ud83d\udc7b ghost for ' + e(teamNames(tr.winners.filter(function (t) { return (t.players || []).some(function (p) { return p.ghost; }); })[0])) :
-              tr.winners.map(function (t) { return e(teamNames(t)); }).join(' / ') + (tr.even ? ' won, ' + upBy(tr.share - potOf(d, 'team')) + ' each' : ' split ' + money(tr.pot)) + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), gs ? 'win' : lostTb ? 'loss' : ''));
+              tr.winners.map(function (t) { return e(teamNames(t, d)); }).join(' / ') + (tr.even ? ' won, ' + upBy(tr.share - potOf(d, 'team')) + ' each' : ' split ' + money(tr.pot)) + (tr.how ? ' (' + tr.how + ' tiebreak)' : ''), gs ? 'win' : lostTb ? 'loss' : ''));
           }
         } else if (!done && window.tdSkinsState && tdSkinsState(td) && tdSkinsState(td).next) {
           // Dec 4 (Ty): Team Skins during the round: the hole being decided and what it's worth, then your team's skins.

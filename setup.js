@@ -370,7 +370,7 @@
     return '<div class="su-bal ' + (!ok ? 'bad' : gap === 0 || c.gross ? 'good' : 'warn') + '">' + e(bal) + '</div>' +
       c.split.map(function (sz, t) {
         var ps = c.names.filter(function (x) { return a[x] === t; });
-        return '<div class="card su-team' + (ok ? '' : ' bad') + '"><div class="su-th"><b>Team ' + (t + 1) + '</b><span>' + (c.gross ? '' : c.fmt === 'ass' ? assHcLine(ps) : 'Hcp ' + teamHc(ps, c)) + '</span></div>' +
+        return '<div class="card su-team' + (ok ? '' : ' bad') + '"><div class="su-th"><b>Team ' + (c.fmt === 'tri' && ps[0] ? e(ps[0]) : t + 1) + '</b><span>' + (c.gross ? '' : c.fmt === 'ass' ? assHcLine(ps) : 'Hcp ' + teamHc(ps, c)) + '</span></div>' +
           ps.map(function (x) { var p = x === GH ? '?' : c.fmt === 'ass' ? cardCh(x) : oneBallFmt(c.fmt) ? chOf(x) : play(x, c); return '<button type="button" class="su-pl" data-su="move:' + e(x) + '" aria-label="Move ' + e(x) + ' to Team ' + ((t + 1) % c.split.length + 1) + '"><b>' + (x === GH ? '\ud83d\udc7b Ghost' : e(x)) + '</b><span>' + (c.gross ? '' : p === null ? '–' : p) + '</span><i aria-hidden="true">⇄</i></button>'; }).join('') +
           (ps.length ? '' : '<div class="su-fine">Nobody yet</div>') + '</div>';
       }).join('') +

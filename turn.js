@@ -8,6 +8,7 @@
   var URL_ = 'https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/turns/tap';
   var L = null, timer = null, seq = 0, busy = 0, err = '', loadErr = '', sheet = '', undo = null, peekAt = 0, sentG = '';
   function e(s) { return esc(s); }
+  function nm(n) { return n ? teamName(n) : n; }   // Triples: GSPro's "Team1" shows as "Team KOB" (index.html); what's sent back stays Team1
   function vis(id) { var s = document.getElementById(id); return !!s && !s.classList.contains('hide'); }
   function shown() { return (vis('adminorder') || vis('admintv')) && !document.hidden; }
   function user() { var a = window.RL && RL.user(); return a && a.admin ? a : null; }
@@ -45,7 +46,7 @@
     var last = L.prev === null ? '' : r.prev === null ? (r.remote ? 'No score for ' + L.prev + ' yet' : 'No score for ' + L.prev) : 'Net ' + r.prev + ' on ' + L.prev;
     var sub = r.state === 'done' ? (r.net === null ? 'Done, no score yet' : 'Net ' + r.net + ' on ' + L.hole) : last || (i === 0 ? 'First off' : '');
     var tag = { hitting: 'Hitting', next: 'Up next', done: 'Done' }[r.state] || '';
-    var inner = '<span class="to-n">' + (i + 1) + '</span><span class="to-t"><b>' + e(r.name) + '</b>' + (r.men && r.state !== 'done' ? '<small>' + e(r.men[0]) + ' tees off, then ' + e(r.men.slice(1).join(', ')) + '</small>' : '') + (sub ? '<small>' + e(sub) + '</small>' : '') + '</span>' + (tag ? '<span class="to-tag">' + tag + '</span>' : '');
+    var inner = '<span class="to-n">' + (i + 1) + '</span><span class="to-t"><b>' + e(nm(r.name)) + '</b>' + (r.men && r.state !== 'done' ? '<small>' + e(r.men[0]) + ' tees off, then ' + e(r.men.slice(1).join(', ')) + '</small>' : '') + (sub ? '<small>' + e(sub) + '</small>' : '') + '</span>' + (tag ? '<span class="to-tag">' + tag + '</span>' : '');
     return r.state === 'done' ? '<div class="to-r done">' + inner + '</div>' :
       '<button type="button" class="to-r ' + r.state + '" data-to="sheet" data-v="' + e(r.name) + '" aria-haspopup="dialog">' + inner + '<span class="to-dots" aria-hidden="true">\u22ef</span></button>';
   }
@@ -56,10 +57,10 @@
     var go = function (op, name, t, main) { return '<button type="button" class="' + (main ? 'go' : '') + '" data-to="' + op + '" data-v="' + e(name) + '"' + (busy ? ' disabled' : '') + '>' + e(t) + '</button>'; };
     if (at > 0) b.push(go('up', r.name, 'Put him up now', true));
     if (at > 1) b.push(go('next', r.name, 'Put him up next'));
-    if (at === 0 && left.length > 2) b.push(go('up', left[1].name, 'Let ' + left[1].name + ' go first', true));
+    if (at === 0 && left.length > 2) b.push(go('up', left[1].name, 'Let ' + nm(left[1].name) + ' go first', true));
     if (at < left.length - 1) b.push(go('last', r.name, 'Move him to last on this hole', at === 0 && left.length === 2));
-    if (r.remote) b.push(go('done', r.name, r.name + '\u2019s done with ' + L.hole));
-    return '<div class="to-back" data-to="close"></div><div class="to-sheet" role="dialog" aria-modal="true" aria-label="' + e(r.name) + '"><b>' + e(r.name) + '</b><small>' +
+    if (r.remote) b.push(go('done', r.name, nm(r.name) + '\u2019s done with ' + L.hole));
+    return '<div class="to-back" data-to="close"></div><div class="to-sheet" role="dialog" aria-modal="true" aria-label="' + e(nm(r.name)) + '"><b>' + e(nm(r.name)) + '</b><small>' +
       (b.length ? 'This only changes hole ' + e(L.hole) + '.' : 'He\'s the last one on hole ' + e(L.hole) + '.') + '</small>' + b.join('') + '<button type="button" class="nvm" data-to="close">Never mind</button></div>';
   }
   function noL() { return '<div class="card empty">' + e(loadErr || 'Loading\u2026') + (turnNow.auth ? '<button type="button" class="en-save to-sign" data-adsign="1">Sign in again</button>' : '') + '</div>'; }
@@ -70,9 +71,9 @@
       (L.manual ? 'You changed the order.' : L.prev === null ? 'First hole, so it goes by the group list.' : 'Best net on ' + e(L.prev) + ' goes first.')) + '</div>';
     if (L.stop && L.mode === 'on') h += '<div class="card to-stop"><b>Clicking stopped</b><p>' + e(L.stop.note || 'Two clicks in a row didn\'t take.') + ' Click names by hand for now. The order and the commentary keep working.</p><div><button type="button" class="go" data-to="resume">Try again</button><button type="button" data-to="mode" data-v="off">Leave it off</button></div></div>';
     if (L.rows.length) h += '<div class="to-list">' + L.rows.map(rowHtml).join('') + '</div>';
-    if (hit && hit.remote) h += '<button type="button" class="en-save to-done" data-to="done" data-v="' + e(hit.name) + '"' + (busy ? ' disabled' : '') + '>' + e(hit.name) + '\u2019s done with ' + e(L.hole) + '</button>';
-    if (undo) h += '<div class="to-undo"><span>' + e(undo.name) + ' is marked done with ' + e(undo.hole) + '.</span><button type="button" data-to="undone">Undo</button></div>';
-    if (L.honor) h += '<div class="to-hint">' + e(L.honor.name) + ' has the next tee, unless ' + e(L.hitting) + ' makes net ' + e(L.honor.tie ? L.honor.net : L.honor.net - 1) + ' or better.</div>';
+    if (hit && hit.remote) h += '<button type="button" class="en-save to-done" data-to="done" data-v="' + e(hit.name) + '"' + (busy ? ' disabled' : '') + '>' + e(nm(hit.name)) + '\u2019s done with ' + e(L.hole) + '</button>';
+    if (undo) h += '<div class="to-undo"><span>' + e(nm(undo.name)) + ' is marked done with ' + e(undo.hole) + '.</span><button type="button" data-to="undone">Undo</button></div>';
+    if (L.honor) h += '<div class="to-hint">' + e(nm(L.honor.name)) + ' has the next tee, unless ' + e(nm(L.hitting)) + ' makes net ' + e(L.honor.tie ? L.honor.net : L.honor.net - 1) + ' or better.</div>';
     if (L.manual) h += '<button type="button" class="to-link" data-to="honors">Back to best net first</button>';
     h += '<div class="esw-msg err" role="status">' + e(err) + '</div>';
     h += '<div class="card to-c"><b>Clicking names in GSPro</b>' + seg('mode', [['off', 'Off'], ['watch', 'Watch'], ['on', 'On']], L.mode) + '<p>' +
@@ -88,7 +89,7 @@
   // For Admin's menu and "Right now" (admin.js): what the last answer said. turnPeek asks once, quietly.
   window.turnNow = function () {
     if (!L) return null; var t = TV.filter(function (x) { return x[0] === L.tv; })[0], d = new Date();
-    return { date: L.date, hole: L.hole, hitting: L.hitting, next: L.next, over: L.over, today: L.date === d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2),
+    return { date: L.date, hole: L.hole, hitting: nm(L.hitting), next: nm(L.next), over: L.over, today: L.date === d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2),
       tv: L.tv, tvName: t ? t[1] : '', tvs: TV, err: shown() ? '' : err };
   };
   window.turnPeek = function () { return busy || shown() || !user() ? Promise.resolve() : post({ op: 'state' }).then(null, function (x) { if (!L) loadErr = x.message; }); };
@@ -125,7 +126,7 @@
   window.renderTurns = function () { sheet = ''; err = ''; undo = null; draw(); tick(true); };
   window.turnStatus = function (tab) {
     if (tab === 'admintv') { var t = L && TV.filter(function (x) { return x[0] === L.tv; })[0]; return t ? t[1] : 'What the bar sees from the simulator'; }
-    return L && L.hitting ? L.hitting + ' on ' + L.hole + (L.next ? ' \u00b7 ' + L.next + ' next' : '') : 'Who\'s up, who\'s next';
+    return L && L.hitting ? nm(L.hitting) + ' on ' + L.hole + (L.next ? ' \u00b7 ' + nm(L.next) + ' next' : '') : 'Who\'s up, who\'s next';
   };
   // For Admin > Garbage: is Jeff here tonight? Asks the server once a minute at most.
   window.jeffHere = function () {
