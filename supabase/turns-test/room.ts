@@ -118,14 +118,16 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       r.round = rd;
     }
     for (const h of holes) {
-      const name = sheetName(h.player, men), hole = Number(h.hole), gross = Number(h.gross);
-      const o: State = { player: h.player, hole: h.hole, text: h.text ?? "" };
+      const name = sheetName(h.player, men), hole = Number(h.hole);
+      // Dec 28: cursed putts, decided once a hole like the real server: a 3-putt the agent rolled as a 4 or 5
+      const had = r.lg?.[name]?.[hole], cz = !r.casual?.curse || Number(h.putts) !== 3 ? 0 : had ? had.cz ?? 0 : [4, 5].includes(Number(h.curse)) ? Number(h.curse) : 0, gross = Number(h.gross) + (cz ? cz - 3 : 0);
+      const o: State = { player: h.player, hole: h.hole, text: (h.text ?? "") + (cz ? "  ** CURSED " + cz + "-PUTT: counts as " + gross + " **" : ""), ...(cz ? { cursed: cz } : {}) };
       if (!name || !Number.isInteger(hole) || hole < 1 || hole > 18 || !Number.isInteger(gross) || gross < 1 || gross > 20) { res.push({ ...o, status: "not a score" }); continue; }
       if (!tri) { hit(r, name); add(r, name); } sawHole(r, hole); if (Number(h.par)) r.par[hole] = Number(h.par);
       r.scores[name] ??= {};
       o.status = r.scores[name][hole] === gross ? "same" : "saved"; r.scores[name][hole] = gross; res.push(o);
       if (r.prom) book(r, name, h);
-      if (r.league || r.casual) { r.lg ??= {}; r.lg[name] ??= {}; r.lg[name][hole] = { g: gross, putts: Number(h.putts) || 0, mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }; }
+      if (r.league || r.casual) { r.lg ??= {}; r.lg[name] ??= {}; r.lg[name][hole] = { g: gross, putts: cz || Number(h.putts) || 0, ...(cz ? { cz } : {}), mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }; }
     }
     dropGhosts(r, 0); look(r, men, now);
     return { ok: true, test: true, results: res, notes: r.notes || [] };
