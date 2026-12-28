@@ -2585,3 +2585,6 @@ table.fld .putw.sofar { background: transparent; color: inherit; box-shadow: ins
 .match .aft { font-size: 13px; color: var(--muted); text-align: center; }
 .tn-m { display: block; } .tn-m b { font-weight: 700; color: var(--ink); }
 table.gb-g th.l, table.gb-g td.l { width: 24%; } table.gb-g td.l { font-size: 12px; padding-left: 2px; }
+/* Dec 27: head-to-head with a ghost, the most each man can lose (night.js ghostRisk) */
+.nw-risk { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; } .nw-risk h4 { margin: 0; font-size: 14px; font-weight: 600; } .nw-risk p { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 1.35; }
+.nw-risk small { display: block; font-size: 13px; color: var(--muted); } .nw-risk p b { font: 700 16px var(--num); flex: none; }

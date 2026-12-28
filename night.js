@@ -155,6 +155,12 @@
 
   function sw(act, on, label) { return '<button type="button" class="bbb-sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + e(label) + '" data-ns="' + act + '"><span></span></button>'; }
   function gLine(g) { var I = (window.setupInfo || {})[g]; return I ? I[0] : ''; }
+  // Odd man out: the most each man can lose, with his part of the ghost's match spelled out (Ty, Dec 27: "How does this come out to $18 lost?").
+  function ghostRisk(amt, q) {
+    var own = amt * q.bets, part = q.part * q.bets;
+    return '<div class="nw-risk"><h4>Most you can lose</h4><p><span>If you play another man<small>$' + own + ' your match + $' + part + ' your share of the ghost’s</small></span><b>$' + (own + part) + '</b></p>' +
+      '<p><span>If you play the ghost<small>The other ' + q.others + ' cover it, $' + q.part + (q.bets > 1 ? ' a bet' : '') + ' each' + '</small></span><b>$' + part * q.others + '</b></p></div>';
+  }
   // One bet on the Money page: switch or fixed, amount beside it, the rest folded under "Options".
   function betCard(k, fixed) {
     var b = get(k), w = why(k), on = !!b && !w, nm = k === 'team' ? teamName()[0] : k === 'six' ? '666, ' + g6(b ? b.game : 'Min') : KB[k][0], sm = w ? w : k === 'team' ? (splits().length ? splitName(splits()[S.cut]) : '') + (teamName()[1] ? '. ' + teamName()[1] : '') : k === 'six' ? 'One bet each six' : KB[k][1];
@@ -166,7 +172,7 @@
       if (k === 'team' && isMix()) sum.push(b.pay === 'both' ? 'each stretch and the whole night' : b.pay === 'each' ? 'each stretch' : 'whole night');
       if (k === 'team' && !(isMix() && S.men.length === 4)) sum.push(b.tie === 'split' ? 'ties split' : 'ties: ' + (b.tie === 'net' ? 'low net' : 'fewest putts'));
       out += '<div class="nw-amt"><span>' + (many ? 'Each of ' + p.length + ' bets' : k === 'h2h' ? 'A match' : 'A man') + '</span>' + step('amt:' + k, b.amt || 'Just for fun', '', 0, 50, 1, b.amt ? '$' : '', '') + '</div>' + (many && b.amt ? '<div class="nw-sum">' + p.map(function (x) { return e(x) + ' $' + b.amt; }).join(' + ') + ' = <b>$' + b.amt * p.length + (k === 'h2h' ? ' a match' : ' a man') + '</b></div>' : '') +
-        (k === 'h2h' ? (function (q) { return fine(q.matches + (q.matches === 1 ? ' match' : ' matches') + (q.each > 1 ? ', ' + q.each + ' for each man' : '') + (b.amt ? '. Most you can lose is $' + q.most + '. All square is no money.' : '. Scored and shown on the board, no money on it.')); })(betsRisk(b, S.men.length, S.nine === '18')) : '');
+        (k === 'h2h' ? (function (q) { return fine(q.matches + (q.matches === 1 ? ' match' : ' matches') + (q.each > 1 ? ', ' + q.each + ' for each man' : '') + (b.amt ? (q.part ? ', one against the ghost' : '. Most you can lose is $' + q.most) + '. All square is no money.' : '. Scored and shown on the board, no money on it.')) + (q.part ? ghostRisk(b.amt, q) : ''); })(betsRisk(b, S.men.length, S.nine === '18')) : '');
       if (sum.length) out += '<button type="button" class="nw-more" data-ns="open:' + k + '" aria-expanded="' + op + '"><span>' + e(sum.join(', ').replace(/^./, function (c) { return c.toUpperCase(); })) + '</span><b>' + (op ? 'Done' : 'Change') + '</b></button>';
       if (op) out += '<div class="nw-opts">' + (k === 'h2h' ? h('How a match is won') + '<div class="su-row2">' + opt('way:match', 'Match play', 'Hole by hole', b.way === 'match') + opt('way:stable', 'Stableford', 'Points, like league night', b.way === 'stable') + '</div>' + h('Who plays whom') + '<div class="su-row2">' + opt('wh:pairs', 'Pick the pairs', S.men.length % 2 ? 'Odd man plays a ghost' : 'You set them next', b.who === 'pairs') + opt('wh:all', 'Everyone v everyone', '3 to 5 players', b.who === 'all', S.men.length < 3 || S.men.length > 5) + '</div>' : '') +
         (k === 'team' && isMix() ? h('What pays') + '<div class="su-row3 su-over">' + opt('pay:both', 'Both', '', b.pay === 'both') + opt('pay:each', 'Each stretch', '', b.pay === 'each') + opt('pay:all', 'Whole night', '', b.pay === 'all') + '</div>' : '') +

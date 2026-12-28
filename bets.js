@@ -29,7 +29,7 @@
   // Most one man can lose. men: how many are playing.
   function risk(h, men, is18) {
     var x = spansOf(h.over, is18).length, all = h.who === 'all', c = all ? men * (men - 1) / 2 : Math.ceil(men / 2), g = !all && men % 2 ? share(h.amt, men - 1) : 0;
-    return { matches: c, each: all ? men - 1 : 1, bets: x, most: x * (all ? h.amt * (men - 1) : g ? Math.max(h.amt + g, g * (men - 1)) : h.amt) };
+    return { matches: c, each: all ? men - 1 : 1, bets: x, most: x * (all ? h.amt * (men - 1) : g ? Math.max(h.amt + g, g * (men - 1)) : h.amt), part: g, others: men - 1 };
   }
 
   function h2hBets(d) {
