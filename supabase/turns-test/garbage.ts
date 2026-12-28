@@ -14,7 +14,7 @@ function garbHole_(players, rows, over) {
     var nputt = S.filter(function (x) { return String(x[0]) === 'G'; }).length;
     var putts = chip ? 0 : (garbNum_(r.putts) !== null ? garbNum_(r.putts) : nputt);
     var replay = s.length > 5 ? Number(s[5]) === 1 : (Number(r.mull) > 0 ? null : false);
-    P.push({ p: p, start: Number(s[1]) || 0, tee: gi === 0, replay: replay, prox: chip ? 0 : (Number(s[3]) || 0), chip: chip, putts: putts });
+    P.push({ p: p, start: Number(s[1]) || 0, tee: gi === 0 && String(s[0]) === "T", replay: replay, prox: chip ? 0 : (Number(s[3]) || 0), chip: chip, putts: putts });
   });
   var out = { par: par, fo: '', ct: '', lp: '', foD: '', ctD: '', lpD: '', tag: '', note: '', foV: null, ctV: null, lpV: null, push: false, far: null };
   function one(list, key, hi) {

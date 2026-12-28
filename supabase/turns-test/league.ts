@@ -36,6 +36,16 @@ export function madeUp(r: S, men: Man[], n: string, h: number): Hole {
   for (let i = 1; i <= putts; i++) shots.push(["G", i === 1 ? prox : 1, i === putts ? "H" : "G", i === putts ? 0 : 1, 0, 0]);
   return { g, putts, mull: 0, shots };
 }
+// Dec 27: both groups are robots, early then late, one GSPro round after the other. Asked for by state.plan.two (today's only):
+//   { day, early: [4], late: [4], matches: [["Mike","Stonesniffer",true],...] (true = one-way), tees: { Tom: "Short" }, high: true, carry: 8 }
+// A restart of the agent on the same day keeps the scores, as the real server does. Clear state.league to start over.
+export const wantsTwo = (r: S, today: string) => !!(r.plan?.two && r.plan.two.day === today && Array.isArray(r.plan.two.early) && Array.isArray(r.plan.two.late));
+export const twoGroup = (r: S, names: string[]): number => { const c = [r.league.early, r.league.late].map((g: string[]) => names.filter((n) => g.includes(n)).length); return c[0] === c[1] ? -1 : c[0] > c[1] ? 0 : 1; };
+export function startTwo(r: S, was: S | null, lg: S | null) {
+  const p = r.plan.two, same = was?.two && was.day === p.day;
+  r.league = same ? was : { two: true, day: p.day, seed: String(r.n), early: p.early.slice(0, 4), late: p.late.slice(0, 4), matches: p.matches || [], tees: p.tees || {}, high: !!p.high, carry: Number(p.carry) || 0, at: 0 };
+  r.lg = same ? lg || {} : {}; const g = twoGroup(r, r.players); if (g >= 0) r.league.at = g;
+}
 export function start(r: S, men: Man[]) {   // at setup, when the launcher asked for a league night
   const late = r.players.slice(0, 4), early = POOL.filter((n) => !late.includes(n) && men.some((m) => m.name === n)).slice(0, late.length);
   r.league = { seed: String(r.n) + "." + Math.floor(Math.random() * 1e9), late, early }; r.lg = {};
@@ -43,8 +53,8 @@ export function start(r: S, men: Man[]) {   // at setup, when the launcher asked
 /** Everything the booth reads on a league night. kind: "data" (the board feed's fields for tonight) or "garbage". */
 export function league(r: S, men: Man[], today: string, kind: string): S {
   const L = r.league; if (!L) return { ok: false, error: "No practice league night is on." };
-  const hs = nine(r), late: string[] = r.players.length ? r.players.slice(0, 4) : L.late, early: string[] = L.early.filter((n: string) => !late.includes(n)), all = late.concat(early);
-  const hole = (n: string, h: number): Hole | null => early.includes(n) ? madeUp(r, men, n, h) : r.lg?.[n]?.[h] ?? null;
+  const hs = nine(r), two = !!L.two, late: string[] = !two && r.players.length ? r.players.slice(0, 4) : L.late, early: string[] = L.early.filter((n: string) => !late.includes(n)), all = late.concat(early);
+  const hole = (n: string, h: number): Hole | null => early.includes(n) && !two ? madeUp(r, men, n, h) : r.lg?.[n]?.[h] ?? null;
   const net = (n: string, h: number) => { const x = hole(n, h); return x ? x.g - lgStrokes(men, n, h) : null; };
   const played = (n: string) => hs.filter((h) => hole(n, h)), thru = (n: string) => { const k = played(n).length; return k >= hs.length ? "F" : k ? String(k) : ""; };
   const gp = all.length;
@@ -53,7 +63,7 @@ export function league(r: S, men: Man[], today: string, kind: string): S {
     const st = garbCompute_(all, hs.map(String), log, {}, false, {});
     return { ok: true, garbage: Object.assign(st, { on: true, night: today, label: "Practice night", roster: all, optin: [], excluded: [], pot: gp, carry: 0, carrySet: false, closed: false, rev: 1 }) };
   }
-  const cards = all.map((n) => ({ name: n, tees: teeOf(n), hcp: String(Math.max(0, Math.round((men.find((m) => m.name === n)?.index ?? 0) / 2))),
+  const cards = all.map((n) => ({ name: n, tees: L.tees?.[n] ?? teeOf(n), hcp: String(Math.max(0, Math.round((men.find((m) => m.name === n)?.index ?? 0) / 2))),
     holes: hs.map((h) => { const x = hole(n, h), s = lgStrokes(men, n, h); return { hole: h, par: String(PAR[h - 1]), idx: String(IDX[h - 1]), g: x ? String(x.g) : "", s: String(s), n: x ? String(x.g - s) : "", p: x ? String(pts(x.g - s, PAR[h - 1])) : "", m: "", pen: "", cz: "", pt: x ? x.putts : "" }; }) }));
   const total = (n: string, f: (h: number) => number) => played(n).reduce((a, h) => a + f(h), 0), P = (n: string, h: number) => pts(net(n, h)!, PAR[h - 1]);
   const field = all.filter((n) => played(n).length).map((n) => ({ player: n, thru: String(played(n).length), net: String(total(n, (h) => net(n, h)!)), pts: String(total(n, (h) => P(n, h))), putts: String(total(n, (h) => hole(n, h)!.putts)) }));
@@ -61,9 +71,10 @@ export function league(r: S, men: Man[], today: string, kind: string): S {
     const d = hs.reduce((t, h) => t + lgStrokes(men, a, h) - lgStrokes(men, b, h), 0);
     return { a, b, ap: sum(a), bp: sum(b), thru: both.length + " / " + hs.length, oneWay, aStrokes: d > 0 ? "Getting " + d : d < 0 ? "Giving " + -d : "", bStrokes: d < 0 ? "Getting " + -d : d > 0 ? "Giving " + d : "", even: d === 0, aThru: thru(a), bThru: thru(b) }; };
   const matches: S[] = [];   // two of the robots against each other, every robot against an early man, and one one-way
-  if (late.length >= 2) matches.push(pair(late[0], late[1], false));
-  if (late.length >= 4) matches.push(pair(late[2], late[3], false));
-  late.forEach((n, i) => { if (early[i]) matches.push(pair(n, early[i], i === late.length - 1 && late.length > 2)); });
+  if (two) for (const [a, b, one] of L.matches) { if (all.includes(a) && all.includes(b)) matches.push(pair(a, b, !!one)); }
+  else if (late.length >= 2) matches.push(pair(late[0], late[1], false));
+  if (!two && late.length >= 4) matches.push(pair(late[2], late[3], false));
+  if (!two) late.forEach((n, i) => { if (early[i]) matches.push(pair(n, early[i], i === late.length - 1 && late.length > 2)); });
   const mates = late.map((n, i) => [n, early[i]].filter(Boolean)).filter((t) => t.length === 2);
   const th = (t: string[], h: number, i: number) => { const v = t.map((n) => net(n, h)); return v.some((x) => x === null) ? "" : String(v.reduce((a, x, k) => a! + x! * (k === i % t.length ? 2 : 1), 0)); };
   const teams = mates.map((t, k) => { const by = hs.map((h, i) => th(t, h, i)), sum = by.filter((x) => x !== "").reduce((a, x) => a + Number(x), 0), any = by.some((x) => x !== "");
@@ -76,5 +87,5 @@ export function league(r: S, men: Man[], today: string, kind: string): S {
       teams: teams.map((t) => ({ name: t.team, players: t.names.map((n) => ({ name: n, scores: hs.map((h) => { const v = net(n, h); return v === null ? "" : String(v); }) })), team: t.by, birdie: hs.map(() => false), total: t.score, eligible: true })) },
     teeTimes: { night: today, label: "Practice night", type: "Regular", course: "Whistling Straits", state: "confirmed", times: { Early: "6:00 PM", Late: "8:00 PM" }, confirmed: { early, late, by: "Ty", at: "" }, casual: false, guests: [] },
     teeInfo: { course: "Whistling Straits", nine: back ? "Back" : "Front", tees: TEES.map(([tee, color, y]) => ({ tee, color, yards: hs.reduce((a, h) => a + y[h - 1], 0), total: y.reduce((a, b) => a + b, 0), holes: y })) },
-    putts: { mode: "Low", night: "Practice night", tonight: true, carry: 0, lastWin: null, next: "", players: gp, pot: gp }, garbage: { on: true, rev: 1 }, agentStats: { players: [], longest: 0 } } };
+    putts: { mode: L.high ? "High" : "Low", night: "Practice night", tonight: true, carry: L.carry || 0, lastWin: null, next: "", players: gp, pot: gp + (L.carry || 0) }, garbage: { on: true, rev: 1 }, agentStats: { players: [], longest: 0 } } };
 }
