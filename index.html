@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roost Golf</title>
-<meta name="rl-version" content="v305, updated Dec 28">
+<meta name="rl-version" content="v306, updated Dec 28">
 <meta name="theme-color" content="#101412">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -238,7 +238,7 @@
 <script src="ass.js?v=228"></script>
 <script src="bets.js?v=305"></script>
 <script src="duo.js?v=291"></script>
-<script src="night.js?v=299"></script>
+<script src="night.js?v=306"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=305"></script>
 </head>
@@ -3167,7 +3167,7 @@ function renderField() {
     var sixOn = !!(window.sixCalc && sixCalc(d));
     if (sixOn) {
       var sxn = d.night, sxO = sxn.six, sxNet = sxn.hcp !== 'gross', sxAmt = Number((sxn.pots || {}).team) || 0;
-      var sxG = { Min: 'best ball', Max: 'worst ball', Sum: 'combined score' }[g.game] || g.game;
+      var sxGm = sixCalc(d).game, sxG = window.nightG6 ? nightG6(sxGm) : sxGm;   // Dec 28: the night's own setting, so the card is there even when the Team Game tab is empty
       gTitle = 'Six-six-six';
       gSub = (sxNet ? 'Net ' : 'Gross ') + sxG + ' \u00b7 3 six-hole bets' + (sxAmt ? ' \u00b7 $' + sxAmt + ' a man each' : '');
       gDesc = 'Partners swap every six holes, so everyone partners everyone once. Each six is its own bet: lowest total wins it' + (sxAmt ? ' and the pair splits that six\u2019s pot' : '') + '. A tied six carries to the next.';
@@ -3175,7 +3175,7 @@ function renderField() {
         '<p>1. Four players, everyone plays his own ball, 18 holes.</p>' +
         '<p>2. Partners change every six holes:</p>' +
         window.SIX_PAIRS.map(function (pp, s) { return '<p>\u2003Holes ' + (s * 6 + 1) + '\u2013' + (s * 6 + 6) + ': <b>' + esc(sxO[pp[0][0]] + ' & ' + sxO[pp[0][1]]) + '</b> v <b>' + esc(sxO[pp[1][0]] + ' & ' + sxO[pp[1][1]]) + '</b></p>'; }).join('') +
-        '<p>3. On each hole the pair\u2019s score is <b>' + esc(sxG) + '</b>' + (sxNet ? ' on net scores' : '') + (g.game === 'Min' ? ' (only the lower score counts)' : '') + '. Lowest total over the six holes wins that six.</p>' +
+        '<p>3. On each hole the pair\u2019s score is <b>' + esc(sxG) + '</b>' + (sxNet ? ' on net scores' : '') + (sxGm === 'Min' ? ' (only the lower score counts)' : '') + '. Lowest total over the six holes wins that six.</p>' +
         (sxAmt ? '<p>Money: $' + sxAmt + ' a man for each six ($' + sxAmt * 3 + ' a man in all). The winning pair splits that six\u2019s $' + sxAmt * 4 + '.</p>' : '') +
         '<p>Ties: a tied six carries its pot to the next six, which is then worth double. A tie on holes 13\u201318 is a push: everyone gets his share back.</p></div>';
     }
@@ -3189,7 +3189,7 @@ function renderField() {
         '<p>' + esc(ghTeam) + ' is one man short, so it plays with a ghost. ' + ghWho + '</p>' +
         '<p>The ghost doesn\u2019t pay in and isn\u2019t in any individual game. If ' + esc(ghTeam) + ' wins, the ghost\u2019s share goes to ' + (gh.name ? esc(gh.name) : 'whoever is drawn') + '.</p></div>';
     }
-    document.getElementById('gameinfo').innerHTML = g.game ?
+    document.getElementById('gameinfo').innerHTML = g.game || sixOn ?
       '<div class="card gamecard"><button type="button" class="grow" id="grulesbtn" aria-expanded="' + !!window.rulesOpen + '" aria-controls="grules">' +
       '<span class="gname">' + esc(gTitle) + '</span><span class="gmore">' + (window.rulesOpen ? 'Hide rules ▴' : 'Rules ›') + '</span></button>' +
       (gSub ? '<div class="gsub">' + esc(gSub) + '</div>' : '') +
@@ -3312,7 +3312,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=305"></script>
+<script src="tonight.js?v=306"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>

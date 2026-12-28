@@ -205,6 +205,7 @@
   // Dec 28: "plus your $5 matches" didn't say how many: "your 3 matches at $5".
   function betsMine(d, y) {
     var r = window.h2hBets && y ? h2hBets(d) : null, n = r ? r.list.filter(function (m) { return m.a === y || m.b === y; }).length : 0, a = money(nightCfg(d).h2h.amt);
+    if (!n && r && r.list.length) return r.list.length > 1 ? r.list.length + ' matches at ' + a : 'a ' + a + ' match';   // Dec 28 (Ty): he isn't playing tonight, so they aren't 'your' matches
     return n > 1 ? 'your ' + n + ' matches at ' + a : 'your ' + a + ' match' + (n ? '' : 'es');
   }
   function betsTile(d, y, done) {
@@ -218,7 +219,7 @@
       return tile('match', 'Your match', !sp.thru ? 'vs ' + e(m.a === y ? m.b || 'the ghost' : m.a) : !ld ? e(sp.score) : ld > 0 ? 'You ' + (/ to /.test(sp.score) ? 'lead ' : '') + e(sp.score) : / to /.test(sp.score) ? e(m.a === y ? m.b || 'The ghost' : m.a) + ' leads ' + e(sp.score) : e(sp.score.replace(/ up$/, ' down')), (sp.thru && !(ld < 0 && / to /.test(sp.score)) ? 'vs ' + e(m.a === y ? m.b || 'the ghost' : m.a) + ' · ' : '') + (sp.label ? e(sp.label) + ' · ' : '') + (sp.thru ? 'thru ' + sp.thru : e(m.strokes)), ld > 0 ? 'win' : '');
     }
     var up = 0, dn = 0, lv = 0; L.forEach(function (m) { m.spans.forEach(function (s) { if (!s.thru) return; var k = (m.a === y ? 1 : -1) * s.lead; if (k > 0) up++; else if (k < 0) dn++; else lv++; }); });
-    return tile('match', 'Your matches', up + dn + lv ? 'Up in ' + up + ', down in ' + dn : L.length + ' matches', lv ? lv + ' level' : up + dn ? '' : r.amt ? money(r.amt) + ' a match' : 'Just for fun', up > dn ? 'win' : '');
+    return tile('match', 'Your matches', up + dn + lv ? (up ? 'Up in ' + up + (dn ? ', down in ' + dn : '') : dn ? 'Down in ' + dn : 'All level') : L.length + ' matches', lv && up + dn ? lv + ' level' : up + dn + lv ? '' : r.amt ? money(r.amt) + ' a match' : 'Just for fun', up > dn ? 'win' : '');
   }
   // Dec 8 (Ty): once the night is posted, the Money tile is the night's total from Season > Earnings (every game that
   // evening, CTP and Garbage included), so it matches the Final summary and the Earnings page.
@@ -243,13 +244,22 @@
   // $5 low net + $5 team with combined net then combined putts; a casual night with no setup has no money.
   // Dec 5 (Ty): Six-six-six (six.js). The team tile shows your six being played (or the last one decided).
   function sixOn(d) { var c = nightCfg(d); return !!(c && c.sides === 'six'); }
+  function sixHow(sx) { return (window.nightG6 ? nightG6(sx.game) : sx.game === 'Min' ? 'best ball' : sx.game) + ', ' + (sx.gross ? 'gross' : 'net'); }   // 'combined score, net'
+  window.sixHow = sixHow;
   function sixTile(sx, y, done) {
     var mine = function (sg) { return sg.pairs[0].indexOf(y) >= 0 ? 0 : sg.pairs[1].indexOf(y) >= 0 ? 1 : -1; };
+    // Dec 28 (Ty): say how the sixes are scored, and name both pairs to somebody who isn't one of the four ("With · not started")
+    var how = sixHow(sx), inIt = sx.order.indexOf(y) >= 0, prs = function (sg) { return sg.pairs.map(function (p) { return e(p.join(' & ')); }); };
     var cur = sx.segs.filter(function (sg) { return !sg.done; })[0], wonN = 0, lostN = 0, tieN = 0;
     sx.segs.forEach(function (sg) { var m = mine(sg); if (!sg.done || m < 0) return; if (sg.res === 'win') { if (sg.win === m) wonN++; else lostN++; } else tieN++; });
     // Dec 5 review: ties (carried / pushed sixes) count in the record too.
     var rec = [wonN ? 'won ' + wonN : '', lostN ? 'lost ' + lostN : '', tieN ? 'tied ' + tieN : ''].filter(Boolean).join(', ');
     rec = rec ? rec.charAt(0).toUpperCase() + rec.slice(1) : '';
+    if (!inIt) {
+      if (!cur || done) return tile('team', 'Six-six-six', 'Final', sx.segs.filter(function (sg) { return sg.done; }).map(function (sg) { return sg.from + '\u2013' + sg.to + ': ' + (sg.res === 'win' ? prs(sg)[sg.win] : 'tied'); }).join('<br>'), '');
+      var pc = prs(cur), wh = !cur.thru ? (cur.began ? 'on hole ' + cur.began : 'not started') : cur.lead < 0 ? 'all square thru ' + cur.thru : pc[cur.lead] + ' up ' + Math.abs(cur.tot[0] - cur.tot[1]) + ' thru ' + cur.thru;
+      return tile('team', 'Six-six-six', 'Holes ' + cur.from + '\u2013' + cur.to, pc.join(' v ') + ' · ' + how + ' · ' + wh + (sx.amt ? ' · ' + money(cur.stake) + ' pot' : ''), '');
+    }
     if (!cur || done) {
       var net = (sx.won[y] || 0) - sx.paid;
       var bigR = tieN ? wonN + '\u2013' + lostN + '\u2013' + tieN : rec || 'All pushed';
@@ -263,7 +273,7 @@
     if (!cur.thru) st = 'With ' + e(mate) + ' · ' + (cur.began ? 'on hole ' + cur.began : 'not started');
     else if (cur.lead < 0) st = 'With ' + e(mate) + ' · all square thru ' + cur.thru;
     else st = 'With ' + e(mate) + ' · ' + (cur.lead === m ? 'up ' : 'down ') + Math.abs(cur.tot[0] - cur.tot[1]) + ' thru ' + cur.thru;
-    return tile('team', 'Six-six-six', big, st + (sx.amt ? ' · ' + money(cur.stake) + ' pot' : '') + (rec ? ' · ' + rec : ''), m >= 0 && cur.thru && cur.lead === m ? 'win' : '');
+    return tile('team', 'Six-six-six', big, st + ' · ' + how + (sx.amt ? ' · ' + money(cur.stake) + ' pot' : '') + (rec ? ' · ' + rec : ''), m >= 0 && cur.thru && cur.lead === m ? 'win' : '');
   }
   // Dec 5 (Ty): ASS (ass.js). Team tile: your pair's place and points (final: place and who won); strokes this six.
   function assFr(v) { var w = Math.floor(v + 1e-9), f = Math.round((v - w) * 4); var s = ['', '\u00bc', '\u00bd', '\u00be'][f]; return (w || !s ? String(w) : '') + s; }
@@ -429,7 +439,7 @@
         var bt0 = betsTile(d, y, done); if (bt0) out.push(bt0);
         var cntB = function (k) { return window.betsCount && nightCfg(d) ? betsCount(nightCfg(d), k) : 1; };
         var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : cntB('team')), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length * cntB('low'), pS = (potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) * (d.cards || []).length;
-        if (bt0 && done) {} else if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), money((pT + pL + pS) / ((d.cards || []).length || 1)) + ' a man: ' + [pT ? (sixOn(d) ? 'sixes ' + money(potOf(d, 'team') * 3) : 'team ' + money(potOf(d, 'team') * cntB('team'))) : '', pL ? 'low net ' + money(potOf(d, 'low') * cntB('low')) : '', pS ? 'putts ' + money(potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) : ''].filter(Boolean).join(', ') + (bt0 && Number(((nightCfg(d) || {}).h2h || {}).amt) ? ' · plus ' + betsMine(d, y) : ''), ''));   // Dec 27: say the matches come on top
+        if (bt0 && done) {} else if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), money((pT + pL + pS) / ((d.cards || []).length || 1)) + ' a man: ' + [pT ? (sixOn(d) ? 'sixes ' + money(potOf(d, 'team') * 3) : 'team ' + money(potOf(d, 'team') * cntB('team'))) : '', pL ? 'low net ' + money(potOf(d, 'low') * cntB('low')) : '', pS ? 'putts ' + money(potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) : ''].filter(Boolean).join(', ') + (!done && Number(((nightCfg(d) || {}).h2h || {}).amt) ? ' · plus ' + betsMine(d, y) : ''), ''));   // Dec 27: say the matches come on top
         else if (!bt0 && ['team', 'low', 'lputt', 'hputt'].some(function (k) { return funOf(d, k); })) out.push(tile('team', 'Playing for', 'Just for fun', 'No money tonight'));
         else if (!bt0) out.push(tile('match', 'Your match', 'Casual round', ''));
       } else out.push(tile('match', 'Your match', 'No match tonight', ''));
