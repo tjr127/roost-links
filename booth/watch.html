@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Bar TV">
+<title>Bar TV</title>
+<!-- Dec 27, 2026 (Ty): watch-only. No buttons, and it only ever asks for a picture (Booth-Watch.ps1). -->
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:#edefea;font:500 17px/1.35 "Space Grotesk",Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#tv{display:block;width:100%;aspect-ratio:16/9;max-height:100%;object-fit:contain;background:#000;min-height:0;-webkit-user-select:none;user-select:none;transition:opacity .3s}
+#tv:not([src]){visibility:hidden}
+.off #tv{opacity:.35}
+#line{margin:0;padding:0 18px;color:#9ba59e;text-align:center}
+#line b{color:#edefea;font-weight:600}
+.off #line{color:#f5b13c}.off #line b{color:#f5b13c}
+/* a phone on its side: the picture fills the screen, and the line only shows when something is wrong */
+@media (min-aspect-ratio:16/10){#line{display:none}.off #line{display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:86vw;padding:14px 22px;border-radius:12px;background:#101412;border:1px solid #f5b13c}}
+@media (prefers-reduced-motion:reduce){#tv{transition:none}}
+</style></head>
+<body><img id="tv" alt="What the bar TV is showing"><p id="line" role="status">Getting the picture</p>
+<script>
+{
+const tv=document.getElementById('tv'),line=document.getElementById('line'),EVERY=1000;
+let last=0,url='',timer=0,busy=false,bad=0;
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+function say(off,head,rest){
+  document.body.classList.toggle('off',off);
+  const b=document.createElement('b');b.textContent=head;
+  line.replaceChildren(b,rest?' '+rest:'');
+}
+function trouble(why){
+  // one missed picture is only Wi-Fi: say something after three, or at once if there has never been one
+  if(++bad<3&&last)return;
+  say(true,why,last?'This picture is from '+clock(last)+'.':'It will show up here by itself.');
+}
+async function look(){
+  if(busy||document.hidden)return;
+  busy=true;clearTimeout(timer);
+  const from=Date.now(),stop=new AbortController(),t=setTimeout(()=>stop.abort(),8000);
+  try{
+    const r=await fetch('/watch/pic',{cache:'no-store',signal:stop.signal});
+    if(r.status===503)trouble("OBS isn't sending a picture.");
+    else if(!r.ok)throw 0;
+    else{
+      const next=URL.createObjectURL(await r.blob()),im=new Image();im.src=next;
+      try{await im.decode()}catch(e){URL.revokeObjectURL(next);throw e}
+      tv.src=next;if(url)URL.revokeObjectURL(url);url=next;
+      last=Date.now();bad=0;say(false,'Live','a new picture every second, no sound');
+    }
+  }catch(e){trouble("Can't reach the booth.")}
+  clearTimeout(t);busy=false;
+  if(!document.hidden)timer=setTimeout(look,bad?2000:Math.max(150,EVERY-(Date.now()-from)));
+}
+// screen off or another app in front: stop asking, so the 3090 stops working for it
+document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)look()});
+look();
+}
+</script></body></html>
