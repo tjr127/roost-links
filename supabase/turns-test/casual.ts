@@ -2,7 +2,9 @@
 // scores, shaped like the real feed on a casual night, so the booth, the bar TV and the TEST app show it as they would. Whistling Straits
 // (GSPro: DPC Lake Michigan). Everybody on the card is a robot. Pure, no database, never saved anywhere but test_room.
 // What to play comes from state.plan in test_room (today's only), read when the launcher asks for a league night (league=on):
-//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6", over: { team, low, lputt, hputt }, fun: { low, lputt, hputt } (on for $0), h2h: { way, who, over, amt }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
+//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6", over: { team, low, lputt, hputt }, fun: { low, lputt, hputt } (on for $0), h2h: { way, who, over, amt, pairs }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
+// Dec 27: h2h.pairs = [["Ty","KOB"],["Tom","Nick"],["Clint"]] says who meets whom, the man by himself plays the ghost (without it: two by two in tee order).
+//   tees: { Donnie: "Medium" } = what the cards say; hcp: "gross" = no strokes tonight.
 import { COURSE_IDX as IDX, COURSE_PAR as PAR, COURSE_TEES as TEES, type Man } from "./league.ts";
 type S = Record<string, any>;
 const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18], "Front 6": [1, 6], "Middle 6": [7, 12], "Back 6": [13, 18] };
@@ -12,7 +14,7 @@ export const lastHole = (r: S): number => span(r)[1];
 const holesOf = (r: S) => { const [a, b] = span(r); return Array.from({ length: b - a + 1 }, (_, i) => a + i); };
 const rd = (x: number) => Math.round(Math.round(x * 1000) / 1000) + 0;
 const teeOf = (n: string) => (n === "Ty" ? "Tips" : "Long");
-const own = (r: S, men: Man[], n: string) => rd((men.find((m) => m.name === n)?.index ?? 12) * holesOf(r).length / 18);
+const own = (r: S, men: Man[], n: string) => r.casual.gross ? 0 : rd((men.find((m) => m.name === n)?.index ?? 12) * holesOf(r).length / 18);
 /** His course handicap; on a triples night his team's: the men's added up, divided by how many they are (scrWriteHcps_). */
 export function hcp(r: S, men: Man[], n: string): number {
   const t: string[] | undefined = r.casual.tri ? r.casual.teams.find((x: string[]) => x.includes(n)) : undefined;
@@ -24,16 +26,18 @@ export function strokes(r: S, men: Man[], n: string, hole: number): number {
   return Math.floor(c / k) + (hs.indexOf(hole) < c % k ? 1 : 0);
 }
 export const wants = (r: S, today: string) => !!(r.plan && r.plan.day === today);
-/** At setup. Same rules as nightH2h_ in apps-script/night-h2h.gs: pairs two by two in tee order, the odd man plays the ghost. */
+/** At setup. Same rules as nightH2h_ in apps-script/night-h2h.gs: the pairs he picked, anybody missing goes on the end, the odd man plays the ghost. */
 export function startCasual(r: S) {
   const p = r.plan, men: string[] = r.players.slice(), nine = SP[p.nine] ? p.nine : "18", c: S = { nine, day: p.day, low: Number(p.low) || 0, lputt: Number(p.lputt) || 0, hputt: Number(p.hputt) || 0, team: 0, teams: [], game: "Min", h2h: null, over: nine === "18" ? p.over || {} : {}, fun: p.fun || {} };
+  if (p.tees) c.tees = p.tees; if (p.hcp === "gross") c.gross = true;
   if (p.fmt === "tri") c.tri = true;   // Dec 27: triples, r.players are the men, see tri.ts
   if (p.h2h && !c.tri) {
     const who = p.h2h.who === "all" && men.length >= 3 ? "all" : "pairs";
     const h: S = { way: p.h2h.way === "stable" ? "stable" : "match", who, over: nine === "18" ? p.h2h.over || "all" : "all", amt: Math.max(0, Math.min(50, Math.round(Number(p.h2h.amt ?? 5)))), men, pairs: [], odd: "" };
     if (who === "pairs") {
-      for (let i = 0; i + 1 < men.length; i += 2) h.pairs.push([men[i], men[i + 1]]);
-      if (men.length % 2) { h.odd = men[men.length - 1]; h.gh = {}; const o = men.slice(0, -1); for (let k = SP[nine][0]; k <= SP[nine][1]; k++) h.gh[k] = o[Math.floor(Math.random() * o.length)]; }
+      const line: string[] = [...new Set<string>([...(p.h2h.pairs ?? []).flat(), ...men])].filter((n) => men.includes(n));
+      for (let i = 0; i + 1 < line.length; i += 2) h.pairs.push([line[i], line[i + 1]]);
+      if (line.length % 2) { h.odd = line[line.length - 1]; h.gh = {}; const o = line.slice(0, -1); for (let k = SP[nine][0]; k <= SP[nine][1]; k++) h.gh[k] = o[Math.floor(Math.random() * o.length)]; }
     }
     c.h2h = h;
   }
@@ -50,7 +54,7 @@ export function casual(r: S, men: Man[], today: string, kind: string): S {
   const C = r.casual, hs = holesOf(r), all: string[] = r.players, hole = (n: string, h: number) => r.lg?.[n]?.[h] ?? null;
   const net = (n: string, h: number): number | null => { const x = hole(n, h); return x ? x.g - strokes(r, men, n, h) : null; };
   const played = (n: string) => hs.filter((h) => hole(n, h)), thru = (n: string) => { const k = played(n).length; return k >= hs.length ? "F" : k ? "Thru " + k : ""; };
-  const cards = all.map((n) => ({ name: n, tees: C.ass?.tees?.[n] ?? teeOf(n), hcp: String(hcp(r, men, n)), holes: hs.map((h) => { const x = hole(n, h), s = strokes(r, men, n, h), par = PAR[h - 1];
+  const cards = all.map((n) => ({ name: n, tees: C.ass?.tees?.[n] ?? C.tees?.[n] ?? teeOf(n), hcp: String(hcp(r, men, n)), holes: hs.map((h) => { const x = hole(n, h), s = strokes(r, men, n, h), par = PAR[h - 1];
     return { hole: h, par: String(par), idx: String(IDX[h - 1]), g: x ? String(x.g) : "", s: String(s), n: x ? String(x.g - s) : "", p: x ? String(pts(x.g - s, par)) : "", m: "", pen: "", cz: "", pt: x ? x.putts : "" }; }) }));
   const total = (n: string, f: (h: number) => number) => String(played(n).reduce((a, h) => a + f(h), 0));
   const field = all.filter((n) => played(n).length).map((n) => ({ player: n, thru: String(played(n).length), gross: total(n, (h) => hole(n, h).g), net: total(n, (h) => net(n, h)!), pts: total(n, (h) => pts(net(n, h)!, PAR[h - 1])), putts: total(n, (h) => hole(n, h).putts) }));
@@ -61,7 +65,7 @@ export function casual(r: S, men: Man[], today: string, kind: string): S {
   const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + (/6$/.test(C.nine) ? "" : " 9"));
   return { ok: true, data: {
     title, roundType: "Casual", live: true, prom: false, lg: null, matches: [], nightH2h: true, sixHoles: true, cards, field, cursed: { on: false }, ctp: { on: false, rev: 0 },
-    night: { night: title, fmt: C.tri ? "tri" : C.ass ? "mix" : "own", ...(C.tri ? { thc: C.teams.map((t: string[]) => hcp(r, men, t[0])) } : {}), ...(C.ass ? { mix: ASS_MIX, sha: C.ass.sha } : {}), hcp: "net", allow: 1, sides: C.teams.length ? "fixed" : "none", game: C.teams.length ? C.game : "", count: "net", pots: { team: C.team, low: C.low, lputt: C.lputt, hputt: C.hputt ?? 0 },
+    night: { night: title, fmt: C.tri ? "tri" : C.ass ? "mix" : "own", ...(C.tri ? { thc: C.teams.map((t: string[]) => hcp(r, men, t[0])) } : {}), ...(C.ass ? { mix: ASS_MIX, sha: C.ass.sha } : {}), hcp: C.gross ? "gross" : "net", allow: C.gross ? 0 : 1, sides: C.teams.length ? "fixed" : "none", game: C.teams.length ? C.game : "", count: "net", pots: { team: C.team, low: C.low, lputt: C.lputt, hputt: C.hputt ?? 0 },
       tie: { team: "tb", low: "split" }, tb: ["putts", "split"], teams: C.teams, over: C.over ?? {}, fun: C.fun ?? {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}) },
     teams: teams.map((t) => ({ team: t.team, score: t.score, game: C.game, players: t.names.join(", "), members: t.names.map((n) => ({ name: n, thru: thru(n) })) })), teamGame: C.ass ? { scoring: "Net", game: "", desc: "" } : C.teams.length ? { scoring: "Net", game: C.game, desc: "" } : {},
     teamDetail: !C.teams.length || C.ass ? null : { game: C.game, scoring: "Net", counted: "Total", desc: "", minPlayers: 1, lowWins: true, holes: hs.map((h, i) => ({ col: i + 4, hole: h, par: String(PAR[h - 1]), counted: true })),
