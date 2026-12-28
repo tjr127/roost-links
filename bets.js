@@ -289,19 +289,26 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   function settleOn(d) { if (!d) return false; if (d.roundType === 'Casual') return hasMoney(d) || garbOn(); return !!(d.cards || []).length && !!window.nightRows && nightRows(d).done; }
   var open = {};
   function overText(h, is18) { var s = spansOf(h.over, is18); return s.length > 1 ? s.map(function (x) { return x[0]; }).join(', ') : s[0][0]; }
-  // Dec 27 (Ty): one short card a match, its bets side by side. Yours come first and are said from your side: "2 down", green is you.
-  // Tap a card for the holes (and, against the ghost, who puts in what).
-  function spanBox(m, s, y, fun) {
-    var mine = y && (m.a === y || m.b === y), side = m.a === y ? 1 : -1, L = s.lead > 0 ? m.a : m.ghost ? 'The ghost' : m.b, won = s.lead * side > 0, big, sub, c = '';
-    var pts = /to/.test(s.score) ? s.score.split(' to ').map(Number) : null; if (pts) { if (mine ? side < 0 : pts[1] > pts[0]) pts.reverse(); pts = pts.join('–') + ' pts'; }
-    if (mine && s.lead) c = won ? 'up' : 'dn';
-    if (!s.thru) { big = 'To play'; sub = fun ? '' : m.ghost ? '' : 'for ' + usd(m.amt * 100); }
-    else if (!s.lead) { big = pts || (s.done ? 'Tied' : 'Even'); sub = s.done ? (pts ? 'Tied' : fun ? '' : '$0') : s.left + ' to play'; }
-    else if (mine) {
-      big = pts || (s.done ? (won ? 'Won ' + s.score : 'Lost ' + s.score.replace(/ up$/, ' down')) : won ? s.score : s.score.replace(/ up$/, ' down'));
-      sub = !s.done ? s.left + ' to play' : fun || !s.cents ? (pts ? (won ? 'Won' : 'Lost') : '') : (won ? '+' : '−') + usd(Math.abs(s.cents));
-    } else { big = pts || s.score; sub = L + (!s.done ? '' : fun || !s.cents ? ' won' : ' +' + usd(Math.abs(s.cents))); }
-    return '<span class="hv-s"><small>' + e(s.label || (s.holes === 18 ? 'All 18' : 'The match')) + '</small><b class="' + c + '">' + e(big) + '</b><small class="' + (mine && s.done && s.cents ? c : '') + '">' + e(sub) + '</small></span>';
+  // Dec 28 (Ty picked "Two across"): small cards, two to a row: a line a man, whoever is ahead in amber with the score. Yours come first, you on top.
+  // More than one bet on a match: full width, a column a bet. Tap a card for the holes (and, against the ghost, who puts in what).
+  function spanVal(m, s, side) {   // what stands on one man's line. side: 1 = m.a, -1 = m.b or the ghost
+    var up = s.lead === side, p = / to /.test(s.score) ? s.score.split(' to ')[side > 0 ? 0 : 1] : null;
+    return { up: up, t: !s.thru ? '' : p !== null ? p : up ? s.score : s.lead ? '' : s.done ? 'Tied' : 'Even' };
+  }
+  function spanEnd(m, s, y, fun, names) {   // a finished bet: who won and the money, yours as + or −
+    var mine = y && (m.a === y || m.b === y), won = s.lead > 0 === (m.a === y), W = s.lead > 0 ? m.a : m.ghost ? 'Ghost' : m.b;
+    if (!s.lead) return 'Tied' + (fun ? '' : ', $0');
+    if (mine) return '<b class="' + (won ? 'up' : 'dn') + '">' + (fun || !s.cents ? (won ? 'Won' : 'Lost') : (won ? '+' : '−') + usd(s.cents)) + '</b>';
+    return (names ? e(W) + ' ' : '') + (fun || !s.cents ? (names ? 'won' : 'Won') : '+' + usd(s.cents));
+  }
+  function hvCard(m, y, fun, how) {
+    var flip = m.b && m.b === y, men = flip ? [[m.b, -1], [m.a, 1]] : [[m.a, 1], [m.ghost ? '👻 Ghost' : m.b, -1]], S = m.spans, one = S.length === 1;
+    var stk = m.ghost ? 'Own strokes' : how || (m.to === y && m.n ? 'You get ' + m.n : m.strokes), cell = function (v) { return '<b class="' + (v.up ? 'w' : /^[ET]/.test(v.t) ? 'q' : '') + '">' + e(v.t) + '</b>'; };
+    if (stk === how) stk = '';   // the same for every match: said once, at the top
+    return (one ? '' : '<span class="hv-r"><small>' + e(stk) + '</small>' + S.map(function (s) { return '<small>' + e(s.label) + '</small>'; }).join('') + '</span>') +
+      men.map(function (p) { return '<span class="hv-r"><span' + (one && S[0].lead === p[1] ? ' class="w"' : '') + '>' + (p[0] === y ? 'You' : e(p[0])) + '</span>' + S.map(function (s) { return cell(spanVal(m, s, p[1])); }).join('') + '</span>'; }).join('') +
+      (one ? (S[0].done ? '<small class="hv-f">' + spanEnd(m, S[0], y, fun, true) + '</small>' : stk ? '<small class="hv-f">' + e(stk) + '</small>' : '') :
+        S.some(function (s) { return s.done; }) ? '<span class="hv-r"><small></small>' + S.map(function (s) { return '<small>' + (s.done ? spanEnd(m, s, y, fun) : s.left + ' left') + '</small>'; }).join('') + '</span>' : '');
   }
   function table(m, mp, y) {
     var flip = m.b && m.b === y, mine = flip || m.a === y, nmA = flip ? m.b : m.a, nmB = m.ghost ? 'Ghost' : flip ? m.a : m.b;
@@ -313,16 +320,17 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   }
   window.h2hBetsHtml = function (d) {
     var r = h2hBets(d); if (!r) return '';
-    var y = me(), is18 = r.list[0] && r.list[0].rows.length === 18, ov = overText(r.cfg, is18), k = r.risk;
+    var y = me(), is18 = r.list[0] && r.list[0].rows.length === 18, ov = overText(r.cfg, is18), k = r.risk, gross = d.night.hcp === 'gross';
+    var how = gross ? 'No strokes' : r.mp ? '' : 'Full strokes for both', all = r.list[0].rows.length;
     var L = r.list.map(function (m, i) { return { m: m, i: i, o: y && (m.a === y || m.b === y) ? 0 : 1 }; }).sort(function (a, b) { return a.o - b.o || a.i - b.i; });
-    return '<div class="card hb-h"><b>' + (r.mp ? 'Match play' : 'Stableford') + '</b><span>' + (!r.amt ? 'Just for fun' + (ov ? ': ' + e(ov.toLowerCase()) : '') : '$' + r.amt + (k.bets > 1 ? ' on each of three bets: ' + e(ov.toLowerCase()) : ' a match' + (ov ? ', ' + e(ov.toLowerCase()) : ''))) + '. ' + (r.mp ? 'Win a hole, go 1 up.' : 'Most points wins.') + (r.cfg.who === 'all' ? ' Everyone plays everyone.' : '') + '</span></div>' +
-      L.map(function (w) {
-        var m = w.m, key = m.a + '|' + m.b, st = m.rows.some(function (x) { return x.on; }), can = st || m.ghost, O = can && !!open[key], flip = m.b && m.b === y, n1 = flip ? m.b : m.a, n2 = m.ghost ? '👻 Ghost' : flip ? m.a : m.b; m.amt = r.amt;
-        var top = '<span class="hv-h"><span><b' + (n1 === y ? ' class="me"' : '') + '>' + (n1 === y ? 'You' : e(n1)) + '</b><i>v</i><b>' + e(n2) + '</b></span><small>' + e(m.ghost ? 'Own strokes' : m.to === y && m.n ? 'You get ' + m.n : m.strokes) + '</small>' + (can ? '<em aria-hidden="true">›</em>' : '') + '</span>';
-        var body = top + '<span class="hv-b" style="grid-template-columns:repeat(' + m.spans.length + ',minmax(0,1fr))">' + m.spans.map(function (s) { return spanBox(m, s, y, !r.amt); }).join('') + '</span>';
-        return '<div class="card hv' + (w.o ? '' : ' mine') + '">' + (can ? '<button type="button" data-hb="' + e(key) + '" aria-expanded="' + O + '">' + body + '</button>' : '<div>' + body + '</div>') +
-          (O ? '<div class="hv-d">' + (m.ghost ? '<div class="hb-n">' + e(ghostSay(m.a, m.part, m.others, m.spans.length)) + '</div>' : '') + (st ? table(m, r.mp, y) : '') + '</div>' : '') + '</div>';
-      }).join('');
+    var thru = Math.min.apply(null, r.list.map(function (m) { var n = 0; while (n < all && m.rows[n].on) n++; return n; }));   // holes every match has in
+    var sub = [how, r.mp ? '' : 'Most points wins'].filter(Boolean).join('. ');
+    return '<div class="card hb-h hv-top"><b>' + (r.mp ? 'Match play' : 'Stableford') + ', ' + (!r.amt ? 'just for fun' : '$' + r.amt + (k.bets > 1 ? ' a bet' : ' a match')) + (ov && k.bets < 2 ? ', ' + e(ov.toLowerCase()) : '') + '</b><span>' + (r.done ? 'Final' : thru ? 'Thru ' + thru : '') + '</span>' + (sub ? '<small>' + e(sub) + '.</small>' : '') + '</div>' +
+      '<div class="hv-g' + (k.bets > 1 || L.length === 1 ? ' one' : '') + '">' + L.map(function (w) {
+        var m = w.m, key = m.a + '|' + m.b, st = m.rows.some(function (x) { return x.on; }), can = st || m.ghost, O = can && !!open[key], body = hvCard(m, y, !r.amt, how);
+        return '<div class="card hv' + (w.o ? '' : ' mine') + (O ? ' open' : '') + '">' + (can ? '<button type="button" data-hb="' + e(key) + '" aria-expanded="' + O + '">' + body + '</button>' : '<div>' + body + '</div>') +
+          (O ? '<div class="hv-d">' + (m.ghost ? '<div class="hb-n">' + e(ghostSay(m.a, m.part, m.others, m.spans.length)) + '</div>' : m.n && m.spans.length === 1 && m.done ? '<div class="hb-n">' + e(m.to === y ? 'You get ' + m.n : m.strokes) + '.</div>' : '') + (st ? table(m, r.mp, y) : '') + '</div>' : '') + '</div>';
+      }).join('') + '</div>' + (thru ? '<div class="tleg hv-tip">Tap a match for the holes.</div>' : '');
   };
   var GL = { 'low net': 'Low net', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
     putts: 'Putting pot', putt: 'Putting pot', net: 'Low net', sputt: 'Putts', h2h: 'Matches', garb: 'Garbage' };
