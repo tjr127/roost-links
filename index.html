@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roost Golf</title>
-<meta name="rl-version" content="v310, updated Dec 28">
+<meta name="rl-version" content="v311, updated Dec 28">
 <meta name="theme-color" content="#101412">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2477,7 +2477,7 @@ function renderTeams(d) {
         (t.players || []).map(function (p) { return '<span class="tvs-nm' + (p.name === meN && !p.ghost ? ' me' : '') + '">' + chip(p.name) + '<span>' + esc(gName(p)) + '</span></span>'; }).join('') + mbLine(t) + '</div>';
     };
     var rA = o.rank[L[0].name], rB = o.rank[L[1].name], lead = null, gap = '';
-    if (rA && rB && started) { if (rA.place < rB.place) lead = 0; else if (rB.place < rA.place) lead = 1; var gr = lead === null ? null : (lead === 0 ? rA : rB); gap = lead === null ? 'All square' : esc(teamName(L[lead])) + ' ' + (tdLow(td.game, td.scoring) ? 'up ' : 'ahead by ') + esc(tdPts(gr.lead)); }
+    if (rA && rB && started) { if (rA.place < rB.place) lead = 0; else if (rB.place < rA.place) lead = 1; var gr = lead === null ? null : (lead === 0 ? rA : rB); gap = lead === null ? (tw && !d.posted ? (tw.split ? 'Tied, they split it' : 'Tied, settled ' + esc(tw.by)) : 'All square') : esc(teamName(L[lead])) + ' ' + (tdLow(td.game, td.scoring) ? 'up ' : 'ahead by ') + esc(tdPts(gr.lead)); }
     var thN = fair ? fair.n : Math.max(tThru(L[0]), tThru(L[1]));
     var pot = nc && nc.pots && nc.pots.team ? nc.pots.team * (d.cards || []).length : 0;
     var foot = started ?
