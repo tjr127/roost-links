@@ -37,6 +37,7 @@ function getBoardData(fresh) {
   try {
     var d = buildBoardData_();
     d.live = boardLive_();
+    d.nightTriples = true;   // Dec 29 (Ty): Triples is on in the app
     d._gen = gen;
     d._h = { handicaps: boardHash_(d.handicaps), schedule: boardHash_(d.schedule) };
     try { d.entry = entryInfo_(); } catch (x) { console.error(x); }
