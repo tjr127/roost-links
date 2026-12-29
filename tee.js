@@ -221,7 +221,7 @@
   function pickers(tt, me, mn) {
     var T = tt.tees, p = T && T.players && T.players[me], cur = choiceOf(tt, me), tcur = teesOf(tt, me);
     var times = ['Early', 'Late', 'Either'].map(function (c) {
-      var sub = c === 'Either' ? shortTime(tt.times.Early) + ' or ' + shortTime(tt.times.Late) : tt.times[c];
+      var sub = c === 'Either' ? (tt.times.Early && tt.times.Late ? shortTime(tt.times.Early) + ' or ' + shortTime(tt.times.Late) : '') : tt.times[c] || '';
       return '<button type="button" data-tee="' + c + '" class="' + (cur === c ? 'on' : '') + '"' + (cur === c ? ' aria-pressed="true"' : '') + '><b>' + LABEL[c] + '</b><small>' + e(sub) + '</small>' + mark(pend, me, c) + '</button>';
     }).join('');
     // Tees only matter if he's playing: after Can't play they give way to the Reschedule prompt.
@@ -267,7 +267,7 @@
   }
   function osTimes(tt, cur) {
     return '<div class="sd-lab">When can you play?</div><div class="sd-times">' + ['Early', 'Late', 'Either'].map(function (c) {
-      var sub = c === 'Either' ? shortTime(tt.times.Early) + ' or ' + shortTime(tt.times.Late) : tt.times[c];
+      var sub = c === 'Either' ? (tt.times.Early && tt.times.Late ? shortTime(tt.times.Early) + ' or ' + shortTime(tt.times.Late) : '') : tt.times[c] || '';
       return '<button type="button" data-ostime="' + c + '" class="' + (cur === c ? 'on' : '') + '"' + (cur === c ? ' aria-pressed="true"' : '') + '><b>' + LABEL[c] + '</b><small>' + e(sub) + '</small></button>';
     }).join('') + '</div>';
   }

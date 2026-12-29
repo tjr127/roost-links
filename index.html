@@ -1967,6 +1967,7 @@ function ghostOdds(d) {
   return { team: g.team, low: low, list: list, n: level.filter(Boolean).length, all: holes.filter(function (hh) { return hh.counted !== false; }).length };
 }
 window.ghostOdds = ghostOdds;
+function elig0(o) { var n = o.list.map(function (x) { return x.name; }); return n.length > 1 ? n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] : n.join(''); }
 function ghostCard(d) {
   var gN = ghostNight(d), g = gN && gN.ghost; if (!g || g.when !== 'end') return '';
   var tn = ((d.teamDetail && d.teamDetail.teams || [])[g.team] || {}).name || ('Team ' + (g.team + 1));
@@ -1977,11 +1978,12 @@ function ghostCard(d) {
   var head = '<b>\ud83d\udc7b ' + esc(tn) + '\u2019s ghost is spun for at the end</b><small>' + esc(mates.join(' & ')) + (mates.length === 1 ? ' gets' : ' get') + ' one of these guys\u2019 rounds. ' + (g.spin && g.spin.state === 'ready' ? 'The wheel is about to spin!' : 'What each draw would mean right now' + (odd && odd.n && odd.n < odd.all ? ', after the ' + (odd.n === 1 ? 'one hole' : odd.n + ' holes') + ' everybody has finished' : '') + ':') + '</small>';
   if (!o || o.skins) return '<div class="card ghc">' + head + (o && o.skins ? (o.spans ? '<small>The team bets are paid once he\u2019s drawn.</small>' : '<small>Best and worst case aren\u2019t worked out for Team Skins.</small>') : '') + '</div>';
   var ok = o.list.filter(function (x) { return x.total !== null; });
-  if (!ok.length) return '<div class="card ghc">' + head + '<small>Nothing to compare until everybody has finished a hole.</small></div>';
+  // Dec 28: it said "after the one hole everybody has finished: Nothing to compare until everybody has finished a hole"
+  if (!ok.length) return '<div class="card ghc"><b>\ud83d\udc7b ' + esc(tn) + '\u2019s ghost is spun for at the end</b><small>' + esc(mates.join(' & ')) + (mates.length === 1 ? ' gets' : ' get') + ' one of these guys\u2019 rounds: ' + esc(elig0(o)) + '. What each draw would mean shows up once everybody has finished a hole.</small></div>';
   var lab = { win: 'wins', tie: 'ties', lose: 'loses' };
   var rows = o.list.map(function (x) { return '<div class="ghr ' + x.result + '"><span>' + esc(x.name) + '</span><i>' + fmt(x.total) + '</i><em>' + (x.result ? (x.result === 'lose' ? ordPlace(x.place) : lab[x.result]) : '') + '</em></div>'; }).join('');
   var b = ok[0], w = ok[ok.length - 1];
-  return '<div class="card ghc">' + head + '<div class="ghbw"><span>Best case <b>' + esc(b.name) + '</b> ' + fmt(b.total) + '</span><span>Worst case <b>' + esc(w.name) + '</b> ' + fmt(w.total) + '</span></div><div class="ghl">' + rows + '</div></div>';
+  return '<div class="card ghc">' + head + '<div class="ghbw">' + (b.total === w.total ? '<span>No difference yet: <b>' + fmt(b.total) + '</b> with any of them</span>' : '<span>Best case <b>' + esc(b.name) + '</b> ' + fmt(b.total) + '</span><span>Worst case <b>' + esc(w.name) + '</b> ' + fmt(w.total) + '</span>') + '</div><div class="ghl">' + rows + '</div></div>';
 }
 function ordPlace(n) { return n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th'; }
 // Low Ball/Low Total points split on ties (½, ⅓, ⅚ …): show common fractions, otherwise two decimals.

@@ -1778,6 +1778,8 @@ table.tall .l { width: 24%; text-align: left; padding-left: 4px; white-space: no
 table.tall tr.par td { color: var(--muted); font-weight: 500; border-bottom: 1px solid #2a332e; }
 table.tall tr.tm td { border-top: 1px solid #222a25; } table.tall tr.tm td.l { color: var(--ink, #f3f1ea); font-weight: 700; }
 table.tall tr.pl td { color: var(--muted); font-weight: 500; font-size: 13px; padding: 3px 0; } table.tall tr.pl td.l { padding-left: 12px; }
+/* Dec 28: a team of three or four (TR · DK · KOB · CS) goes to a second line instead of being cut off */
+table.tall tr.tm td.l, table.tall tr.tm .tall-x { white-space: normal; line-height: 1.25; } table.tall tr.tm td.l { padding-right: 4px; }
 table.tall td.best { background: rgba(245,177,60,.18); color: var(--amber); } table.tall td.u { color: #ff6b5e; } table.tall td.best.u { color: #ff8a5e; }
 table.tall td.ov { color: #9aa39d; } table.tall td.e { color: #4a544e; } table.tall td.s { font-weight: 700; border-left: 1px solid #2a332e; }
 table.tall th:last-child, table.tall td:last-child { width: 11%; }
