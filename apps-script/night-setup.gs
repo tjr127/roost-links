@@ -172,6 +172,7 @@ function apiNight_(b) {
         night: agentNight_(t), fmt: fmt, hcp: hcp, allow: allow, sides: sides, game: game,
         count: stable ? 'stable' : 'net',
         pots: { team: sides === 'none' ? 0 : nightNum_(pots.team, 0, 50, 5), low: fmt === 'own' ? nightNum_(pots.low, 0, 50, 0) : 0,
+          skins: fmt === 'own' ? nightNum_(pots.skins, 0, 50, 0) : 0,   // Dec 30: own ball Skins
           lputt: nightNum_(pots.lputt, 0, 50, 0), hputt: nightNum_(pots.hputt, 0, 50, 0) },   // Dec 4: putting side bets, $ a man (0 = off)
         tie: { team: tie.team === 'split' ? 'split' : 'tb', low: 'split' },
         tb: tb.length ? tb : ['putts', 'split'],
@@ -184,6 +185,7 @@ function apiNight_(b) {
       if (mix) cfg.mix = mix;
       cfg.over = nightOver_(c.over, nine);
       cfg.fun = nightFun_(c.fun, cfg.pots, fmt);
+      if (cfg.pots.skins || cfg.fun.skins) cfg.skinLeft = c.skinLeft === 'back' ? 'back' : 'split';   // Dec 30: leftover skins: shared by the winners, or money back
       if (fmt === 'ass' || mix) cfg.sha = nightNum_(c.sha, 0.5, 1, 0.85);   // shamble % for holes 13-18
       apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
       SpreadsheetApp.flush();

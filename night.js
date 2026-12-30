@@ -3,7 +3,8 @@
  * Dec 24 (claude/night-setup-ux-review.md): three steps, Who, Game and Money, then only the ones the night needs: matches, teams, 666 partners.
  *   Two parts wait for a flag in the feed: nightGuest (+ Guest, setup.js posts op 'guest') and nightTriples (the format 'tri'; who hits is worked out by supabase/turns/order.ts, for the bar TV).
  * setup.js shows it instead of the step-by-step one once the board feed says nightH2h (night-h2h.gs on the server), and does the saving.
- *   One bet of each kind: h2h, team, six (666), low, lputt, hputt. cfg.over = { team, low, lputt, hputt }: which holes (bets.js OVER).
+ *   nightSkins in the feed shows Skins (Dec 30, Ty: own ball, man against man; bets.js skinsNight).
+ *   One bet of each kind: h2h, team, six (666), low, skins, lputt, hputt. cfg.over = { team, low, skins, lputt, hputt }: which holes (bets.js OVER).
  *   Mix it up: cfg.fmt 'mix', cfg.mix = { segs: [{ fmt, game, w, from, to }], tie, tie2, pay }. ASS is its one-tap preset.
  */
 (function () {
@@ -16,7 +17,7 @@
   var SPAN = { '18': [1, 18], Front: [1, 9], Back: [10, 18], 'Front 6': [1, 6], 'Middle 6': [7, 12], 'Back 6': [13, 18] };
   var HOLES = [[['18', '18 holes'], ['Front', 'Front 9'], ['Back', 'Back 9']], [['Front 6', 'Front 6'], ['Middle 6', 'Middle 6'], ['Back 6', 'Back 6']]];
   var FMT = { own: ['Own ball', 'Everybody plays his own'], scr: ['Scramble', 'Play the best shot'], sha: ['Shamble', 'Best drive, then own ball'], alt: ['Alt shot', 'Pairs take turns'], tri: ['Triples', 'Threes take turns'], mix: ['Mix it up', 'ASS, or any mix of formats'] };
-  var KB = { h2h: ['Head-to-head', 'Man against man'], team: ['Team game', 'Best ball, Vegas and more'], six: ['666', 'Partners swap every six'], low: ['Low net', 'Best net takes the pot'], lputt: ['Low putts', 'Fewest putts takes it'], hputt: ['High putts', 'Most putts takes it'] };
+  var KB = { h2h: ['Head-to-head', 'Man against man'], team: ['Team game', 'Best ball, Vegas and more'], six: ['666', 'Partners swap every six'], low: ['Low net', 'Best net takes the pot'], skins: ['Skins', 'Low score alone wins the hole, ties carry'], lputt: ['Low putts', 'Fewest putts takes it'], hputt: ['High putts', 'Most putts takes it'] };
   // sheet's name, shown as, players a team needs
   var GAMES = [['Min', 'Best ball', 1], ['Vegas', 'Vegas', 2], ['Sum', 'Combined score', 1], ['Avg', 'Team average', 1], ['Max', 'Worst ball', 1], ['Daytona', 'Daytona', 2], ['Reverse Vegas', 'Reverse Vegas', 2], ['Vegas Bird Flip', 'Vegas Bird Flip', 2], ['3 Man Vegas', '3 Man Vegas', 3],
     ['Money Ball', 'Money Ball', 2], ['Low Ball/Low Total', 'Low ball, low total', 2], ['Team Skins - Best Ball', 'Team skins, best ball', 1], ['Team Skins - Combined Score', 'Team skins, combined', 1], ['Alt-Min-Max', 'Low even, high odd', 1], ['Min-Max', 'High even, low odd', 1]];
@@ -28,7 +29,7 @@
   function overName(o) { var r = ''; OVERS.forEach(function (x) { x.forEach(function (y) { if (y[0] === o) r = y[1]; }); }); return r; }
   window.nightOver = overName;
   function ASS() { return [{ fmt: 'alt', game: 'Min', w: 1 }, { fmt: 'scr', game: 'Min', w: 1 }, { fmt: 'sha', game: LBT, w: 2 }]; }
-  function bet(k, x) { var b = { k: k, amt: k === 'lputt' || k === 'hputt' ? 1 : 5, over: 'all', way: 'match', who: 'pairs', game: k === 'six' ? 'Min' : 'Vegas', count: 'net', tie: 'putts', pay: 'both' }; for (var i in x || {}) b[i] = x[i]; return b; }
+  function bet(k, x) { var b = { k: k, amt: k === 'lputt' || k === 'hputt' ? 1 : 5, over: 'all', way: 'match', who: 'pairs', left: 'split', game: k === 'six' ? 'Min' : 'Vegas', count: 'net', tie: 'putts', pay: 'both' }; for (var i in x || {}) b[i] = x[i]; return b; }
 
   function roster() { var en = D().entry; return (en && en.players ? en.players : []).map(function (p) { return { name: p.name, guest: !!p.guest }; }); }
   function scoresIn() { return (D().cards || []).some(function (c) { return (c.holes || []).some(function (h) { return String(h.g) !== ''; }); }); }
@@ -61,7 +62,8 @@
   function splitName(a) { var c = {}; a.forEach(function (x) { c[x] = (c[x] || 0) + 1; }); return Object.keys(c).sort(function (x, y) { return y - x; }).map(function (s) { return c[s] + (c[s] > 1 ? ' teams' : ' team') + ' of ' + s; }).join(', '); }
   function why(k) {   // why a bet can't be on tonight ('' = it can)
     var n = S.men.length; if (n < 2) return 'Needs 2 players';
-    if (S.fmt !== 'own' && (k === 'h2h' || k === 'low' || k === 'six')) return 'Own ball only';
+    if (S.fmt !== 'own' && (k === 'h2h' || k === 'low' || k === 'skins' || k === 'six')) return 'Own ball only';
+    if (k === 'skins' && !D().nightSkins) return 'Coming soon';
     if (k === 'six') return n !== 4 ? 'Needs exactly 4 players' : S.nine !== '18' ? 'Needs 18 holes' : get('team') ? 'Not with a team game' : '';
     if (k === 'team') return !splits().length ? 'Needs 3 players or more' : get('six') ? 'Not with 666' : '';
     return '';
@@ -112,7 +114,7 @@
     var F = function (k) { return !!(window.betsFun && betsFun(c, k)); };
     if (c.sides === 'six' && (p.team || F('team'))) { S0.bets.push(bet('six', { amt: p.team || 0, game: c.game || 'Min' })); S0.six = (c.six || []).slice(); }
     else if (p.team || F('team')) S0.bets.push(bet('team', { amt: p.team || 0, game: c.game || 'Min', over: ov.team || 'all', count: c.count || 'net', tie: tie, pay: (c.mix || {}).pay || 'both' }));
-    ['low', 'lputt', 'hputt'].forEach(function (k) { if (p[k] || F(k)) S0.bets.push(bet(k, { amt: p[k] || 0, over: ov[k] || 'all' })); });
+    ['low', 'skins', 'lputt', 'hputt'].forEach(function (k) { if (p[k] || F(k)) S0.bets.push(bet(k, { amt: p[k] || 0, over: ov[k] || 'all', left: c.skinLeft === 'back' ? 'back' : 'split' })); });
     if (c.mix) { S0.halves = c.mix.segs.length === 2; S0.segs = c.mix.segs.map(function (x) { return { fmt: x.fmt, game: x.game, w: x.w }; }); while (S0.segs.length < 3) S0.segs.push(ASS()[S0.segs.length]); S0.tie = c.mix.tie; S0.tie2 = c.mix.tie2; }
     if (c.ghost) S0.anyG = true; if (c.ghost) S0.ghost = c.ghost.when === 'end' ? 'end' : 'start';
     S0.teams = [].concat.apply([], c.teams || []);
@@ -132,10 +134,10 @@
   }
   function payload() {
     var t = lv('team'), x = lv('six'), h = lv('h2h'), T = t ? teamsOf() : [], own = S.fmt === 'own', ov = {}, pots = { team: t ? t.amt : x ? x.amt : 0 };
-    ['low', 'lputt', 'hputt'].forEach(function (k) { var b = lv(k); pots[k] = b ? b.amt : 0; if (b && S.nine === '18' && b.over !== 'all') ov[k] = b.over; });
+    ['low', 'skins', 'lputt', 'hputt'].forEach(function (k) { var b = lv(k); pots[k] = b ? b.amt : 0; if (b && S.nine === '18' && b.over !== 'all') ov[k] = b.over; });
     if (t && !isMix() && S.nine === '18' && t.over !== 'all') ov.team = t.over;
     var cfg = { fmt: S.fmt, hcp: S.hcp, allow: S.hcp === 'gross' ? 0 : S.fmt === 'sha' ? S.sha / 100 : 1, sha: isMix() ? S.sha / 100 : undefined, game: x ? x.game : !t ? '' : one() || isMix() ? 'Min' : t.game, count: t && !one() && !isMix() ? t.count : 'net',
-      fun: ['low', 'lputt', 'hputt'].reduce(function (o, k) { var b = lv(k); if (b && !b.amt) o[k] = 1; return o; }, {}), sides: x ? 'six' : undefined, six: x ? S.six.slice(0, 4) : undefined, ghostWhen: ghOn() ? S.ghost : undefined, pots: pots, tie: { team: t && t.tie === 'split' ? 'split' : 'tb' }, tb: !t || t.tie === 'split' ? ['split'] : t.tie === 'net' && !one() ? ['net', 'putts', 'split'] : ['putts', 'split'], over: ov };
+      skinLeft: lv('skins') ? lv('skins').left : undefined, fun: ['low', 'skins', 'lputt', 'hputt'].reduce(function (o, k) { var b = lv(k); if (b && !b.amt) o[k] = 1; return o; }, {}), sides: x ? 'six' : undefined, six: x ? S.six.slice(0, 4) : undefined, ghostWhen: ghOn() ? S.ghost : undefined, pots: pots, tie: { team: t && t.tie === 'split' ? 'split' : 'tb' }, tb: !t || t.tie === 'split' ? ['split'] : t.tie === 'net' && !one() ? ['net', 'putts', 'split'] : ['putts', 'split'], over: ov };
     if (isMix()) cfg.mix = { segs: segs(), tie: S.tie, tie2: S.tie2, pay: t.pay };
     if (h) { var pr = []; for (var i = 0; i < S.pairs.length; i += 2) pr.push(S.pairs.slice(i, i + 2)); cfg.h2h = { way: h.way, who: h.who, over: S.nine === '18' ? h.over : 'all', amt: h.amt, pairs: pr }; }
     return { op: 'save', cfg: cfg, players: (T.length ? [].concat.apply([], T) : x ? S.six : S.men).filter(function (p) { return p !== GH; }), nine: S.nine, teams: T };
@@ -169,14 +171,16 @@
       var p = parts(b), many = p.length > 1, op = S.open === k, sum = [];
       if (k === 'h2h') { sum.push(b.way === 'match' ? 'Match play' : 'Stableford', b.who === 'all' ? 'everyone v everyone' : 'picked pairs'); }
       if (S.nine === '18' && k !== 'six' && !(k === 'team' && isMix())) sum.push(b.over === 'all' ? 'all 18' : overName(b.over).toLowerCase());
+      if (k === 'skins' && b.amt) sum.push(b.left === 'back' ? 'leftover skins: money back' : 'leftover skins go to the winners');
       if (k === 'team' && isMix()) sum.push(b.pay === 'both' ? 'each stretch and the whole night' : b.pay === 'each' ? 'each stretch' : 'whole night');
       if (k === 'team' && !(isMix() && S.men.length === 4)) sum.push(b.tie === 'split' ? 'ties split' : 'ties: ' + (b.tie === 'net' ? 'low net' : 'fewest putts'));
       out += '<div class="nw-amt"><span>' + (many ? 'Each of ' + p.length + ' bets' : k === 'h2h' ? 'A match' : 'A man') + '</span>' + step('amt:' + k, b.amt || 'Just for fun', '', 0, 50, 1, b.amt ? '$' : '', '') + '</div>' + (many && b.amt ? '<div class="nw-sum">' + p.map(function (x) { return e(x) + ' $' + b.amt; }).join(' + ') + ' = <b>$' + b.amt * p.length + (k === 'h2h' ? ' a match' : ' a man') + '</b></div>' : '') +
-        (k === 'h2h' ? (function (q) { return fine(q.matches + (q.matches === 1 ? ' match' : ' matches') + (q.each > 1 ? ', ' + q.each + ' for each man' : '') + (b.amt ? (q.part ? ', one against the ghost' : '. Most you can lose is $' + q.most) + '. All square is no money.' : '. Scored and shown on the board, no money on it.')) + (q.part ? ghostRisk(b.amt, q) : ''); })(betsRisk(b, S.men.length, S.nine === '18')) : '');
+        (k === 'h2h' ? (function (q) { return fine(q.matches + (q.matches === 1 ? ' match' : ' matches') + (q.each > 1 ? ', ' + q.each + ' for each man' : '') + (b.amt ? (q.part ? ', one against the ghost' : '. Most you can lose is $' + q.most) + '. All square is no money.' : '. Scored and shown on the board, no money on it.')) + (q.part ? ghostRisk(b.amt, q) : ''); })(betsRisk(b, S.men.length, S.nine === '18')) : k === 'skins' ? (b.amt ? fine('$' + b.amt * S.men.length + (many ? ' pot on each bet' : ' pot') + ', split by skins won.') : '') : '');
       if (sum.length) out += '<button type="button" class="nw-more" data-ns="open:' + k + '" aria-expanded="' + op + '"><span>' + e(sum.join(', ').replace(/^./, function (c) { return c.toUpperCase(); })) + '</span><b>' + (op ? 'Done' : 'Change') + '</b></button>';
       if (op) out += '<div class="nw-opts">' + (k === 'h2h' ? h('How a match is won') + '<div class="su-row2">' + opt('way:match', 'Match play', 'Hole by hole', b.way === 'match') + opt('way:stable', 'Stableford', 'Points, like league night', b.way === 'stable') + '</div>' + h('Who plays whom') + '<div class="su-row2">' + opt('wh:pairs', 'Pick the pairs', S.men.length % 2 ? 'Odd man plays a ghost' : 'You set them next', b.who === 'pairs') + opt('wh:all', 'Everyone v everyone', '3 to 5 players', b.who === 'all', S.men.length < 3 || S.men.length > 5) + '</div>' : '') +
         (k === 'team' && isMix() ? h('What pays') + '<div class="su-row3 su-over">' + opt('pay:both', 'Both', '', b.pay === 'both') + opt('pay:each', 'Each stretch', '', b.pay === 'each') + opt('pay:all', 'Whole night', '', b.pay === 'all') + '</div>' : '') +
         (S.nine === '18' && k !== 'six' && !(k === 'team' && isMix()) ? h('One bet') + '<div class="su-row3 su-over">' + [['all', 'All 18'], ['front', 'Front 9'], ['back', 'Back 9'], ['six1', 'Front 6'], ['six2', 'Middle 6'], ['six3', 'Back 6']].map(function (o) { return opt('over:' + k + ':' + o[0], o[1], '', b.over === o[0]); }).join('') + '</div>' + h('Three bets') + '<div class="su-row2">' + opt('over:' + k + ':nassau', 'Front, back, 18', 'One on each nine, one on the total', b.over === 'nassau') + opt('over:' + k + ':sixes', 'Each six', 'One on every six holes', b.over === 'sixes') + '</div>' : '') +
+        (k === 'skins' && b.amt ? h('Skins left over at the end') + '<div class="su-row2">' + opt('skl:split', 'To the winners', 'Skin winners share it', b.left !== 'back') + opt('skl:back', 'Money back', 'Split evenly, everybody', b.left === 'back') + '</div>' : '') +
         (k === 'team' && !(isMix() && S.men.length === 4) ? h('If teams tie') + '<div class="su-row' + (one() ? 2 : 3) + ' su-over">' + opt('tb:putts', 'Fewest putts', '', b.tie === 'putts') + (one() ? '' : opt('tb:net', 'Low net', '', b.tie === 'net')) + opt('tb:split', 'Split it', '', b.tie === 'split') + '</div>' : '') + '</div>';
     }
     return out + '</div>';
@@ -219,7 +223,7 @@
     },
     money: function () {
       var tot = 0; live().forEach(function (b) { tot += most(b); });
-      return '<div class="nw-tot"><span>' + (!tot && live().length ? 'Every bet tonight' : 'Most any man can lose tonight') + '</span><b>' + (!tot && live().length ? 'Just for fun' : '$' + tot) + '</b></div>' + (get('six') && !why('six') ? betCard('six', true) : get('team') && !why('team') ? betCard('team', true) : '') + ['h2h', 'low', 'lputt', 'hputt'].map(function (k) { return betCard(k); }).join('');
+      return '<div class="nw-tot"><span>' + (!tot && live().length ? 'Every bet tonight' : 'Most any man can lose tonight') + '</span><b>' + (!tot && live().length ? 'Just for fun' : '$' + tot) + '</b></div>' + (get('six') && !why('six') ? betCard('six', true) : get('team') && !why('team') ? betCard('team', true) : '') + ['h2h', 'low', 'skins', 'lputt', 'hputt'].filter(function (k) { return k !== 'skins' || D().nightSkins; }).map(function (k) { return betCard(k); }).join('');
     },
     pairs: function () {
       var L = [], b = lv('h2h'); for (var i = 0; i < S.pairs.length; i += 2) L.push(i);
@@ -257,7 +261,7 @@
       var row = function (l, p, t) { return '<div class="card nw-row"><span><small>' + l + '</small>' + t + '</span><button type="button" class="su-link" data-su="edit:' + p + '" aria-label="Edit ' + l.toLowerCase() + '">Edit</button></div>'; };
       var amt = function (k, l) { if (!P[k] && !(window.betsFun && betsFun(c, k))) return; var n = window.betsCount ? betsCount(c, k) : 1, o = (c.over || {})[k]; l = P[k] ? l : l.charAt(0).toUpperCase() + l.slice(1); m.push(B((P[k] ? (n > 1 ? n + ' × ' : '') + '$' + P[k] + ' ' : '') + e(l) + (o && o !== 'all' ? ', ' + overName(o).toLowerCase() : '') + (P[k] ? '' : ', just for fun'))); };
       amt('team', g || x.name); if (c.h2h) { var hn = window.betsSpans ? betsSpans(c.h2h.over, true).length : 1; m.push(B((c.h2h.amt ? (hn > 1 ? hn + ' × ' : '') + '$' + c.h2h.amt + ' head-to-head, ' : 'Head-to-head, just for fun, ') + (c.h2h.way === 'match' ? 'match play' : 'Stableford') + (c.h2h.who === 'all' ? ', everyone v everyone' : '') + (c.h2h.over !== 'all' ? ', ' + overName(c.h2h.over).toLowerCase() : ''))); }
-      amt('low', 'low net'); amt('lputt', 'low putts'); amt('hputt', 'high putts');
+      amt('low', 'low net'); amt('skins', 'skins'); if (P.skins) m.push('<small>Leftover skins: ' + (c.skinLeft === 'back' ? 'money back to everybody' : 'shared by the skin winners') + '</small>'); amt('lputt', 'low putts'); amt('hputt', 'high putts');
       return row('Who', 'who', B(men.length + ' playing') + B(e(men.join(', '))) + (gh ? B('\ud83d\udc7b ' + (gh.name ? e(gh.name) + '’s round counts twice, for Team ' + (gh.team + 1) : 'Ghost for Team ' + (gh.team + 1) + ', spun after the round')) : '')) +
         row('Game', 'game', B((x.holes || '18 holes') + ', ' + e(x.name)) + (g ? B(e(g)) : '') + (c.mix ? c.mix.segs.map(function (y) { return B('Holes ' + y.from + ' to ' + y.to + ': ' + e(FMT[y.fmt][0].toLowerCase() + (y.fmt === 'sha' || y.fmt === 'own' ? ', ' + gn(y.game).toLowerCase() : '')) + ', ' + (y.game === LBT && y.fmt !== 'alt' && y.fmt !== 'scr' ? 2 : y.w) + ((y.game === LBT && y.fmt !== 'alt' && y.fmt !== 'scr') || y.w > 1 ? ' points' : ' point')); }).join('') : '') + '<small>' + e(x.strokes) + (d.cursed && d.cursed.on ? '. Cursed putts are on' : '') + '</small>') +
         row('Money', 'money', m.join('') || B('No bets')) +
@@ -289,6 +293,7 @@
       else if (k === 'gh') { S.ghost = v; if (v !== 'no' && !get('team') && !get('six')) S.bets.unshift(bet('team')); fix(); }
       else if (k === 'way') get('h2h').way = v; else if (k === 'wh') get('h2h').who = v; else if (k === 'over') get(p[1]).over = p[2]; else if (k === 'pay') get('team').pay = v; else if (k === 'count') get('team').count = v; else if (k === 'tb') get('team').tie = v;
       else if (k === 'amt') { var ab = get(p[1]); ab.amt = Math.max(0, Math.min(50, ab.amt + Number(p[2]))); }
+      else if (k === 'skl') get('skins').left = v;
       else if (k === 'halves') { S.halves = v === '1'; var d = ASS(); S.segs = S.halves ? [d[1], d[2], d[2]] : d; }
       else if (k === 'mf') S.segs[p[1]].fmt = p[2]; else if (k === 'mw') S.segs[p[1]].w = Number(p[2]);
       else if (k === 'tie') S.tie = v; else if (k === 'tie2') S.tie2 = v;

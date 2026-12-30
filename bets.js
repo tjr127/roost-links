@@ -272,6 +272,38 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     var r = tally(q.men, q.games, String(n) >= '2026-12-27'); r.done = true; r.noTeam = q.noTeam; r.err = q.err; return r;
   }
 
+  // ---- Skins (Ty, Dec 3 and Dec 30, 2026): own ball, everybody against everybody. Low score alone wins the hole (net, or gross on a gross night),
+  // ties carry, the pot is split per skin. Skins still riding when the bet ends (Ty, Dec 30, his pick each night, cfg.skinLeft):
+  // 'split' = shared by the skin winners (the pot over the skins won), 'back' = each hole is an even part of the pot and the leftover part goes back
+  // to everybody evenly. Nobody won any = money back.
+  // A hole is decided once everybody has it, holes in order. Team skins (on the to-do list) only need other units: who = the team, by = its one score a hole.
+  // skinsNight(d) -> { k, amt, men, spans: [{ label, n, thru, done, rows, won: { name: skins }, total, carry, next, worth, each, back }], won: { name: $ }, paid, left } or null. back = what each man gets back.
+  function skinRun(units, holes) {
+    var rows = [], won = {}, total = 0, carry = 0, i = 0; units.forEach(function (u) { won[u.label] = 0; });
+    for (; i < holes.length; i++) {
+      var h = holes[i].h, v = units.map(function (u) { return h in u.by ? u.by[h] : null; }); if (!units.length || v.indexOf(null) >= 0) break;
+      var lo = Math.min.apply(null, v), w = units.filter(function (u, k) { return v[k] === lo; }), worth = carry + 1, win = w.length === 1 ? w[0] : null;
+      if (win) { won[win.label] += worth; total += worth; carry = 0; } else carry = worth;
+      rows.push({ h: h, par: holes[i].par, low: lo, who: w.map(function (u) { return u.label; }), win: win && win.label, worth: worth });
+    }
+    return { n: holes.length, thru: i, done: holes.length > 0 && i === holes.length, rows: rows, won: won, total: total, carry: carry, next: i < holes.length ? holes[i].h : null, worth: carry + 1 };
+  }
+  function skinsNight(d) {
+    var n = d && d.roundType === 'Casual' && d.night, amt = n ? Number((n.pots || {}).skins) || 0 : 0; if (!n || n.fmt !== 'own' || (!amt && !isFun(n, 'skins'))) return null;
+    var cards = d.cards || [], hs = ((cards[0] || {}).holes || []).map(function (x) { return { h: Number(x.hole), par: num(x.par) }; }); if (cards.length < 2 || !hs.length) return null;
+    var units = cards.map(function (c) { var by = {}; (c.holes || []).forEach(function (x) { var v = num(x.n); if (v !== null && num(x.g) !== null) by[Number(x.hole)] = v; }); return { label: c.name, who: [c.name], by: by }; });
+    var left = n.skinLeft === 'back' ? 'back' : 'split', B = { k: 'skins', amt: amt, left: left, men: cards.length, won: {}, paid: 0, spans: [] }; units.forEach(function (u) { u.who.forEach(function (p) { B.won[p] = 0; }); });
+    spansOf((n.over || {}).skins, hs.length === 18).forEach(function (sp) {
+      var s = skinRun(units, hs.length === 18 ? hs.filter(function (x) { return x.h >= sp[1] && x.h <= sp[2]; }) : hs); s.label = sp[0];
+      s.each = !s.total ? 0 : amt * cards.length / (left === 'back' ? s.n : s.total);   // what a skin pays
+      s.back = !s.done ? 0 : !s.total ? amt : left === 'back' ? amt * s.carry / s.n : 0;
+      if (s.done) { B.paid += amt; units.forEach(function (u) { u.who.forEach(function (p) { B.won[p] += s.each * s.won[u.label] / u.who.length + s.back; }); }); }
+      B.spans.push(s);
+    });
+    B.done = B.spans.every(function (s) { return s.done; });
+    return B;
+  }
+
   // ---- screens ----
   function on(d) { return !!(d && d.roundType === 'Casual' && d.night && d.night.h2h); }
   function upEach(each, amt) { var c = Math.round((each - amt) * 100); return c > 0 ? '+' + usd(c) + ' each' : 'Even'; }   // Dec 26 (Ty): what a winner is up, without his own stake (same as the bar TV)
@@ -284,7 +316,26 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
   }
   window.spanBetsHtml = function (d, keys) { var S = spanBets(d), y = me(), T = { team: 'Team game', low: 'Low net', lputt: 'Low putts', hputt: 'High putts' }; return keys.map(function (k) { return S[k] ? spanCard(S[k], T[k], y) : ''; }).join(''); };
   window.mixHtml = function (d) { var r = mixNight(d); return r ? duoHtml(d, r, me()) : ''; };   // the pairs board: duo.js
-  function hasMoney(d) { var n = d && d.roundType === 'Casual' && d.night; if (!n) return false; var p = n.pots || {}; return !!(Number((n.h2h || {}).amt) || Number(p.team) || Number(p.low) || Number(p.lputt) || Number(p.hputt)); }
+  function sk(n) { return n + (n === 1 ? ' skin' : ' skins'); }
+  // The Skins card on the Individual tab: who has how many and what they pay, the next hole, and every hole behind a tap.
+  function skinsHtml(d) {
+    var B = skinsNight(d); if (!B) return ''; var y = me(), pot = B.amt * B.men, many = B.spans.length > 1, nm = function (p) { return p === y ? 'You' : p; };
+    return '<div class="card hb-m skn"><div class="hb-top"><b>Skins</b><span class="hb-x">' + (B.done ? 'Final' : '') + '</span></div><div class="hb-k">' + (B.amt ? '$' + B.amt + ' a man, $' + pot + ' pot' + (many ? ' on each of ' + B.spans.length + ' bets' : '') : 'Just for fun') + (d.night.hcp === 'gross' ? ', gross scores' : ', net scores') + '</div>' +
+      B.spans.map(function (s, i) {
+        var L = Object.keys(s.won).filter(function (p) { return s.won[p]; }).sort(function (a, b) { return s.won[b] - s.won[a] || (b === y) - (a === y) || (a < b ? -1 : 1); }), key = 'skins' + i, O = !!open[key];
+        var state = !s.thru ? 'Not started' : s.done ? (!s.total ? 'Nobody won a skin' + (B.amt ? ', money back' : '') : (B.amt ? 'Each skin pays ' + usd(Math.round(s.each * 100)) : sk(s.total) + ' won') + (s.carry ? '<small>' + sk(s.carry) + ' left over' + (!B.amt ? '' : B.left === 'back' ? ', ' + usd(Math.round(s.back * 100)) + ' back to each man' : ', shared by the skin winners') + '</small>' : '')) : 'Hole ' + s.next + ' is worth ' + sk(s.worth);
+        return '<div class="hb-s"><span>' + (s.label ? '<small>' + e(s.label) + '</small>' : '') + '<b>' + state + '</b></span><span class="hb-x">' + (s.done ? '' : s.thru ? 'Thru ' + s.thru : '') + '</span></div>' +
+          L.map(function (p) { return '<div class="skn-r' + (p === y ? ' me' : '') + '"><span>' + e(nm(p)) + '</span><span>' + sk(s.won[p]) + '</span>' + (B.amt && s.done ? '<b>' + usd(Math.round(s.won[p] * s.each * 100)) + '</b>' : '') + '</div>'; }).join('') +
+          (s.thru ? '<button type="button" class="hb-o" data-skn="' + key + '" aria-expanded="' + O + '">' + (O ? 'Hide the holes' : 'Hole by hole') + '</button>' : '') +
+          (O ? '<table class="hb-t skn-t"><tr><th>Hole</th><th>Par</th><th>Low</th><th>Who</th><th>Skins</th></tr>' + s.rows.map(function (r) { return '<tr><td>' + r.h + '</td><td>' + (r.par === null ? '' : r.par) + '</td><td>' + r.low + '</td><td class="' + (r.win ? 'w' : '') + '">' + (r.win ? e(nm(r.win)) : r.who.length > 2 ? r.who.length + ' tied' : r.who.map(function (p) { return e(nm(p)); }).join(' / ') + ' tied') + '</td><td>' + (r.win ? r.worth : r.h === s.rows[s.rows.length - 1].h && s.done ? 'Left over' : 'Carry') + '</td></tr>'; }).join('') + '</table>' : '');
+      }).join('') + '</div>';
+  }
+  window.skinsNight = skinsNight; window.skinRun = skinRun; window.skinsHtml = skinsHtml;
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-skn]'), k, box; if (!t) return; k = t.getAttribute('data-skn'); open[k] = !open[k];
+    box = document.getElementById('skins'); if (!box) return; box.innerHTML = skinsHtml(window.data); t = box.querySelector('[data-skn="' + k + '"]'); if (t) t.focus({ preventScroll: true });
+  });
+  function hasMoney(d) { var n = d && d.roundType === 'Casual' && d.night; if (!n) return false; var p = n.pots || {}; return !!(Number((n.h2h || {}).amt) || Number(p.team) || Number(p.low) || Number(p.skins) || Number(p.lputt) || Number(p.hputt)); }
   // Is there a Settle up tab? Casual: a bet from Night setup, or Garbage. League (Ty, Dec 26): only once everybody has finished.
   function settleOn(d) { if (!d) return false; if (d.roundType === 'Casual') return hasMoney(d) || garbOn(); return !!(d.cards || []).length && !!window.nightRows && nightRows(d).done; }
   var open = {};
@@ -332,7 +383,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
           (O ? '<div class="hv-d">' + (m.ghost ? '<div class="hb-n">' + e(ghostSay(m.a, m.part, m.others, m.spans.length)) + '</div>' : m.n && m.spans.length === 1 && m.done ? '<div class="hb-n">' + e(m.to === y ? 'You get ' + m.n : m.strokes) + '.</div>' : '') + (st ? table(m, r.mp, y) : '') + '</div>' : '') + '</div>';
       }).join('') + '</div>' + (thru ? '<div class="tleg hv-tip">Tap a match for the holes.</div>' : '');
   };
-  var GL = { 'low net': 'Low net', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
+  var GL = { 'low net': 'Low net', skins: 'Skins', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
     putts: 'Putting pot', putt: 'Putting pot', net: 'Low net', sputt: 'Putts', h2h: 'Matches', garb: 'Garbage' };
   var SETTLED = '2026-12-25';   // Dec 26 (Ty): every night up to this one has been settled, so it shows as paid on every phone
   // ---- paid marks everybody sees (Ty, Dec 26): kept on Supabase (Edge Function "settle"), one line per tap with who and when ----

@@ -2,7 +2,7 @@
 // scores, shaped like the real feed on a casual night, so the booth, the bar TV and the TEST app show it as they would. Whistling Straits
 // (GSPro: DPC Lake Michigan). Everybody on the card is a robot. Pure, no database, never saved anywhere but test_room.
 // What to play comes from state.plan in test_room (today's only), read when the launcher asks for a league night (league=on):
-//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6", over: { team, low, lputt, hputt }, fun: { low, lputt, hputt } (on for $0), h2h: { way, who, over, amt, pairs }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
+//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6", over: { team, low, skins, lputt, hputt }, fun: { low, skins, lputt, hputt } (on for $0), h2h: { way, who, over, amt, pairs }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
 // Dec 27: h2h.pairs = [["Ty","KOB"],["Tom","Nick"],["Clint"]] says who meets whom, the man by himself plays the ghost (without it: two by two in tee order).
 //   teams: a team can have "Ghost" in it, with ghostWhen: "end" (spun for after the round) or "start" (drawn at setup). game: Min, Max, Sum, Vegas or
 //   Reverse Vegas, net. The spin: set state.casual.ghost by SQL, spin = { state: "ready", at }, then name + spin = { state: "spun", at, spunAt }; the
@@ -11,6 +11,7 @@
 //   out from the cards). curse: true = cursed putts are on, for a round with GSPro's auto putt: the agent rolls, its hole counts with the curse.
 //   Dec 28: fmt: "scr" | "alt" | "sha" = a night of only that format, teams of any size the app takes (scramble 2-4, alt shot 2, shamble 2-4 and a ghost).
 //   Scramble and alt shot: one score a team, off the team's handicap (scrWriteHcps_). Shamble: allow = the part of his handicap each man gets (0.85).
+//   Dec 30: skins: $ a man (own ball only), skinLeft: "split" | "back" = leftover skins to the skin winners, or money back. The app works them out (bets.js).
 //   tees: { Donnie: "Medium" } = what the cards say; hcp: "gross" = no strokes tonight.
 import { COURSE_IDX as IDX, COURSE_PAR as PAR, COURSE_TEES as TEES, type Man } from "./league.ts";
 type S = Record<string, any>;
@@ -43,7 +44,7 @@ export function strokes(r: S, men: Man[], n: string, hole: number): number {
 export const wants = (r: S, today: string) => !!(r.plan && r.plan.day === today);
 /** At setup. Same rules as nightH2h_ in apps-script/night-h2h.gs: the pairs he picked, anybody missing goes on the end, the odd man plays the ghost. */
 export function startCasual(r: S) {
-  const p = r.plan, men: string[] = r.players.slice(), nine = SP[p.nine] ? p.nine : "18", c: S = { nine, day: p.day, low: Number(p.low) || 0, lputt: Number(p.lputt) || 0, hputt: Number(p.hputt) || 0, team: 0, teams: [], game: "Min", h2h: null, over: nine === "18" ? p.over || {} : {}, fun: p.fun || {} };
+  const p = r.plan, men: string[] = r.players.slice(), nine = SP[p.nine] ? p.nine : "18", c: S = { nine, day: p.day, low: Number(p.low) || 0, skins: Number(p.skins) || 0, skinLeft: p.skinLeft === "back" ? "back" : "split", lputt: Number(p.lputt) || 0, hputt: Number(p.hputt) || 0, team: 0, teams: [], game: "Min", h2h: null, over: nine === "18" ? p.over || {} : {}, fun: p.fun || {} };
   if (p.tees) c.tees = p.tees; if (p.hcp === "gross") c.gross = true;
   if (p.curse) c.curse = true;
   if (Array.isArray(p.six) && p.six.length === 4 && new Set(p.six).size === 4 && men.length === 4 && p.six.every((n: string) => men.includes(n)) && nine === "18") { c.six = p.six.slice(); c.team = Number(p.team) || 0; if (GAME[p.game]) c.game = p.game; }
@@ -67,6 +68,7 @@ export function startCasual(r: S) {
   if (p.ass && c.teams.length > 1 && c.teams.every((t: string[]) => t.length === 2)) c.ass = { tees: p.ass.tees || {}, sha: 0.85 };
   // Dec 28: a night of only one team format. Without good teams it stays own ball, and handle() says so.
   if (["scr", "alt", "sha"].includes(p.fmt) && !c.six && !c.ass && !fmtBad(p, men)) { c.fmt = p.fmt; c.low = 0; if (p.fmt !== "sha") c.game = "Min"; else c.allow = c.gross ? 0 : Math.max(0.5, Math.min(1, Number(p.allow) || 0.85)); }
+  if (c.fmt || c.tri || c.ass) { c.skins = 0; if (c.fun.skins) { c.fun = { ...c.fun }; delete c.fun.skins; } }
   r.casual = c;
 }
 /** What's wrong with the plan's teams for a scramble, alt shot or shamble night, or "". Same rules as apiNight_. */
@@ -107,9 +109,9 @@ export function casual(r: S, men: Man[], today: string, kind: string): S {
   const day = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
   const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + (/6$/.test(C.nine) ? "" : " 9"));
   return { ok: true, data: {
-    title, roundType: "Casual", live: true, prom: false, lg: null, matches: [], nightH2h: true, sixHoles: true, cards, field, cursed: { on: !!C.curse }, ctp: { on: false, rev: 0 },
-    night: { night: title, fmt: C.fmt ?? (C.tri ? "tri" : C.ass ? "mix" : "own"), ...(C.tri || ((C.fmt === "scr" || C.fmt === "alt") && !C.gross) ? { thc: C.teams.map((t: string[]) => hcp(r, men, t[0])) } : {}), ...(C.ass ? { mix: ASS_MIX, sha: C.ass.sha } : {}), hcp: C.gross ? "gross" : "net", allow: C.gross ? 0 : C.allow ?? 1, sides: C.six ? "six" : C.teams.length ? "fixed" : "none", ...(C.six ? { six: C.six } : {}), game: C.teams.length || C.six ? C.game : "", count: "net", pots: { team: C.team, low: C.low, lputt: C.lputt, hputt: C.hputt ?? 0 },
-      tie: { team: "tb", low: "split" }, tb: ["putts", "split"], teams: C.teams, over: C.over ?? {}, fun: C.fun ?? {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}), ...(ghost ? { ghost } : {}) },
+    title, roundType: "Casual", live: true, prom: false, lg: null, matches: [], nightH2h: true, nightSkins: true, sixHoles: true, cards, field, cursed: { on: !!C.curse }, ctp: { on: false, rev: 0 },
+    night: { night: title, fmt: C.fmt ?? (C.tri ? "tri" : C.ass ? "mix" : "own"), ...(C.tri || ((C.fmt === "scr" || C.fmt === "alt") && !C.gross) ? { thc: C.teams.map((t: string[]) => hcp(r, men, t[0])) } : {}), ...(C.ass ? { mix: ASS_MIX, sha: C.ass.sha } : {}), hcp: C.gross ? "gross" : "net", allow: C.gross ? 0 : C.allow ?? 1, sides: C.six ? "six" : C.teams.length ? "fixed" : "none", ...(C.six ? { six: C.six } : {}), game: C.teams.length || C.six ? C.game : "", count: "net", pots: { team: C.team, low: C.low, skins: C.skins ?? 0, lputt: C.lputt, hputt: C.hputt ?? 0 },
+      ...(C.skins || C.fun?.skins ? { skinLeft: C.skinLeft } : {}), tie: { team: "tb", low: "split" }, tb: ["putts", "split"], teams: C.teams, over: C.over ?? {}, fun: C.fun ?? {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}), ...(ghost ? { ghost } : {}) },
     teams: teams.map((t) => ({ team: t.team, score: t.score, game: C.game, players: t.names.join(", "), members: t.names.map((n) => ({ name: n, thru: thru(n) })) })), teamGame: C.six ? { scoring: "Net", game: C.game, desc: "" } : C.ass ? { scoring: "Net", game: "", desc: "" } : C.teams.length ? { scoring: "Net", game: C.game, desc: DESC[C.game] ?? "" } : {},
     teamDetail: !C.teams.length || C.ass ? null : { game: C.game, scoring: "Net", counted: "Total", desc: "", minPlayers: least, lowWins: true, holes: hs.map((h, i) => ({ col: i + 4, hole: h, par: String(PAR[h - 1]), counted: true })),
       teams: teams.map((t) => ({ name: t.team, players: t.names.map((n) => ({ name: n, scores: hs.map((h) => { const v = net(n, h); return v === null ? "" : String(v); }) })), team: t.by, birdie: hs.map(() => false), total: t.score, eligible: t.ok })) },

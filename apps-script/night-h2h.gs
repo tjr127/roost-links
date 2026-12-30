@@ -2,7 +2,7 @@
 // Casual-night bets from the app's Night setup (Dec 23-24, 2026): head-to-heads, Mix it up, bets over part of the round, + Guest,
 // and the money saved at Finish the night. The TEST app uses this same file (testapp/build.mjs copies it as it is).
 // Used by night-setup.gs (apiNight_, nightFinish_) and scramble.gs (scrAgentHoles_, scrMates_).
-// getBoardData: d.nightH2h = true; d.nightGuest = true;   (the switches for the app; take the first away to go back to the old setup)
+// getBoardData: d.nightH2h = true; d.nightGuest = true; d.nightSkins = true;   (the switches for the app; take the first away to go back to the old setup)
 // ===================================================================
 /** Checks the app's head-to-head setup. null = none, { error } = say so, else what gets stored. prev = the stored one (keeps the ghost's draw). */
 function nightH2h_(h, players, fmt, nine, prev) {
@@ -45,19 +45,19 @@ function nightMix_(m, fmt, nine, teams) {
 /** Which holes each bet covers. Only on 18 holes; 'all' isn't stored. */
 function nightOver_(o, nine) {
   var out = {}; if (String(nine) !== '18') return out;
-  ['team', 'low', 'lputt', 'hputt'].forEach(function (k) { if (['front', 'back', 'nassau', 'six1', 'six2', 'six3', 'sixes'].indexOf((o || {})[k]) >= 0) out[k] = o[k]; });
+  ['team', 'low', 'skins', 'lputt', 'hputt'].forEach(function (k) { if (['front', 'back', 'nassau', 'six1', 'six2', 'six3', 'sixes'].indexOf((o || {})[k]) >= 0) out[k] = o[k]; });
   return out;
 }
 /** Low net and putts that are on with no money: { low: 1, lputt: 1, hputt: 1 }. Teams and matches need no mark. */
 function nightFun_(f, pots, fmt) {
-  var out = {}; ['low', 'lputt', 'hputt'].forEach(function (k) { if (f && f[k] && !Number((pots || {})[k]) && (k !== 'low' || fmt === 'own')) out[k] = 1; });
+  var out = {}; ['low', 'skins', 'lputt', 'hputt'].forEach(function (k) { if (f && f[k] && !Number((pots || {})[k]) && ((k !== 'low' && k !== 'skins') || fmt === 'own')) out[k] = 1; });
   return out;
 }
 /** Finish the night: { net|team|sputt|h2h: { player: [won, paid] } } from the app, numbers only, players on Tonight only. null = nothing usable. */
 function nightMoney_(m, t) {
   if (!m || typeof m !== 'object') return null;
   var names = t.getRange('A10:A25').getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String), out = {}, any = false;
-  ['net', 'team', 'sputt', 'h2h'].forEach(function (k) {
+  ['net', 'team', 'skins', 'sputt', 'h2h'].forEach(function (k) {
     if (!m[k] || typeof m[k] !== 'object') return;
     var o = {}; names.forEach(function (p) { var v = m[k][p]; if (!Array.isArray(v)) return; var z = v.slice(0, 2).map(function (x) { return Math.max(0, Math.min(5000, Math.round((Number(x) || 0) * 100) / 100)); }); if (z[0] || z[1]) { o[p] = [z[0], z[1] || 0]; any = true; } });
     out[k] = o;

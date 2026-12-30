@@ -161,6 +161,7 @@
       var tr = teamResult(d), mine = teams.filter(function (t) { return (t.players || []).some(function (p) { return p.name === y && !p.ghost; }); })[0];
       if (tr) add('team', (mine && tr.winners.indexOf(mine) >= 0 ? tr.each(mine) : 0) + ghostShare(d, tr, y), bt);
     }
+    var skn = window.skinsNight ? skinsNight(d) : null; if (skn && y in skn.won) add('skins', skn.won[y], skn.paid);   // Dec 30
     ['lputt', 'hputt'].forEach(function (k) { if (spn[k]) { add(k === 'hputt' ? 'high putts' : 'low putts', spn[k].won[y] || 0, spn[k].paid); return; } var r = sideResult(d, k); if (r) add(r.hi ? 'high putts' : 'low putts', r.share[y] || 0, r.buy); });
     // Dec 23: head-to-heads on a casual night (bets.js): what his wins brought in and his losses cost.
     var hb = window.h2hBets ? h2hBets(d) : null; if (hb && y in hb.money) add('head-to-head', hb.won[y] / 100, hb.lost[y] / 100);
@@ -194,6 +195,19 @@
     if (!s.thru) return tile(key, label, e(s.label), (B.amt ? money(B.amt) + ' a man' : 'Just for fun') + ' · not started');
     return tile(key, label, s.wait ? 'Waiting on the \ud83d\udc7b spin' : mine ? (s.lead.length > 1 ? 'You\u2019re level' : 'You lead') : (s.lead.length > 2 && !s.done ? s.lead.length + ' tied · ' + s.v : names(s.lead.map(function (u) { return u.label; })) + (s.done ? ' won' : ' ' + s.v)), e(s.label) + (s.done ? '' : ' · thru ' + s.thru) + (s.done || mine ? '' : s.all.filter(function (x) { return x.u.who.indexOf(y) >= 0; }).map(function (x) { return ' · you ' + x.v; }).join('')), mine ? 'win' : '');
   }
+  // Dec 30: Skins: how many you have, who has the most and what the next hole is worth; at the end what you're up or down.
+  function skinsTile(B, y) {
+    var s = B.spans.filter(function (x) { return !x.done && x.thru; }).pop() || B.spans.filter(function (x) { return !x.done; })[0] || B.spans[B.spans.length - 1], cnt = function (n) { return n + (n === 1 ? ' skin' : ' skins'); }, lab = s.label && !B.done ? e(s.label) + ' · ' : '';
+    var all = {}; (B.done ? B.spans : [s]).forEach(function (x) { Object.keys(x.won).forEach(function (p) { all[p] = (all[p] || 0) + x.won[p]; }); });
+    var top = Math.max.apply(null, Object.keys(all).map(function (p) { return all[p]; })), lead = Object.keys(all).filter(function (p) { return top && all[p] === top; }), mine = y in all ? all[y] : null, c = mine !== null && B.amt ? B.won[y] - B.paid : null;
+    if (B.done) {
+      if (!top) return tile('skins', 'Skins', 'Nobody won one', B.amt ? 'Money back' : '');
+      if (c !== null) return tile('skins', 'Skins', (c > 0.004 ? 'Up ' : c < -0.004 ? 'Down ' : 'Even') + (Math.abs(c) > 0.004 ? money(Math.abs(c)) : ''), 'You won ' + cnt(mine), c > 0.004 ? 'win' : c < -0.004 ? 'loss' : '');
+      return tile('skins', 'Skins', mine !== null ? cnt(mine) : names(lead) + ' ' + top, mine !== null && lead.indexOf(y) >= 0 ? 'Most tonight' : 'Most: ' + names(lead) + ', ' + top, lead.indexOf(y) >= 0 ? 'win' : '');
+    }
+    if (!s.thru) return tile('skins', 'Skins', B.amt ? money(B.amt * B.men) + ' pot' : 'Just for fun', lab + 'Not started');
+    return tile('skins', 'Skins', mine !== null ? cnt(mine) : top ? names(lead) + ' ' + top : 'None yet', lab + 'Hole ' + s.next + ' is worth ' + s.worth + (mine !== null && top && lead.indexOf(y) < 0 ? ' · ' + names(lead) + ' ' + (lead.length > 1 ? 'have ' : 'has ') + top : ''), mine && lead.indexOf(y) >= 0 ? 'win' : '');
+  }
   function mixTile(r, y, done) {
     var t = -1; r.teams.forEach(function (x, i) { if (x.indexOf(y) >= 0) t = i; }); if (t < 0) return tile('team', 'Team points', r.thru ? e(r.name(r.order[0])) : 'Not started', r.teams.length + ' pairs');
     var mate = r.teams[t].filter(function (p) { return p !== y; })[0], hf = window.betsHalf || String, best = Math.max.apply(null, r.pts.filter(function (v, i) { return i !== t; })), dif = r.pts[t] - best, net = r.won[y] - r.paid;
@@ -223,7 +237,7 @@
   }
   // Dec 8 (Ty): once the night is posted, the Money tile is the night's total from Season > Earnings (every game that
   // evening, CTP and Garbage included), so it matches the Final summary and the Earnings page.
-  var GLBL = { net: 'low net', team: 'team', putt: 'putts', sputt: 'putting side bets', h2h: 'head-to-head', garb: 'Garbage', ctp: 'CTP' };
+  var GLBL = { net: 'low net', team: 'team', putt: 'putts', skins: 'skins', sputt: 'putting side bets', h2h: 'head-to-head', garb: 'Garbage', ctp: 'CTP' };
   function ernNight(d, y) {
     var M = d.posted && window.nightMoney ? window.nightMoney(d.posted) : null;
     if (!M || M.mine === null || M.mine === undefined || M.mineWon === undefined) return null;
@@ -299,7 +313,7 @@
     return tile('tee', 'Strokes this six', hc.sha.map(function (x) { return e(x.p) + ' ' + x.h6; }).join(' \u00b7 '), 'Shamble ' + Math.round(r.sha * 100) + '% \u00b7 a third each six');
   }
   function nightCfg(d) { return d && d.roundType === 'Casual' && d.night ? d.night : null; }
-  function potOf(d, k) { var c = nightCfg(d); if (c) return Number((c.pots || {})[k]) || 0; if (k === 'lputt' || k === 'hputt') return 0; return d.roundType === 'Casual' ? 0 : BUYIN; }   // Dec 7: low/high putts side bets are casual-night only (league nights have the $1 putting pot)
+  function potOf(d, k) { var c = nightCfg(d); if (c) return Number((c.pots || {})[k]) || 0; if (k === 'lputt' || k === 'hputt' || k === 'skins') return 0; return d.roundType === 'Casual' ? 0 : BUYIN; }   // Dec 7: low/high putts side bets are casual-night only (league nights have the $1 putting pot)
   function funOf(d, k) { return !!(window.betsFun && betsFun(nightCfg(d), k)); }   // Dec 25: on tonight with no money on it
   function teamOnly(d) { var c = nightCfg(d); return !!(c && c.fmt && c.fmt !== 'own'); }
   function upBy(v) { return Math.abs(v) < 0.005 ? 'even' : (v > 0 ? '+' : '−') + money(Math.abs(v)); }   // Dec 27 (Ty): what he's up after his own stake, like the bar TV
@@ -438,9 +452,9 @@
         // Dec 4: no matches on a casual night, so this spot shows what's being played for instead. Dec 23: unless head-to-heads are on.
         var bt0 = betsTile(d, y, done); if (bt0) out.push(bt0);
         var cntB = function (k) { return window.betsCount && nightCfg(d) ? betsCount(nightCfg(d), k) : 1; };
-        var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : cntB('team')), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length * cntB('low'), pS = (potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) * (d.cards || []).length;
-        if (bt0 && done) {} else if (pT || pL || pS) out.push(tile('team', 'Playing for', money(pT + pL + pS), money((pT + pL + pS) / ((d.cards || []).length || 1)) + ' a man: ' + [pT ? (sixOn(d) ? 'sixes ' + money(potOf(d, 'team') * 3) : 'team ' + money(potOf(d, 'team') * cntB('team'))) : '', pL ? 'low net ' + money(potOf(d, 'low') * cntB('low')) : '', pS ? 'putts ' + money(potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) : ''].filter(Boolean).join(', ') + (!done && Number(((nightCfg(d) || {}).h2h || {}).amt) ? ' · plus ' + betsMine(d, y) : ''), ''));   // Dec 27: say the matches come on top
-        else if (!bt0 && ['team', 'low', 'lputt', 'hputt'].some(function (k) { return funOf(d, k); })) out.push(tile('team', 'Playing for', 'Just for fun', 'No money tonight'));
+        var pT = potOf(d, 'team') * (d.cards || []).length * (sixOn(d) ? 3 : cntB('team')), pL = teamOnly(d) ? 0 : potOf(d, 'low') * (d.cards || []).length * cntB('low'), pK = teamOnly(d) ? 0 : potOf(d, 'skins') * (d.cards || []).length * cntB('skins'), pS = (potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) * (d.cards || []).length;
+        if (bt0 && done) {} else if (pT || pL || pK || pS) out.push(tile('team', 'Playing for', money(pT + pL + pK + pS), money((pT + pL + pK + pS) / ((d.cards || []).length || 1)) + ' a man: ' + [pT ? (sixOn(d) ? 'sixes ' + money(potOf(d, 'team') * 3) : 'team ' + money(potOf(d, 'team') * cntB('team'))) : '', pL ? 'low net ' + money(potOf(d, 'low') * cntB('low')) : '', pK ? 'skins ' + money(potOf(d, 'skins') * cntB('skins')) : '', pS ? 'putts ' + money(potOf(d, 'lputt') * cntB('lputt') + potOf(d, 'hputt') * cntB('hputt')) : ''].filter(Boolean).join(', ') + (!done && Number(((nightCfg(d) || {}).h2h || {}).amt) ? ' · plus ' + betsMine(d, y) : ''), ''));   // Dec 27: say the matches come on top
+        else if (!bt0 && ['team', 'low', 'skins', 'lputt', 'hputt'].some(function (k) { return funOf(d, k); })) out.push(tile('team', 'Playing for', 'Just for fun', 'No money tonight'));
         else if (!bt0) out.push(tile('match', 'Your match', 'Casual round', ''));
       } else out.push(tile('match', 'Your match', 'No match tonight', ''));
       // Nov 24: your round so far, to par the Tour way (gross and net). Posted nights use the posted totals.
@@ -517,6 +531,7 @@
     out.push(bb || scoreT);
     if (d.roundType !== 'Casual') out.push(potLive(d, y, done));   // Nov 25 (Ty): casual rounds aren't part of the putting pot
     if (spB.low) out.push(spanTile(spB.low, y, done, 'net', 'Low net')); else if (!teamOnly(d) && !(nightCfg(d) && nightCfg(d).h2h && !potOf(d, 'low') && !funOf(d, 'low'))) out.push(netTile(d, y, done));   // Dec 4: Scramble / Shamble / Alt Shot nights are team only
+    var skB = window.skinsNight ? skinsNight(d) : null; if (skB) out.push(skinsTile(skB, y));
     if (d.roundType === 'Casual') ['lputt', 'hputt'].forEach(function (k) { out.push(spB[k] ? spanTile(spB[k], y, done, 'pot', k === 'hputt' ? 'High putts' : 'Low putts') : sideTile(d, y, done, k)); });
     out.push(bb ? scoreT : (done ? '' : teeT) || '');
     if (!done && !y) out.push(teeT);
@@ -586,7 +601,7 @@
       window.scrollTo(0, 0); setTimeout(function () { window.scrollTo(0, 0); }, 60); setTimeout(function () { window.scrollTo(0, 0); }, 350);
       return;
     }
-    var tab = { match: 'tonight', team: 'teams', pot: 'field', tee: 'schedule', score: 'field', net: 'field', season: 'standings', night: window.settleOn && settleOn(dd) ? 'settle' : 'earnings' }[k];
-    if (tab && window.showTab) { showTab(tab); if (k !== 'tee' && k !== 'season' && k !== 'night') { var el = document.querySelector(k === 'match' ? '.match.mine, .hv.mine' : k === 'pot' || k === 'net' || k === 'score' ? '#fieldcard' : '#teamlist'); if (el && el.scrollIntoView) try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {} } else window.scrollTo(0, 0); }
+    var tab = { match: 'tonight', team: 'teams', pot: 'field', tee: 'schedule', score: 'field', net: 'field', skins: 'field', season: 'standings', night: window.settleOn && settleOn(dd) ? 'settle' : 'earnings' }[k];
+    if (tab && window.showTab) { showTab(tab); if (k !== 'tee' && k !== 'season' && k !== 'night') { var el = document.querySelector(k === 'match' ? '.match.mine, .hv.mine' : k === 'skins' ? '#skins' : k === 'pot' || k === 'net' || k === 'score' ? '#fieldcard' : '#teamlist'); if (el && el.scrollIntoView) try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {} } else window.scrollTo(0, 0); }
   });
 })();
