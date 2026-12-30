@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roost Golf</title>
-<meta name="rl-version" content="v312, updated Dec 30">
+<meta name="rl-version" content="v313, updated Dec 30">
 <meta name="theme-color" content="#101412">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -231,12 +231,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=312">
+<link rel="stylesheet" href="theme.css?v=313">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=305"></script>
 <script src="six.js?v=302"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=312"></script>
+<script src="bets.js?v=313"></script>
 <script src="duo.js?v=291"></script>
 <script src="night.js?v=312"></script>
 <script src="app.js?v=263"></script>
@@ -460,9 +460,11 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
   function oneBallNight(n) { return !!n && (oneBallFmt(n.fmt) || n.fmt === 'ass' || (n.fmt === 'mix' && ((n.mix || {}).segs || []).some(function (s) { return oneBallFmt(s.fmt); }))); }
   // Dec 26 (Ty): a Mix it up / ASS night has its own board (duo.js; three and four pairs too since Dec 27). Not while a past night is picked.
   function duoNight() { return !!(data && data.roundType === 'Casual' && window.duoOn && !(window.pastBoardNight && pastBoardNight()) && duoOn(data)); }
-  function boardDefault() { var bp = boardPicked(); if (bp === 'ctp' && !(window.ctpOn && ctpOn())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (duoNight() && (!bp || (bp === 'field' && oneBallNight(data.night)) || (bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))))) return 'teams'; if ((cas && bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data)))) bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
+  // Dec 30 (Ty): own ball with no team game tonight: no Team page at all
+  function noTeamNight() { var n = data && data.roundType === 'Casual' && data.night; return !!n && n.fmt === 'own' && !(window.pastBoardNight && pastBoardNight()) && !(data.teamGame || {}).game && !(data.teams || []).length && !Number((n.pots || {}).team); }
+  function boardDefault() { var bp = boardPicked(); if ((bp === 'ctp' && !(window.ctpOn && ctpOn())) || (bp === 'teams' && noTeamNight())) bp = ''; var cas = !!(data && data.roundType === 'Casual'); if (duoNight() && (!bp || (bp === 'field' && oneBallNight(data.night)) || (bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))))) return 'teams'; if ((cas && bp === 'tonight' && !(window.h2hBetsOn && h2hBetsOn(data))) || (bp === 'settle' && !(window.settleOn && settleOn(data)))) bp = ''; return bp || (cas ? ((data.teamGame || {}).game && (data.teams || []).length ? 'teams' : window.h2hBetsOn && h2hBetsOn(data) ? 'tonight' : 'field') : 'tonight'); }
   function resolveTab(tab) {
-    if (tab === 'board') return boardDefault();
+    if (tab === 'board' || (tab === 'teams' && noTeamNight())) return boardDefault();
     if (tab === 'scores') { var s0 = store('scoresTab'); return s0 && s0 !== 'enter' ? s0 : 'cards'; }
     if (tab === 'admin') return isAdmin() ? (window.adminLand ? adminLand() : 'adminhome') : boardDefault();   // Nov 25: Admin home, not the last admin page (Dec 23: on a desktop, the last tool)
     if (tab === 'news') { var n0 = store('newsTab'); return n0 === 'newsprod' && !(window.coProdOn && coProdOn()) ? 'newsres' : n0 || 'newsres'; }
@@ -506,6 +508,7 @@ function gName(p) { return (p && p.ghost ? '\ud83d\udc7b ' : '') + (p ? p.name :
       if (tab === 'adminmsg' && window.renderMsg) renderMsg(true);
     }
     if (tab === 'newsbio' && window.renderBios) renderBios();
+    if (window.tnTab) tnTab(tab);
     if (tab === 'settle' && window.renderSettle) renderSettle();   // Dec 23: casual nights, who pays whom
     if (tab === 'garbseason' && window.renderGarbSeason) renderGarbSeason();   // Nov 25: Season > Garbage
     if (tab === 'earnings' && window.renderEarnings) { window.hioSpin = true; renderEarnings(); }   // Nov 24: Season > Earnings (Dec 3: spin the fund's reels)
@@ -2807,6 +2810,8 @@ function renderField() {
     var fb = document.querySelector('.subnav[data-for="board"] [data-tab="field"]'), offF = off && oneBallNight(data.night);
     if (fb) fb.classList.toggle('hide', offF);
     if (offF && curTab === 'field') showTab('teams', true);
+    var tb = document.querySelector('.subnav[data-for="board"] [data-tab="teams"]'), offT = noTeamNight(); if (tb) tb.classList.toggle('hide', offT);
+    if (offT && curTab === 'teams') showTab(boardDefault(), true);
     document.body.classList.toggle('duo', duo);
     var sn = document.querySelector('.subnav[data-for="board"]'); if (sn) sn.classList.toggle('solo', duo && [].filter.call(sn.children, function (b) { return !b.classList.contains('hide'); }).length < 2);
     var bt = document.getElementById('bnttl'); if (bt) bt.textContent = duo ? data.title || '' : '';
@@ -3315,7 +3320,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=312"></script>
+<script src="tonight.js?v=313"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>

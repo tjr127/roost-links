@@ -202,11 +202,12 @@
     var top = Math.max.apply(null, Object.keys(all).map(function (p) { return all[p]; })), lead = Object.keys(all).filter(function (p) { return top && all[p] === top; }), mine = y in all ? all[y] : null, c = mine !== null && B.amt ? B.won[y] - B.paid : null;
     if (B.done) {
       if (!top) return tile('skins', 'Skins', 'Nobody won one', B.amt ? 'Money back' : '');
-      if (c !== null) return tile('skins', 'Skins', (c > 0.004 ? 'Up ' : c < -0.004 ? 'Down ' : 'Even') + (Math.abs(c) > 0.004 ? money(Math.abs(c)) : ''), 'You won ' + cnt(mine), c > 0.004 ? 'win' : c < -0.004 ? 'loss' : '');
+      if (c !== null) return tile('skins', 'Skins', (c > 0.004 ? 'Up ' : c < -0.004 ? 'Down ' : 'Even') + (Math.abs(c) > 0.004 ? money(Math.abs(c)) : ''), money(B.won[y]) + ' won, ' + money(B.paid) + ' in', c > 0.004 ? 'win' : c < -0.004 ? 'loss' : '');
       return tile('skins', 'Skins', mine !== null ? cnt(mine) : names(lead) + ' ' + top, mine !== null && lead.indexOf(y) >= 0 ? 'Most tonight' : 'Most: ' + names(lead) + ', ' + top, lead.indexOf(y) >= 0 ? 'win' : '');
     }
     if (!s.thru) return tile('skins', 'Skins', B.amt ? money(B.amt * B.men) + ' pot' : 'Just for fun', lab + 'Not started');
-    return tile('skins', 'Skins', mine !== null ? cnt(mine) : top ? names(lead) + ' ' + top : 'None yet', lab + 'Hole ' + s.next + ' is worth ' + s.worth + (mine !== null && top && lead.indexOf(y) < 0 ? ' · ' + names(lead) + ' ' + (lead.length > 1 ? 'have ' : 'has ') + top : ''), mine && lead.indexOf(y) >= 0 ? 'win' : '');
+    var u = mine !== null && B.amt && top ? s.up[y] : 0;
+    return tile('skins', 'Skins', mine !== null ? cnt(mine) : top ? names(lead) + ' ' + top : 'None yet', lab + 'Hole ' + s.next + ' is worth ' + s.worth + (Math.abs(u) > 0.004 ? ' · ' + (u > 0 ? 'up ' : 'down ') + money(Math.abs(u)) + ' now' : '') + (mine !== null && top && lead.indexOf(y) < 0 ? ' · ' + names(lead) + ' ' + (lead.length > 1 ? 'have ' : 'has ') + top : ''), mine && lead.indexOf(y) >= 0 ? 'win' : '');
   }
   function mixTile(r, y, done) {
     var t = -1; r.teams.forEach(function (x, i) { if (x.indexOf(y) >= 0) t = i; }); if (t < 0) return tile('team', 'Team points', r.thru ? e(r.name(r.order[0])) : 'Not started', r.teams.length + ' pairs');
@@ -572,14 +573,20 @@
     var title = live || after ? e(d.title || '') : e(String(T.label || '').replace(/^(\w{3})\w*day,/, '$1')) + (T.course ? ' · ' + e(T.course) + (T.tees && nineName(T.tees.nine) ? ', ' + e(nineName(T.tees.nine)) : '') : '');
     var tiles = (live || after ? liveTiles(d, y, after) : nextTiles(d, y)).filter(Boolean);
     if (!y) tiles.unshift(tile('signin', 'Your night', 'Sign in', 'to see your match and tee time', 'amb'));
-    var open = st('tnOpen') !== '0' && !autoClosed;
+    var open = isOpen();
     box.innerHTML = '<div class="card tn' + (open ? ' open' : '') + (after ? ' tn-after' : '') + '"><button type="button" class="tn-h" data-tn="toggle" aria-expanded="' + open + '"><span class="tn-hh"><span class="tn-kick">' + (live && !after ? '<span class="tn-live" aria-hidden="true"></span>' : '') + kicker + '</span><span class="tn-title">' + title + '</span></span><span class="tn-chev" aria-hidden="true">›</span></button>' +
       '<div class="tn-g">' + tiles.join('') + '</div></div>';
   };
 
   // Nov 24 (Ty): tapping a tile (or opening the Garbage page) folds the card away so the page it leads to is in view.
   // Not saved: the card is open again next time the app opens; tapping its header opens it right away.
-  var autoClosed = false;
+  // Dec 30 (Ty): folded on Settle up, so the payments are in view; open again on the other pages. A tap on its header opens it there too.
+  var autoClosed = false, onSettle = false;
+  window.tnTab = function (tab) {
+    onSettle = tab === 'settle'; var c = document.querySelector('#tncard .tn'); if (!c) return; var on = isOpen();
+    c.classList.toggle('open', on); var h = c.querySelector('[data-tn="toggle"]'); if (h) h.setAttribute('aria-expanded', on);
+  };
+  function isOpen() { return st('tnOpen') !== '0' && !autoClosed && !onSettle; }
   window.tnAutoClose = function () {
     autoClosed = true; var c = document.querySelector('#tncard .tn'); if (!c) return;
     c.classList.remove('open'); var h = c.querySelector('[data-tn="toggle"]'); if (h) h.setAttribute('aria-expanded', 'false');
@@ -587,7 +594,7 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-tn]'); if (!b) return;
     var k = b.getAttribute('data-tn');
-    if (k === 'toggle') { var c = b.closest('.tn'), on = !c.classList.contains('open'); autoClosed = false; st('tnOpen', on ? '1' : '0'); c.classList.toggle('open', on); b.setAttribute('aria-expanded', on); return; }
+    if (k === 'toggle') { var c = b.closest('.tn'), on = !c.classList.contains('open'); autoClosed = false; if (onSettle) onSettle = false; else st('tnOpen', on ? '1' : '0'); c.classList.toggle('open', on); b.setAttribute('aria-expanded', on); return; }
     if (k === 'signin') { if (window.RL && RL.signIn) RL.signIn(); return; }
     window.tnAutoClose();
     if (k === 'bbb') { if (window.showTab) showTab('bbb'); if (window.renderBbb) renderBbb(); window.scrollTo(0, 0); return; }
