@@ -60,7 +60,9 @@ export function view(s: State, rows: Row[], now: number) {
   const tri: string[][] | null = triOk(s, rows) ? s.tri : null; if (tri) rows = triRows(rows, tri);
   // Triples: always every team, also the ones GSPro or the booth hasn't seen yet (Dec 27: on the first hole only Team1 was left)
   const f = facts(s, rows), g = tri ? { names: f.card.slice(), which: "card" } : group(s, f, now), G = g.names, remote = (n: string) => s.remote.includes(n);
-  const h = G.length ? f.holes.find((x) => !G.every((n) => f.fin(n, x))) ?? null : null;
+  // Dec 30: a man with a score on a later hole is past this one. A hole the app never got (23 strokes on the 5th) kept the bar TV and the order on it for good
+  const past = (n: string, x: number) => f.fin(n, x) || f.holes.some((y) => y > x && f.scored(n, y));
+  const h = G.length ? f.holes.find((x) => !G.every((n) => past(n, x))) ?? null : null;
   const jeff = REMOTE.filter((n) => f.card.includes(n)).map((n) => ({ name: n, local: !remote(n) }));
   const out: State = { ok: true, night: s.night, mode: s.mode, tv: s.tv, stop: s.stop, watch: s.watch, booth: now - (s.boothAt || 0) < 20000,
     clicking: s.mode === "on" && !s.stop, group: g.which, grp: s.grp, groups: s.groups, jeff, remote: s.remote.filter((n: string) => G.includes(n)),
@@ -70,13 +72,13 @@ export function view(s: State, rows: Row[], now: number) {
   for (const k of Object.keys(s.orders)) if (Number(k) > h) { delete s.orders[k]; delete s.locks[k]; delete s.manual[k]; }
   const o = order(s, f, G, h);
   if (!locked(s, f, G, h)) s.orders[h] = o;
-  const i = f.holes.indexOf(h), p = i > 0 ? f.holes[i - 1] : null, left = o.filter((n) => !f.fin(n, h));
+  const i = f.holes.indexOf(h), p = i > 0 ? f.holes[i - 1] : null, left = o.filter((n) => !past(n, h));
   out.hitting = left[0]; out.next = left[1] || null; out.manual = !!s.manual[h]; out.prev = p;
   if (!out.next && i < f.holes.length - 1) {   // one man left: who has the next tee unless he beats it
     const rest = o.filter((n) => n !== left[0] && f.gross(n, h) !== null).sort((a, b) => f.gross(a, h)! - f.gross(b, h)! || o.indexOf(a) - o.indexOf(b));
     if (rest.length) out.honor = { name: rest[0], net: f.net(rest[0], h), gross: f.gross(rest[0], h), tie: o.indexOf(left[0]) < o.indexOf(rest[0]) };
   }
-  out.rows = o.map((n) => ({ name: n, state: f.fin(n, h) ? "done" : n === out.hitting ? "hitting" : n === out.next ? "next" : "",
+  out.rows = o.map((n) => ({ name: n, state: past(n, h) ? "done" : n === out.hitting ? "hitting" : n === out.next ? "next" : "",
     prev: p === null ? null : f.net(n, p), net: f.net(n, h), prevGross: p === null ? null : f.gross(n, p), gross: f.gross(n, h), remote: remote(n), marked: !f.scored(n, h) && f.fin(n, h) }));
   if (tri) {   // men = the team's order on this hole: swing n is men[(n - 1) % men.length]
     const men = (n: string) => { const t = tri[Number(n.slice(4)) - 1] || []; return t.map((_, k) => t[(i + k) % t.length]); };
