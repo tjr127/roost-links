@@ -59,30 +59,47 @@ async function look(){
   clearTimeout(t);busy=false;
   if(!document.hidden)timer=setTimeout(look,bad?2000:Math.max(150,EVERY-(Date.now()-from)));
 }
-// screen off or another app in front: stop asking, so the 3090 stops working for it
-document.addEventListener('visibilitychange',()=>{clearTimeout(timer);hush();if(!document.hidden){look();if(want)play()}});
+// screen off or another app in front: no more pictures, so the 3090 stops working for them. The sound goes on (Ty, Dec 31).
+document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden){look();back()}});
 look();
 
 // ---- Sound: off until the button is tapped, every time the page is opened (Ty's bar has its own speakers, and an iPad only plays after a tap).
-// Pieces of about 0.2 s are lined up end to end, half a second ahead, so a Wi-Fi hiccup isn't heard.
-const btn=document.getElementById('snd'),word=btn.querySelector('span'),AHEAD=.5,FAR=1.5;
+// Pieces of about 0.2 s are lined up end to end, half a second ahead, so a Wi-Fi hiccup isn't heard. Once turned on it goes on with another app in front
+// or the screen off, until it is turned off here or in the phone's own player (or the page is closed).
+const btn=document.getElementById('snd'),word=btn.querySelector('span'),ahead=()=>document.hidden?1.5:.5,GIVEUP=600000;   // a phone with its screen off is slower on Wi-Fi: line up more
 const lined=new Set();
-let want=false,ctx=null,run=0,ask=null,pos=-1,at=0;
+let want=false,ctx=null,keep=null,ms=navigator.mediaSession,run=0,ask=null,pos=-1,at=0;
 const label=t=>{if(word.textContent!==t)word.textContent=t};
 function hush(){run++;if(ask)ask.abort();ask=null;pos=-1;at=0;for(const s of lined)s.stop();lined.clear();if(ctx)ctx.suspend().catch(()=>{})}
 function queue(b,from,rate){
   const n=b.byteLength>>1;if(!n)return;
   const s=new Int16Array(b),now=ctx.currentTime,cut=from!==pos||at<now+.03;
-  if(!cut&&at-now>FAR){pos=from+n;return}            // too far behind: leave a piece out
-  if(cut)at=Math.ceil((now+AHEAD)*rate)/rate;
+  if(!cut&&at-now>ahead()+1){pos=from+n;return}            // too far behind: leave a piece out
+  if(cut)at=Math.ceil((now+ahead())*rate)/rate;
   const a=ctx.createBuffer(1,n,rate),f=a.getChannelData(0),ramp=Math.min(240,n);
   for(let i=0;i<n;i++)f[i]=s[i]/32768;
   if(cut)for(let i=0;i<ramp;i++)f[i]*=i/ramp;        // no click where it starts again
   const src=ctx.createBufferSource();src.buffer=a;src.connect(ctx.destination);src.onended=()=>lined.delete(src);lined.add(src);src.start(at);
   at+=n/rate;pos=from+n;
 }
+// Phones only let a page go on in the background while it plays an ordinary sound file (Android then shows it as a player on the lock screen), and what is lined
+// up above doesn't count as one. So a 10 second hum loops along: 40 Hz, 60 dB under full, too low and too faint to hear, but not pure silence, which doesn't count.
+function hum(){
+  const n=80000,b=new DataView(new ArrayBuffer(44+2*n)),t=(o,x)=>{for(let i=0;i<4;i++)b.setUint8(o+i,x.charCodeAt(i))};
+  t(0,'RIFF');b.setUint32(4,36+2*n,true);t(8,'WAVE');t(12,'fmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);
+  b.setUint32(24,8000,true);b.setUint32(28,16000,true);b.setUint16(32,2,true);b.setUint16(34,16,true);t(36,'data');b.setUint32(40,2*n,true);
+  for(let i=0;i<n;i++)b.setInt16(44+2*i,Math.round(33*Math.sin(2*Math.PI*40*i/8000)),true);
+  const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;return a;
+}
+// looking at the page again: pick up anything the phone stopped, and get back to half a second behind
+function back(){
+  if(!want)return;
+  if(keep.paused)keep.play().catch(()=>{});
+  if(ctx.state!=='running')play();
+  else if(at-ctx.currentTime>1){for(const s of lined)s.stop();lined.clear();pos=-1}
+}
 async function play(){
-  const me=++run,ok=()=>me===run&&want&&!document.hidden;
+  const me=++run,ok=()=>me===run&&want;let since=Date.now();
   try{await ctx.resume()}catch(e){}
   while(ok()){
     // after a call or another app's sound the iPad can want a new tap
@@ -93,22 +110,33 @@ async function play(){
       const r=await fetch('/watch/sound/pcm?from='+pos,{cache:'no-store',signal:stop.signal});
       if(!r.ok)throw 0;
       const b=await r.arrayBuffer();if(!ok())break;
-      queue(b,+r.headers.get('X-From'),+r.headers.get('X-Rate'));label('Turn sound off');
+      queue(b,+r.headers.get('X-From'),+r.headers.get('X-Rate'));label('Turn sound off');since=Date.now();
     }catch(e){bad=true}
     clearTimeout(t);
-    if(bad&&ok()){label('No sound from the booth');pos=-1;await new Promise(r=>setTimeout(r,1500))}
+    if(bad&&ok()){
+      if(!document.hidden)since=Date.now();else if(Date.now()-since>GIVEUP){turn(false);return}   // booth closed, or the phone left the house
+      label('No sound from the booth');pos=-1;await new Promise(r=>setTimeout(r,1500))}
   }
 }
-btn.addEventListener('click',()=>{
-  if(want&&ctx&&ctx.state!=='running'){play();return}
-  want=!want;btn.setAttribute('aria-pressed',want);
-  if(!want){hush();label('Turn sound on');return}
+function turn(on){
+  want=on;btn.setAttribute('aria-pressed',on);
+  if(!on){hush();if(keep)keep.pause();if(ms)ms.playbackState='paused';label('Turn sound on');return}
   if(!ctx){
     try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}   // plays with an iPhone's ring switch on silent too
     const C=window.AudioContext||window.webkitAudioContext;
     try{ctx=new C({sampleRate:48000})}catch(e){ctx=new C()}
+    keep=hum();
+    if(ms)try{
+      ms.metadata=new MediaMetadata({title:'Bar TV',artist:'The Roost'});
+      ms.setActionHandler('play',()=>turn(true));for(const a of ['pause','stop'])ms.setActionHandler(a,()=>turn(false));
+    }catch(e){}
   }
+  keep.play().catch(()=>{});if(ms)ms.playbackState='playing';
   label('Getting the sound');play();
+}
+btn.addEventListener('click',()=>{
+  if(want&&ctx.state!=='running'){keep.play().catch(()=>{});play();return}
+  turn(!want);
 });
 }
 </script></body></html>
