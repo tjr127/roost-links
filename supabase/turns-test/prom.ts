@@ -75,7 +75,9 @@ export function prom(r: S, men: Man[], today: string, kind: string): S {
   const pair = (a: string, b: string) => { const both = hs.filter((h) => hole(a, h) && hole(b, h)), sum = (n: string) => (both.length ? String(both.reduce((t, h) => t + PT(n, h), 0)) : "");
     const d = hcp(men, a) - hcp(men, b);
     return { a, b, ap: sum(a), bp: sum(b), thru: both.length + " / 9", oneWay: false, aStrokes: d > 0 ? "Getting " + d : d < 0 ? "Giving " + -d : "", bStrokes: d < 0 ? "Getting " + -d : d > 0 ? "Giving " + d : "", even: d === 0, aThru: thru(a), bThru: thru(b) }; };
-  const matches = P.groups.flatMap((g: string[]) => [pair(g[0], g[1]), pair(g[2], g[3])]);
+  // Dec 31: head to heads across the groups, from state.plan.promPairs ([["Chad","Nick"], ...]), only on the plan's own day. Else inside each group.
+  const want: string[][] = r.plan?.day === P.day && Array.isArray(r.plan?.promPairs) ? r.plan.promPairs.filter((p: string[]) => p?.length === 2 && p.every((n) => all.includes(n))) : [];
+  const matches = want.length ? want.map((p) => pair(p[0], p[1])) : P.groups.flatMap((g: string[]) => [pair(g[0], g[1]), pair(g[2], g[3])]);
   // Team 1 = the first man of each group, and so on. Like the sheet: a number only once all three are in.
   const teams = [0, 1, 2, 3].map((k) => { const t: string[] = P.groups.map((g: string[]) => g[k]);
     const by = hs.map((h) => { const v = t.map((n) => net(n, h)); if (v.some((x) => x === null)) return ""; const o = (v as number[]).sort((a, b) => a - b); return String(o[0] * 100 + o[1] * 10 + o[2]); }), any = by.some((x) => x !== "");
