@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
   if (isBooth ? !(await boothOk(String(b.key ?? ""))) : !(await isAdmin(String(b.token ?? ""))))
     return out({ ok: false, code: "auth", error: isBooth ? "wrong key" : "Only Ty can run the order. Sign in again if you're Ty." }, isBooth ? 401 : 200);
   try {
-    const { data: nt } = await db.from("nights").select("id,night_date").eq("status", "open").order("night_date", { ascending: false }).limit(1).maybeSingle();
+    const { data: nt } = await db.from("nights").select("id,night_date,is_league").eq("status", "open").order("night_date", { ascending: false }).limit(1).maybeSingle();
     if (!nt) return out({ ok: false, error: "No night is loaded." });
     const { data: rows, error: e1 } = await db.from("board_scores").select("name,hole,par,gross,net").eq("night_id", nt.id).order("name").order("hole");
     if (e1) throw e1;
@@ -46,6 +46,7 @@ Deno.serve(async (req) => {
       if (isBooth) { const last = s.boothAt || 0; booth(s, rows as Row[], now, b); if (now - last < 8000) s.boothAt = last; }
       else if (b.op && b.op !== "state") err = act(s, rows as Row[], now, b).error || "";
       const v: State = { ...view(s, rows as Row[], now), date: nt.night_date };
+      if (isBooth && !nt.is_league) { const { data: w } = await db.rpc("wolf_list", { p_night: nt.night_date }); if (w && Object.keys(w).length) v.wolfPicks = w; }   // Jan 1, 2027: the wolf's picks for the announcers and the bar TV
       if (JSON.stringify(s) !== was) {
         const { data: w, error: e3 } = await db.from("turn_room").update({ state: s, rev: r.rev + 1, updated_at: new Date().toISOString() }).eq("id", 1).eq("rev", r.rev).select("id");
         if (e3) throw e3;

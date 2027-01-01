@@ -28,7 +28,7 @@ for (const f of used) {
 }
 // The made-up night runs the real rules: the server's head-to-head check, and live.js's team math with every game switched on.
 const lj = read('live.js'), a0 = lj.indexOf('  function rnd(v, p)'), a1 = lj.indexOf('  function badge(on)'); if (a0 < 0 || a1 < a0) throw new Error('live.js team math');
-fs.writeFileSync(path.join(out, 'made-rules.js'), read('apps-script/night-h2h.gs') + '\nvar madeTeams = (function () {\n' + swap(lj.slice(a0, a1), '!GAMES[td.game] || ', '') + '\n  return liveVegas;\n})();\n');
+fs.writeFileSync(path.join(out, 'made-rules.js'), read('apps-script/night-setup.gs').split('\n').filter(l => /^(var SIX_HOLES_ =|\[10, 12, 15, 16\]\.forEach)/.test(l)).join('\n') + '\n' + read('apps-script/night-h2h.gs') + '\nvar madeTeams = (function () {\n' + swap(lj.slice(a0, a1), '!GAMES[td.game] || ', '') + '\n  return liveVegas;\n})();\n');
 for (const f of ['guard.js', 'test.css', 'madeup.js']) fs.copyFileSync(path.join(here, f), path.join(out, f));
 fs.writeFileSync(path.join(out, 'sw.js'), swap(fs.readFileSync(path.join(here, 'sw.js'), 'utf8'), '__BUILD__', build));
 const m = JSON.parse(read('manifest.webmanifest')); m.id = './?test'; m.name = m.short_name = 'Roost TEST'; m.description = 'Practice copy of Roost Golf. Nothing is saved.'; m.theme_color = '#F5B301';

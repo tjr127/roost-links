@@ -20,6 +20,11 @@ var NIGHT_KEY_ = 'NIGHT_CFG';
 // Dec 19, 2026: quick six-hole casual rounds (Tonight B3). Never count for handicaps: the sheet needs 9 holes for a differential.
 // getBoardData also sets d.sixHoles = true, which turns the choices on in the app.
 var SIX_HOLES_ = { 'Front 6': [1, 2, 3, 4, 5, 6], 'Middle 6': [7, 8, 9, 10, 11, 12], 'Back 6': [13, 14, 15, 16, 17, 18] };
+// Jan 1, 2027 (Ty): Wolf nights where everybody is the wolf the same number of times: 12 or 16 holes for four men, 10 or 15 for five.
+// They're in the same list, so everything that reads it knows their holes. 10 or more holes count for handicaps (the sheet's Differential).
+// getBoardData sets d.nightHoles = true, which turns the choices on in the app.
+var WOLF_NINES_ = { 4: ['First 12', 'First 16'], 5: ['First 10', 'First 15'] };
+[10, 12, 15, 16].forEach(function (n) { SIX_HOLES_['First ' + n] = Array.apply(null, Array(n)).map(function (x, i) { return i + 1; }); });
 var NIGHT_TEAM_ROWS_ = [8, 15, 22, 29, 36];
 var NIGHT_GAMES_ = ['Min', 'Max', 'Sum', 'Avg', 'Vegas', 'Reverse Vegas', '3 Man Vegas', 'Alt-Min-Max', 'Min-Max', 'Vegas Bird Flip',
   'Daytona', 'Money Ball', 'Team Skins - Best Ball', 'Team Skins - Combined Score', 'Low Ball/Low Total'];
@@ -43,7 +48,7 @@ var GHOST_ = 'Ghost';
 function nightNum_(v, lo, hi, dflt) { var n = Number(v); if (v === '' || v === null || v === undefined || isNaN(n)) return dflt; return Math.max(lo, Math.min(hi, n)); }
 
 /** POST { action: 'night', token, op }  (admin only)
- *  op 'save':   { cfg, players: [names in card order], nine: 'Front'|'Back'|'18', teams: [[names], ...] }
+ *  op 'save':   { cfg, players: [names in card order], nine: 'Front'|'Back'|'18'|a name in SIX_HOLES_, teams: [[names], ...] }
  *  op 'clear':  forget the setup (the night goes back to a plain casual round at 100% handicaps)
  *  op 'finish': save the team result (with the setup) and post the rounds to the Round Log
  *  op 'get':    just report */
@@ -119,14 +124,16 @@ function apiNight_(b) {
       var sameSet = cur.length === players.length && cur.slice().sort().join('|') === players.slice().sort().join('|');
       if (!same && sameSet && hasScores) { players = cur; same = true; }
       var nineNow = String(t.getRange('B3').getDisplayValue());
-      var nine = ['Front', 'Back', '18', 'Front 6', 'Middle 6', 'Back 6'].indexOf(String(b.nine)) >= 0 ? String(b.nine) : nineNow;
+      var nine = ['Front', 'Back', '18'].indexOf(String(b.nine)) >= 0 || SIX_HOLES_[String(b.nine)] ? String(b.nine) : nineNow;
+      var wolfOn = fmt === 'own' && (Number((c.pots || {}).wolf) || (c.fun || {}).wolf);
+      if (/^First/.test(nine) && !(wolfOn && (WOLF_NINES_[players.length] || []).indexOf(nine) >= 0)) return { ok: false, error: nine.slice(6) + ' holes only goes with Wolf for ' + (nine === 'First 12' || nine === 'First 16' ? '4' : '5') + ' players.' };
       if (six && nine !== '18') return { ok: false, error: 'Six-six-six needs 18 holes.' };
       if (fmt === 'ass' && nine !== '18') return { ok: false, error: 'ASS needs 18 holes.' };
       if (hasScores && (!same || nine !== nineNow)) return { ok: false, error: 'Scores are already in for tonight, so the players and holes can\'t change. Clear tonight\'s scores first.' };
       // Dec 24: head-to-heads, Mix it up and bets over part of the round (night-h2h.gs). Checked before anything is written.
       var prevCfg = nightCfgNow_(ss), h2h = nightH2h_(c.h2h, players, fmt, nine, prevCfg && prevCfg.h2h);
       if (h2h && h2h.error) return { ok: false, error: h2h.error };
-      if (fmt === 'own' && (Number((c.pots || {}).wolf) || (c.fun || {}).wolf) && (players.length < 3 || players.length > 5)) return { ok: false, error: 'Wolf needs 3, 4 or 5 players.' };   // Jan 1
+      if (wolfOn && (players.length < 3 || players.length > 5)) return { ok: false, error: 'Wolf needs 3, 4 or 5 players.' };   // Jan 1
       var mix = nightMix_(c.mix, fmt, nine, teams);
       if (mix && mix.error) return { ok: false, error: mix.error };
       if (mix && teams.length * 2 !== players.length) return { ok: false, error: 'Mix it up needs everyone in pairs.' };

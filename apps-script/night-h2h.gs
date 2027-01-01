@@ -2,7 +2,7 @@
 // Casual-night bets from the app's Night setup (Dec 23-24, 2026): head-to-heads, Mix it up, bets over part of the round, + Guest,
 // and the money saved at Finish the night. The TEST app uses this same file (testapp/build.mjs copies it as it is).
 // Used by night-setup.gs (apiNight_, nightFinish_) and scramble.gs (scrAgentHoles_, scrMates_).
-// getBoardData: d.nightH2h = true; d.nightGuest = true; d.nightSkins = true; d.nightWolf = true;   (the switches for the app; take the first away to go back to the old setup)
+// getBoardData: d.nightH2h = true; d.nightGuest = true; d.nightSkins = true; d.nightWolf = true; d.nightHoles = true;   (the switches for the app; take the first away to go back to the old setup)
 // ===================================================================
 /** Checks the app's head-to-head setup. null = none, { error } = say so, else what gets stored. prev = the stored one (keeps the ghost's draw). */
 function nightH2h_(h, players, fmt, nine, prev) {
@@ -21,7 +21,7 @@ function nightH2h_(h, players, fmt, nine, prev) {
   if (line.length % 2) {
     // Odd man out plays the ghost: on each hole the ghost has the score of one of the others, drawn now.
     out.odd = line[line.length - 1];
-    var S = { 'Front': [1, 9], 'Back': [10, 18], '18': [1, 18], 'Front 6': [1, 6], 'Middle 6': [7, 12], 'Back 6': [13, 18] }[String(nine)] || [1, 18];
+    var sx = SIX_HOLES_[String(nine)], S = sx ? [sx[0], sx[sx.length - 1]] : { 'Front': [1, 9], 'Back': [10, 18] }[String(nine)] || [1, 18];
     var others = line.slice(0, -1), same = prev && prev.odd === out.odd && prev.gh && (prev.men || []).slice().sort().join('|') === players.slice().sort().join('|');
     out.gh = {};
     for (var k = S[0]; k <= S[1]; k++) out.gh[k] = same && prev.gh[k] ? prev.gh[k] : others[Math.floor(Math.random() * others.length)];
