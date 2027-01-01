@@ -59,7 +59,8 @@
   }
 
   // Called by the page when the tab changes, and on every board refresh.
-  window.ctpShown = function (tab) { lastTab = tab; poll(tab === 'ctp' || tab === 'adminctp'); draw(); };
+  window.ctpDraw = function () { drawAdmin(); };
+  window.ctpShown = function (tab) { if (tab !== 'adminctp' && window.p3Close) p3Close(); lastTab = tab; poll(tab === 'ctp' || tab === 'adminctp'); draw(); };
   window.renderCtp = function (d) {
     if (d && d.ctp && ((!st && d.ctp.on) || (st && (d.ctp.rev > st.rev || d.ctp.on !== !!st.on)))) fetchState();   // the board says something changed
     draw();
@@ -237,9 +238,11 @@
   function drawAdmin() {
     var box = document.getElementById('adminctpbody'); if (!box) return;
     if (!admin()) { box.innerHTML = ''; return; }
+    if (window.p3Open && p3Open()) return;   // Find a course is open (par3.js)
+    var course = window.p3Card ? p3Card() : '';
     if (on()) {
       box.innerHTML = '<div class="card esw"><div class="esw-top"><b>CTP is running</b><div class="esw-sub">Hole ' + (st ? st.n : '') + (st ? ', pot $' + st.pot : '') + '. Run it from the CTP tab: enter or fix shots, add or remove players, undo, end.</div></div>' +
-        '<button type="button" class="en-save ctp-go" data-gotab="ctp">Open CTP on Nightly</button></div>';
+        '<button type="button" class="en-save ctp-go" data-gotab="ctp">Open CTP on Nightly</button></div>' + course;
       return;
     }
     var pl = players();
@@ -248,7 +251,7 @@
     var pk = pick || {}, tn = tonight();
     var n = pl.filter(function (p) { return pk[p.name]; }).length;
     var played = st && st.ended && st.money && ((st.hist || []).length || Object.keys(st.money).some(function (k) { return st.money[k] || (st.wins && st.wins[k]); }));
-    box.innerHTML = '<div class="card esw msg"><div class="esw-top"><div class="esw-sub">$1 a hole each; closest on the green takes the pot. The first hole\'s order is random.</div></div>' +
+    box.innerHTML = '<div class="card esw msg"><div class="esw-top"><div class="esw-sub">$1 a hole each; closest on the green takes the pot. The first hole\'s order is random.</div></div></div>' + course + '<h2>Who\'s playing</h2><div class="card esw msg">' +
       (pl.length && window.pkHtml ? pkHtml({
         shortcuts: [tn.length ? ['Tonight\'s ' + tn.length, 'data-ctp="picktonight"'] : null, ['All', 'data-ctp="pickall"'], ['None', 'data-ctp="picknone"']],
         items: pl.map(function (p) { return { name: p.name, tag: p.guest ? 'guest' : '' }; }),
