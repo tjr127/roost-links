@@ -71,6 +71,7 @@
     if (path === 'wolf/list' || path === 'wolf/pick') {
       if (window.MadeUp && MadeUp.on()) return MadeUp.wolf(path.slice(5), b);
       var wn = view && view.on && view.data.night, wp = (wn && wn.wolfPicks) || {};
+      if (!view && path === 'wolf/list') return { ok: false };   // the last copy is on screen, the practice night isn't in yet: keep the picks that came with it
       return path === 'wolf/list' ? { ok: true, picks: wp } : { ok: false, picks: wp, error: 'The robots pick by themselves on a practice night.' };
     }
     if (path !== 'turns/tap' || (b.op !== 'state' && b.op !== 'tv' && b.op !== 'mode')) return null;
