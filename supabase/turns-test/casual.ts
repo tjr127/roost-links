@@ -2,7 +2,7 @@
 // scores, shaped like the real feed on a casual night, so the booth, the bar TV and the TEST app show it as they would. Whistling Straits
 // (GSPro: DPC Lake Michigan). Everybody on the card is a robot. Pure, no database, never saved anywhere but test_room.
 // What to play comes from state.plan in test_room (today's only), read when the launcher asks for a league night (league=on):
-//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6", over: { team, low, skins, lputt, hputt }, fun: { low, skins, lputt, hputt } (on for $0), h2h: { way, who, over, amt, pairs }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
+//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6" | "First 12", over: { team, low, skins, lputt, hputt }, fun: { low, skins, lputt, hputt } (on for $0), h2h: { way, who, over, amt, pairs }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
 // Dec 27: h2h.pairs = [["Ty","KOB"],["Tom","Nick"],["Clint"]] says who meets whom, the man by himself plays the ghost (without it: two by two in tee order).
 //   teams: a team can have "Ghost" in it, with ghostWhen: "end" (spun for after the round) or "start" (drawn at setup). game: Min, Max, Sum, Vegas or
 //   Reverse Vegas, net. The spin: set state.casual.ghost by SQL, spin = { state: "ready", at }, then name + spin = { state: "spun", at, spunAt }; the
@@ -12,11 +12,11 @@
 //   Dec 28: fmt: "scr" | "alt" | "sha" = a night of only that format, teams of any size the app takes (scramble 2-4, alt shot 2, shamble 2-4 and a ghost).
 //   Scramble and alt shot: one score a team, off the team's handicap (scrWriteHcps_). Shamble: allow = the part of his handicap each man gets (0.85).
 //   Dec 30: skins: $ a man (own ball only), skinLeft: "split" | "back" = leftover skins to the skin winners, or money back. The app works them out (bets.js).
-//   Jan 1, 2027: wolf: $ a man (own ball, 3 to 5 men), wolfOrder: ["Clint","KOB",...] = who's the wolf on 1, 2, 3 (without it: tee order). fun: { wolf: 1 } for $0. The robots pick by themselves, see wolf.ts.
+//   Jan 1, 2027: wolf: $ a man (own ball, 3 to 5 men), wolfOrder: ["Clint","KOB",...] = who's the wolf on 1, 2, 3 (without it: tee order). fun: { wolf: 1 } for $0. The robots pick by themselves, see wolf.ts; wolfAlone: 0.5 = how often they go alone (0.2 without it).
 //   tees: { Donnie: "Medium" } = what the cards say; hcp: "gross" = no strokes tonight.
 import { COURSE_IDX as IDX, COURSE_PAR as PAR, COURSE_TEES as TEES, type Man } from "./league.ts";
 type S = Record<string, any>;
-const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18], "Front 6": [1, 6], "Middle 6": [7, 12], "Back 6": [13, 18] };
+const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18], "Front 6": [1, 6], "Middle 6": [7, 12], "Back 6": [13, 18], "First 12": [1, 12] };   // Jan 1: First 12, practice nights only (Ty: four men at Wolf, 12 holes, three wolf turns each). Not "Front": the booth reads that as nine
 const span = (r: S) => SP[r.casual.nine] ?? SP["18"];
 export const firstHole = (r: S): number => span(r)[0];
 export const lastHole = (r: S): number => span(r)[1];
@@ -70,7 +70,7 @@ export function startCasual(r: S) {
   // Dec 28: a night of only one team format. Without good teams it stays own ball, and handle() says so.
   if (["scr", "alt", "sha"].includes(p.fmt) && !c.six && !c.ass && !fmtBad(p, men)) { c.fmt = p.fmt; c.low = 0; if (p.fmt !== "sha") c.game = "Min"; else c.allow = c.gross ? 0 : Math.max(0.5, Math.min(1, Number(p.allow) || 0.85)); }
   if ((Number(p.wolf) || c.fun.wolf) && !c.fmt && !c.tri && !c.ass && men.length >= 3 && men.length <= 5) {
-    const o = [...new Set<string>(Array.isArray(p.wolfOrder) ? p.wolfOrder : [])].filter((n) => men.includes(n)); c.wolf = { amt: Number(p.wolf) || 0, order: o.concat(men.filter((n) => !o.includes(n))), picks: {} };
+    const o = [...new Set<string>(Array.isArray(p.wolfOrder) ? p.wolfOrder : [])].filter((n) => men.includes(n)); c.wolf = { amt: Number(p.wolf) || 0, order: o.concat(men.filter((n) => !o.includes(n))), picks: {} }; if (p.wolfAlone !== undefined) c.wolf.alone = Number(p.wolfAlone);
   }
   if (c.fmt || c.tri || c.ass) { c.skins = 0; if (c.fun.skins) { c.fun = { ...c.fun }; delete c.fun.skins; } }
   r.casual = c;
@@ -111,7 +111,7 @@ export function casual(r: S, men: Man[], today: string, kind: string): S {
     return me === "" ? { name: n, total: null, result: "", place: 0 } : { name: n, total: m, result: o.some((x) => x < m) ? "lose" : o.includes(m) ? "tie" : "win", place: o.filter((x) => x < m).length + 1 }; }).sort((x, y) => (x.total ?? 1e9) - (y.total ?? 1e9)); };
   const ghost = !G ? null : G.spin ? { ...G, spin: { ...G.spin, odds: odds() } } : G;
   const day = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
-  const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + (/6$/.test(C.nine) ? "" : " 9"));
+  const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + (/\d$/.test(C.nine) ? "" : " 9"));
   return { ok: true, data: {
     title, roundType: "Casual", live: true, prom: false, lg: null, matches: [], nightH2h: true, nightSkins: true, nightWolf: true, sixHoles: true, cards, field, cursed: { on: !!C.curse }, ctp: { on: false, rev: 0 },
     night: { night: title, fmt: C.fmt ?? (C.tri ? "tri" : C.ass ? "mix" : "own"), ...(C.tri || ((C.fmt === "scr" || C.fmt === "alt") && !C.gross) ? { thc: C.teams.map((t: string[]) => hcp(r, men, t[0])) } : {}), ...(C.ass ? { mix: ASS_MIX, sha: C.ass.sha } : {}), hcp: C.gross ? "gross" : "net", allow: C.gross ? 0 : C.allow ?? 1, sides: C.six ? "six" : C.teams.length ? "fixed" : "none", ...(C.six ? { six: C.six } : {}), game: C.teams.length || C.six ? C.game : "", count: "net", pots: { team: C.team, low: C.low, skins: C.skins ?? 0, wolf: C.wolf?.amt ?? 0, lputt: C.lputt, hputt: C.hputt ?? 0 },

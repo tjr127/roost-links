@@ -29,6 +29,6 @@ export function wolfStep(r: S, holes: number[], net: (n: string, h: number) => n
     r.turn.first = { [B.next!]: B.wolf };
     const off = w.order.every((p: string) => (w.teed?.[B.next!] ?? []).includes(p)) || w.order.some((p: string) => net(p, B.next!) !== null);
     if (B.pick || !off) return;
-    const oth = w.order.filter((p: string) => p !== B.wolf); w.picks[B.next!] = { w: B.wolf, p: Math.random() < 0.2 ? "lone" : oth[Math.floor(Math.random() * oth.length)], by: B.wolf };
+    const oth = w.order.filter((p: string) => p !== B.wolf); w.picks[B.next!] = { w: B.wolf, p: Math.random() < (w.alone ?? 0.2) ? "lone" : oth[Math.floor(Math.random() * oth.length)], by: B.wolf };
   }
 }
