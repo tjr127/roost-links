@@ -187,6 +187,7 @@ table.sc .dots { color: var(--amber); }
 .rl-grid button:active { background: var(--amber); color: var(--amber-ink); }
 .rl-pad button { background: var(--card); border: 1px solid var(--line); font-family: var(--num); }
 .rl-pad button:active { background: var(--amber); color: var(--amber-ink); }
+.rl-pad .rl-ok { background: var(--amber); color: var(--amber-ink); font-size: 20px; } .rl-pad .rl-ok:disabled { opacity: .35; }
 .rl-dots i { border-color: var(--amber); }
 .rl-dots i.on { background: var(--amber); }
 .rl-msg.err { color: var(--loss); }

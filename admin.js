@@ -29,10 +29,31 @@
   // Everyone on tonight's card, in card order.
   window.pkTonight = function () { return ((window.data && window.data.cards) || []).map(function (c) { return c.name; }); };
 
+  // ---- Jan 1, 2027: names locked after too many wrong PINs, and whether Ty's own PIN is still a short one. Asked once a minute. ----
+  var lk = { list: [], long: null, at: 0, busy: '', err: '' };
+  function lkTake(j) { lk.list = j.locks || []; lk.long = j.long === true; headBtn(); if (cur) { if (cur === 'adminhome') renderAdminHome(); else side(); } }
+  window.lockPeek = function (force) {
+    if (!isAdmin() || document.hidden || (!force && Date.now() - lk.at < 60000)) return;
+    lk.at = Date.now(); RL.sign('locks').then(lkTake, function () {});
+  };
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-unlock], [data-adpin]'); if (!b) return;
+    if (b.hasAttribute('data-adpin')) { openPinChange(); return; }
+    var n = b.getAttribute('data-unlock'); if (lk.busy) return;
+    function done(err) { lk.busy = ''; lk.err = err ? n : ''; }
+    lk.busy = n; lk.err = ''; if (cur === 'adminhome') renderAdminHome(); else side();
+    RL.sign('unlock', { name: n }).then(function (j) { done(); lkTake(j); }, function () { done(true); if (cur === 'adminhome') renderAdminHome(); else side(); });
+  });
+
   // ---- What needs Ty right now (the amber dot on the header button and the card on Admin home) ----
   function needs() {
     var out = [], ti = null;
     if (window.turnNow && turnNow.auth) out.push({ k: 'Your sign-in ran out', s: 'Hitting order and the scoreboard need you to sign in again.', btn: 'Sign in again', attr: 'data-adsign="1"' });
+    lk.list.forEach(function (x) {
+      out.push({ k: x.name + ' is locked out', s: 'Too many wrong PINs. ' + (x.mins === null ? 'Nobody gets in as ' + x.name + ' until you unlock it.' : 'Opens by itself in ' + x.mins + (x.mins === 1 ? ' minute.' : ' minutes.')) + (lk.err === x.name ? ' That didn\'t work, tap again.' : ''),
+        btn: lk.busy === x.name ? 'Unlocking\u2026' : 'Unlock ' + x.name, attr: 'data-unlock="' + e(x.name) + '"' });
+    });
+    if (lk.long === false) out.push({ k: 'Your PIN is only 4 digits', s: 'It also opens Admin. Make it 6 or more.', btn: 'Change my PIN', attr: 'data-adpin="1"' });
     try { ti = window.teeAdminInfo && teeAdminInfo(); } catch (x) {}
     if (ti && !ti.confirmed && !ti.casual && ti.state !== 'before' && ti.early + ti.late > 0) {
       out.push({ k: 'Groups aren\'t confirmed yet',
@@ -173,6 +194,7 @@
   // While Admin is open, keep the status lines fresh: every 10 s with a round on, once a minute otherwise.
   var peekT = 0, slowT = 0;
   function peek(force) {
+    lockPeek();
     if (!cur || document.hidden || !isAdmin()) return;
     var n = Date.now(), jobs = [], ok = function (f) { return f ? f().then(function () {}, function () {}) : null; };
     if (force || n - peekT >= (live() ? 10000 : 60000)) { peekT = n; jobs.push(ok(window.turnPeek)); }
@@ -243,5 +265,5 @@
     if (cur) peek(!peekT);
   };
   // Called after every data refresh and on sign-in / sign-out.
-  window.adminRefresh = function () { headBtn(); if (cur === 'adminhome') renderAdminHome(); else side(); if (cur === 'adminsetup' && window.setupRefresh) setupRefresh(); };
+  window.adminRefresh = function () { lockPeek(); headBtn(); if (cur === 'adminhome') renderAdminHome(); else side(); if (cur === 'adminsetup' && window.setupRefresh) setupRefresh(); };
 })();

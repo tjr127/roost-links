@@ -55,10 +55,39 @@
     });
   }
 
+  // ---- Jan 1, 2027: practice for the PIN lock. "Try PINs" in the TEST bar turns it on: sign-in asks for a PIN, checked here on this phone,
+  // with the real rules (supabase/signin) except that a lock's minutes run as seconds. Everybody starts with 1234. Nothing leaves the phone. ----
+  function pins() { try { return JSON.parse(ls('roostTestPins') || 'null'); } catch (x) { return null; } }
+  function pinAnswer(op, b) {
+    var P = pins(), now = Date.now(), ty = 'Ty', no = function (c, t) { return { ok: false, code: c, error: t }; };
+    if (!P) return op === 'locks' ? { ok: true, locks: [], long: true } : null;
+    var keep = function () { ls('roostTestPins', JSON.stringify(P)); };
+    var left = function (n) { var r = P.who[n]; return !r || !r.until ? 0 : r.until < 0 ? -1 : Math.max(0, Math.ceil((r.until - now) / 1000)); };
+    var locked = function (n, s) { var adm = n === ty; return no('locked', s < 0 ? (adm ? 'Locked after too many wrong PINs. Unlock it in Admin on a phone that\'s still signed in, or from the League menu in the sheet.' : 'Locked after too many wrong PINs. Ask Ty to unlock you.')
+      : 'Too many wrong PINs. Try again in ' + s + (s === 1 ? ' minute' : ' minutes') + (adm ? '.' : ', or ask Ty to unlock you.')); };
+    var check = function (n, pin) {
+      var r = P.who[n] = P.who[n] || { fails: 0, until: 0 }, s = left(n), real = P.pin[n] || '1234'; if (s) return locked(n, s);
+      if (real.length > 5 && pin.length < 6) return no('long', 'Enter all your digits, then tap OK.');
+      if (pin === real) { r.fails = 0; r.until = 0; keep(); return null; }
+      r.fails = Math.min(20, r.fails + 1); r.until = r.fails >= 20 ? -1 : r.fails % 5 ? 0 : now + r.fails * 1000; keep();
+      var l = (5 - r.fails % 5) % 5;
+      return l ? no('wrong', 'Wrong PIN. ' + l + (l === 1 ? ' try' : ' tries') + ' left' + (r.fails > 15 && n !== ty ? ', then only Ty can unlock you.' : '.')) : locked(n, left(n));
+    };
+    if (op === 'login') return check(String(b.name), String(b.pin)) || { ok: true, name: b.name, token: '', admin: b.name === ty };
+    if (op === 'changepin') {
+      if (/^(\d)\1+$/.test(b.next) || '01234567890'.indexOf(b.next) >= 0 || '09876543210'.indexOf(b.next) >= 0) return no('', 'That one is too easy to guess. Pick another.');
+      var bad = check(ty, String(b.pin)); if (bad) return bad; P.pin[ty] = b.next; keep(); return { ok: true };
+    }
+    if (op === 'unlock') { delete P.who[b.name]; keep(); }
+    if (op === 'unlock' || op === 'locks') return { ok: true, long: !!P.pin[ty], locks: Object.keys(P.who).filter(left).map(function (n) { var s = left(n); return { name: n, mins: s < 0 ? null : s }; }) };
+    return null;
+  }
+
   // ---- Admin pages: answers made up on this phone, forgotten on reload ----
   var pick = { tv: 'auto', mode: 'watch' };
   function sample(path, init) {
     var b = {}; try { b = JSON.parse(init.body) || {}; } catch (x) {}
+    if (path.indexOf('signin/') === 0) return pinAnswer(path.slice(7), b);
     if (path === 'producer/list') return { ok: true, booth: false, boothVer: 2, notes: [], co: null };
     if (path === 'interview/state') return { ok: true, booth: false, mic: false, iv: null };
     // Dec 26: Settle up's paid marks. Here they stay on this phone; the real app shares them.
@@ -105,8 +134,8 @@
         if (READS[api]) return real(input, init);
       }
       if (url.href.indexOf(SUPA + 'rest/v1/app_config?key=eq.hio_fund&') === 0) return real(input, init);
-      if (url.href.indexOf(SUPA + 'functions/v1/api/players') === 0) return getBase().then(function (d) {
-        return reply({ ok: true, players: ((d.entry && d.entry.players) || []).map(function (p) { return { name: p.name, guest: !!p.guest, hasPin: true }; }) });
+      if (url.href.indexOf(SUPA + 'functions/v1/signin/players') === 0) return getBase().then(function (d) {
+        return reply({ ok: true, players: ((d.entry && d.entry.players) || []).map(function (p) { return { name: p.name, guest: !!p.guest, hasPin: true, long: p.name === 'Ty' }; }) });
       });
     }
     if (method === 'POST' && url.href.indexOf(SUPA + 'functions/v1/') === 0) { var sm = sample(url.pathname.replace('/functions/v1/', ''), init || {}); if (sm) return Promise.resolve(reply(sm)); }
@@ -128,7 +157,7 @@
   try { var a = JSON.parse(ls('roostAuth') || 'null'); if (a && a.token) ls('roostAuth', null); } catch (x) { ls('roostAuth', null); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#rl-names [data-name]');
-    if (!b) return;
+    if (!b || pins()) return;   // with the PIN practice on, the real sign-in screen takes it from here
     e.stopImmediatePropagation(); e.preventDefault();
     ls('roostAuth', JSON.stringify({ name: b.getAttribute('data-name'), token: '', admin: b.getAttribute('data-name') === 'Ty', shared: true })); ls('roostBrowse', null); ls('me', b.getAttribute('data-name'));
     location.reload();
@@ -138,7 +167,8 @@
   function mark() {
     var el = document.getElementById('testbar'); if (!el) return;
     var M = window.MadeUp && MadeUp.state(), bt = document.getElementById('testbtns');
-    var bh = !M ? '<button type="button" data-mu="start">Try a casual night</button>' : (!M.set ? '<button type="button" data-mu="setup">Set it up</button>' : M.thru < M.holes ? '<button type="button" data-mu="play">Play a hole</button><button type="button" data-mu="all">Finish</button>' : '') + (M.thru ? '<button type="button" data-mu="fresh">New scores</button>' : '') + '<button type="button" data-mu="stop">Quit</button>';
+    var bh = !M ? '<button type="button" data-mu="start">Try a casual night</button><button type="button" data-mu="pinon">Try PINs</button>' : (!M.set ? '<button type="button" data-mu="setup">Set it up</button>' : M.thru < M.holes ? '<button type="button" data-mu="play">Play a hole</button><button type="button" data-mu="all">Finish</button>' : '') + (M.thru ? '<button type="button" data-mu="fresh">New scores</button>' : '') + '<button type="button" data-mu="stop">Quit</button>';
+    if (bt && pins()) { bh = '<button type="button" data-mu="pinoff">Stop PINs</button>'; if (bt.innerHTML !== bh) bt.innerHTML = bh; el.className = 'tb-on'; el.children[1].textContent = 'PIN practice. Everybody\'s PIN is 1234. Lock minutes run as seconds.'; return; }
     if (bt && bt.innerHTML !== bh) bt.innerHTML = bh;   // only when it changed, so a tap is never lost
     if (M) { el.className = 'tb-on'; el.children[1].textContent = 'Made-up night, ' + (!M.set ? 'not set up' : !M.thru ? 'on the first tee' : M.thru < M.holes ? 'thru ' + M.thru : 'finished'); return; }
     el.className = 'tb-' + state;
@@ -149,6 +179,8 @@
     document.body.insertBefore(el, document.body.firstChild); mark();
     el.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-mu]'), k = b && b.getAttribute('data-mu'), M = window.MadeUp; if (!k) return;
+      if (k === 'pinon') { ls('roostTestPins', JSON.stringify({ who: {}, pin: {} })); mark(); RL.signIn(); return; }
+      if (k === 'pinoff') { ls('roostTestPins', null); mark(); return; }
       if (k === 'setup' && window.RL && RL.user && (RL.user() || {}).admin) { showTab('adminsetup'); return; }
       if (k === 'start' || k === 'setup') {   // only Ty has Night setup, so this looks at the app as Ty
         if (k === 'start') M.start();

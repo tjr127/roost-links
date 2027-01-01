@@ -2,7 +2,7 @@
 // ===================================================================
 // Installable app (golf.rostlabs.com) API — added Nov 11, 2026.
 // The app calls this web app with ?api=... (GET) or a JSON body with "action" (POST).
-// Players sign in with their name and a 4-digit PIN. Everyone can view everything;
+// Players sign in with their name and a 4-digit PIN (Ty's is 6 to 10 digits). Everyone can view everything;
 // a player can only save their own scores, except admins (API_ADMINS_) who can save anyone's.
 // PINs are stored hashed in Script Properties, never as typed.
 // ===================================================================
@@ -29,8 +29,10 @@ function apiGet_(e) {
 function apiPost_(req) {
   try {
     switch (req.action) {
-      case 'login': return apiLogin_(req.name, req.pin);
-      case 'setup': return apiSetup_(req.name, req.pin);
+      // Jan 1, 2027: PINs are only checked for the Supabase function "signin", which counts the wrong tries and does the locking.
+      case 'login': return apiServer_(req) || apiLogin_(req.name, req.pin);
+      case 'setup': return apiServer_(req) || apiSetup_(req.name, req.pin);
+      case 'changepin': return apiServer_(req) || apiChangePin_(req.name, req.pin, req.next);
       case 'logout': apiProps_().deleteProperty('tok:' + String(req.token || '')); return { ok: true };
       case 'save': return apiSave_(req);
     }
@@ -41,6 +43,12 @@ function apiPost_(req) {
 }
 
 function apiProps_() { return PropertiesService.getScriptProperties(); }
+
+/** Nothing when the request carries the server key, otherwise the refusal. */
+function apiServer_(req) {
+  var key = apiProps_().getProperty('SUPABASE_AGENT_KEY');
+  return key && String(req.key || '') === key ? null : { ok: false, code: 'old', error: 'Close the app and open it again to sign in.' };
+}
 
 function apiHash_(name, pin, salt) {
   var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + name + '|' + pin, Utilities.Charset.UTF_8);
@@ -76,6 +84,15 @@ function apiCheckPin_(pin) {
   return pin;
 }
 
+function apiStorePin_(name, pin) {
+  var salt = Utilities.getUuid();
+  apiProps_().setProperty('pin:' + name, salt + ':' + apiHash_(name, pin, salt));
+}
+function apiPinIs_(name, pin) {
+  var parts = String(apiProps_().getProperty('pin:' + name) || '').split(':');
+  return parts.length === 2 && apiHash_(name, String(pin || ''), parts[0]) === parts[1];
+}
+
 function apiToken_(name) {
   var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   apiProps_().setProperty('tok:' + token, JSON.stringify({ name: name, at: new Date().toISOString() }));
@@ -92,34 +109,33 @@ function apiUser_(token) {
 /** First-time setup: choose a PIN for a name that doesn't have one yet. */
 function apiSetup_(name, pin) {
   name = apiCheckName_(name); pin = apiCheckPin_(pin);
+  if (apiIsAdmin_(name)) return { ok: false, error: name + '\'s PIN is set from the League menu in the sheet.' };   // or anybody could claim the Admin pages
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     if (apiProps_().getProperty('pin:' + name)) return { ok: false, code: 'taken', error: name + ' already has a PIN. Enter it instead.' };
-    var salt = Utilities.getUuid();
-    apiProps_().setProperty('pin:' + name, salt + ':' + apiHash_(name, pin, salt));
+    apiStorePin_(name, pin);
   } finally { lock.releaseLock(); }
   return apiToken_(name);
 }
 
-/** Sign in with an existing PIN. Five wrong tries locks that name for 15 minutes. */
+/** Sign in with an existing PIN. The wrong tries are counted in Supabase, before it asks here. */
 function apiLogin_(name, pin) {
-  name = apiCheckName_(name); pin = String(pin || '');
-  var stored = apiProps_().getProperty('pin:' + name);
-  if (!stored) return { ok: false, code: 'nopin', error: name + ' hasn\'t set a PIN yet.' };
-  var cache = CacheService.getScriptCache(), fk = 'pinfail:' + name;
-  var fails = Number(cache.get(fk) || 0);
-  if (fails >= 5) return { ok: false, code: 'locked', error: 'Too many wrong PINs. Try again in 15 minutes, or ask Ty to reset it.' };
-  var parts = stored.split(':');
-  if (apiHash_(name, pin, parts[0]) !== parts[1]) {
-    fails++;
-    cache.put(fk, String(fails), 900);
-    var left = 5 - fails;
-    return { ok: false, code: left > 0 ? 'wrong' : 'locked',
-      error: left > 0 ? 'Wrong PIN. ' + left + (left === 1 ? ' try' : ' tries') + ' left.' : 'Too many wrong PINs. Try again in 15 minutes, or ask Ty to reset it.' };
-  }
-  cache.remove(fk);
+  name = apiCheckName_(name);
+  if (!apiProps_().getProperty('pin:' + name)) return { ok: false, code: 'nopin', error: name + ' hasn\'t set a PIN yet.' };
+  if (!apiPinIs_(name, pin)) return { ok: false, code: 'wrong', error: 'Wrong PIN.' };
   return apiToken_(name);
+}
+
+/** Ty's longer PIN. Phones already signed in stay signed in. Safe to send twice. */
+function apiChangePin_(name, pin, next) {
+  name = String(name || ''); next = String(next || '');
+  if (!apiIsAdmin_(name)) return { ok: false, error: 'Only Ty\'s PIN is changed here.' };
+  if (!/^\d{6,10}$/.test(next)) return { ok: false, error: 'The new PIN needs 6 to 10 digits.' };
+  if (apiPinIs_(name, next)) return { ok: true };
+  if (!apiPinIs_(name, pin)) return { ok: false, code: 'wrong', error: 'Wrong PIN.' };
+  apiStorePin_(name, next);
+  return { ok: true };
 }
 
 /** Save a score from the app: players save their own; admins save anyone's. */
@@ -142,13 +158,38 @@ function resetPlayerPin() {
   var name = r.getResponseText().trim();
   var props = apiProps_(), all = props.getProperties(), n = 0;
   if (!all['pin:' + name]) { ui.alert(name + ' doesn\'t have a PIN set.'); return; }
-  props.deleteProperty('pin:' + name);
+  if (apiIsAdmin_(name)) {   // never left without one: whoever opened the app first could then claim the Admin pages
+    var nw = ui.prompt('New PIN for ' + name, '6 to 10 digits. It works right away, and every phone signed in as ' + name + ' is signed out.', ui.ButtonSet.OK_CANCEL);
+    if (nw.getSelectedButton() !== ui.Button.OK) return;
+    var np = nw.getResponseText().trim();
+    if (!/^\d{6,10}$/.test(np)) { ui.alert('That isn\'t 6 to 10 digits. Nothing was changed.'); return; }
+    apiStorePin_(name, np);
+  } else props.deleteProperty('pin:' + name);
   Object.keys(all).forEach(function (k) {
     if (k.indexOf('tok:') !== 0) return;
     try { if (JSON.parse(all[k]).name === name) { props.deleteProperty(k); n++; } } catch (e) {}
   });
-  CacheService.getScriptCache().remove('pinfail:' + name);
-  ui.alert('PIN cleared for ' + name + '. They choose a new one next time they open the app.');
+  var un = apiUnlock_(name) ? '' : '\n\nIf the name is locked, it couldn\'t be unlocked just now. Use League > Unlock a player in a minute.';
+  ui.alert((apiIsAdmin_(name) ? 'The new PIN is on. Sign in with it.' : 'PIN cleared for ' + name + '. They choose a new one next time they open the app.') + un);
+}
+
+/** Tells Supabase to drop the lock and the count of wrong tries. True when it did. */
+function apiUnlock_(name) {
+  try {
+    var r = UrlFetchApp.fetch('https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/signin/unlock', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-agent-key': apiProps_().getProperty('SUPABASE_AGENT_KEY') || '' }, payload: JSON.stringify({ name: name }) });
+    return JSON.parse(r.getContentText()).ok === true;
+  } catch (e) { return false; }
+}
+
+/** League menu: unlock a name after too many wrong PINs. The PIN stays the same. Also Ty's own way back in. */
+function unlockPlayer() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Unlock a player', 'Player name exactly as on the Players tab (the PIN stays the same):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var name = r.getResponseText().trim();
+  if (!apiPlayers_().some(function (p) { return p.name === name; })) { ui.alert(name + ' isn\'t an active player.'); return; }
+  ui.alert(apiUnlock_(name) ? name + ' is unlocked and can sign in again.' : 'That didn\'t work. Try again in a minute.');
 }
 
 /**

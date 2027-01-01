@@ -2,7 +2,7 @@
  * Roost Links app glue. Loaded before the page script.
  * - Talks to the league's Apps Script web app (the same one the GSPro agent uses).
  * - Provides google.script.run so the page code works unchanged off script.google.com.
- * - Sign-in: pick your name, set or enter a 4-digit PIN. Viewing needs no sign-in;
+ * - Sign-in: pick your name, set or enter a 4-digit PIN (Ty's is 6 to 10 digits). Viewing needs no sign-in;
  *   entering scores does (your own scores only, unless you're an admin).
  * - Install prompts (Android) and Add to Home Screen tip (iPhone).
  */
@@ -11,8 +11,9 @@ window.nineName = function (n) { n = String(n === null || n === undefined ? '' :
 window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n)); };
 (function () {
   var API_URL = 'https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec';
-  // Dec 3: sign-in and the player list go to Supabase first (fast); Apps Script is the fallback.
-  var SB_API = 'https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/api/';
+  // Dec 3: sign-in goes to Supabase. Jan 1, 2027: only to Supabase (function "signin"), which counts every wrong PIN; the league
+  // sheet no longer takes a PIN from a phone, so there's no way around the lock. The player list can still come from the sheet.
+  var SB_API = 'https://mrnoxorwnhudckkipuzj.supabase.co/functions/v1/api/', SB_SIGN = SB_API.replace(/api\/$/, 'signin/');
   var AUTH_KEY = 'roostAuth', BROWSE_KEY = 'roostBrowse', TIP_KEY = 'roostTipDone', PLAYERS_KEY = 'roostPlayers';
 
   function ls(k, v) {
@@ -75,13 +76,12 @@ window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n
     return go().then(check);
   }
 
-  // Supabase sign-in calls. Only "Supabase didn't answer" (or a server error) sets .net, so the caller can fall back to
-  // Apps Script; a "net" code from Supabase means Supabase answered but the league sheet didn't, so there's no point retrying.
+  // Supabase sign-in calls. "Supabase didn't answer" (or a server error) sets .net; a "net" code from Supabase means Supabase answered but the league sheet didn't, so there's no point retrying.
   function sbCall(route, body, ms) {
     var ctl = window.AbortController ? new AbortController() : null, t = null;
     var opts = body ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) } : { cache: 'no-store' };
     if (ctl) { opts.signal = ctl.signal; t = setTimeout(function () { ctl.abort(); }, ms); }
-    return fetch(SB_API + route, opts).then(function (r) { if (r.status >= 500) throw new Error('server'); return r.json(); }).then(
+    return fetch(SB_SIGN + route, opts).then(function (r) { if (r.status >= 500) throw new Error('server'); return r.json(); }).then(
       function (j) { clearTimeout(t); return j; },
       function () { clearTimeout(t); var e = new Error('No answer from Supabase.'); e.net = true; throw e; })
       .then(function (j) {
@@ -168,6 +168,8 @@ window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n
       return 'Pick your name to enter scores';
     },
     signIn: function () { showLogin(); },
+    // Jan 1: Ty's own sign-in jobs: who is locked out, unlock, a new PIN.
+    sign: function (route, body) { var a = getAuth() || {}, b = { token: a.token || '' }; Object.keys(body || {}).forEach(function (k) { b[k] = body[k]; }); return sbCall(route, b, 35000); },
     // Dec 6: Settings shows this phone's push state ('on', 'off', 'blocked', 'install', 'unsupported', 'loading', 'signedout').
     pushState: function () { return pushState(); },
     signOut: function () {
@@ -278,19 +280,20 @@ window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n
     var p = (players || []).filter(function (x) { return x.name === name; })[0] || { name: name };
     // hasPin is only false when the league said so; a name taken from the board (no hasPin) tries sign-in first,
     // and the league's "nopin" answer switches the screen to Choose a PIN.
-    step = { name: name, mode: p.hasPin === false ? 'new' : 'login', first: '', pin: '', busy: false };
+    step = { name: name, mode: p.hasPin === false ? 'new' : 'login', first: '', pin: '', busy: false, long: !!p.long };
     drawPin('');
   }
   function drawPin(msg, err) {
     var q = step.mode === 'login' ? 'Enter your PIN' : step.mode === 'new' ? 'Choose a 4-digit PIN' : 'Enter it again';
     var sub = step.mode === 'login' ? '' : step.mode === 'new' ? 'You\'ll only need it again on a new phone.' : '';
-    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', step.long ? 'OK' : '', '0', '⌫'], dots = [0, 1, 2, 3];
+    for (var d = 4; step.long && d < step.pin.length; d++) dots.push(d);   // a longer PIN gets a dot per digit and an OK key
     box.innerHTML = '<button type="button" class="rl-link rl-back">‹ Not ' + esc(step.name) + '?</button>' +
       '<div class="rl-q">Hi ' + esc(step.name) + '</div><div class="rl-q2">' + q + '</div>' + (sub ? '<div class="rl-sub2">' + sub + '</div>' : '') +
-      '<div class="rl-dots">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < step.pin.length ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+      '<div class="rl-dots">' + dots.map(function (i) { return '<i class="' + (i < step.pin.length ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
       '<div class="rl-msg' + (err ? ' err' : '') + '">' + esc(msg || '') + '</div>' +
       '<div class="rl-pad">' + keys.map(function (k) {
-        return k === '' ? '<span></span>' : '<button type="button" data-k="' + k + '"' + (k === '⌫' ? ' aria-label="Delete"' : '') + '>' + k + '</button>';
+        return k === '' ? '<span></span>' : '<button type="button" data-k="' + k + '"' + (k === '⌫' ? ' aria-label="Delete"' : '') + (k === 'OK' ? ' class="rl-ok"' + (step.pin.length < 4 || step.busy ? ' disabled' : '') : '') + '>' + k + '</button>';
       }).join('') + '</div>';
     box.querySelector('.rl-back').addEventListener('click', pickStep);
     box.querySelectorAll('[data-k]').forEach(function (b) {
@@ -300,10 +303,11 @@ window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n
   function key(k) {
     if (step.busy) return;
     if (k === '⌫') { step.pin = step.pin.slice(0, -1); drawPin(''); return; }
-    if (step.pin.length >= 4) return;
+    if (k === 'OK') { if (step.pin.length >= 4) submit(); return; }
+    if (step.pin.length >= (step.long ? 10 : 4)) return;
     step.pin += k;
     drawPin('');
-    if (step.pin.length === 4) submit();
+    if (!step.long && step.pin.length === 4) submit();
   }
   function submit() {
     if (step.mode === 'new') { step.first = step.pin; step.pin = ''; step.mode = 'again'; drawPin(''); return; }
@@ -316,18 +320,10 @@ window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n
     drawPin('');
     say(word + '…');
     var slow = setTimeout(function () { say('Still ' + word.toLowerCase() + '… slow connection'); }, 4000);
-    // Supabase first. Only if Supabase itself doesn't answer, ask the league sheet directly as before
-    // (sign-in is safe to send twice; choosing a new PIN is sent once: a second copy would come back "already has a PIN").
-    var body = { name: step.name, pin: step.pin }, shared = true;
-    sbCall(login ? 'login' : 'setup', body, 30000).catch(function (e) {
-      if (!e.net) throw e;
-      shared = false;
-      say('Slow connection. Trying again…');
-      return apiPost({ action: login ? 'login' : 'setup', name: body.name, pin: body.pin },
-        { ms: 12000, tries: login ? 2 : 1, onRetry: function () { say('Slow connection. Trying again…'); } });
-    }).then(function (j) {
+    // Only Supabase checks PINs. Sent once: a second copy of a wrong PIN would count twice.
+    sbCall(login ? 'login' : 'setup', { name: step.name, pin: step.pin }, 30000).then(function (j) {
       clearTimeout(slow);
-      setAuth({ name: j.name, token: j.token, admin: !!j.admin, shared: shared });
+      setAuth({ name: j.name, token: j.token, admin: !!j.admin, shared: true });
       ls(BROWSE_KEY, null);
       ls('me', j.name);
       hideLogin(); updateWho(); pushLogin(j.name); updatePush();
@@ -336,6 +332,7 @@ window.isSixHole = function (n) { return /^(Front|Middle|Back) 6$/.test(String(n
       clearTimeout(slow);
       if (step !== mine) return;   // they went back to the name list while this was out
       step.busy = false; step.pin = '';
+      if (e.code === 'long') step.long = true;
       if (e.code === 'taken') { step.mode = 'login'; step.first = ''; }
       if (e.code === 'nopin') { step.mode = 'new'; step.first = ''; }
       if (step.mode === 'again') { step.mode = 'new'; step.first = ''; }

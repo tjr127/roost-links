@@ -65,7 +65,26 @@
       if (!busy) st = r; draw();
     }, function (er) { st = { name: a.name, error: er.message || 'Couldn\'t load your settings.' }; draw(); });
   }
-  function close() { ov.classList.add('hide'); document.body.style.overflow = ''; }
+  // ---- Jan 1, 2027: Ty's longer PIN (only Ty has this card) ----
+  var pn = { open: false, cur: '', a: '', b: '', busy: false, text: '', err: false };
+  function pnReset(text) { pn = { open: false, cur: '', a: '', b: '', busy: false, text: text || '', err: false }; }
+  function pnCard() {
+    if (!pn.open) return '<div class="st-card"><div class="st-k">Your PIN</div><p class="st-note">It also opens Admin, so make it 6 digits or more.</p><button type="button" class="st-save" data-st="pnopen">Change my PIN</button>' + (pn.text ? '<div class="st-msg">' + e(pn.text) + '</div>' : '') + '</div>';
+    function f(id, lbl, k) { return '<label class="st-lbl" for="' + id + '">' + lbl + '</label><input id="' + id + '" data-pn="' + k + '" class="st-field" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="10" value="' + e(pn[k]) + '"' + (pn.busy ? ' disabled' : '') + '>'; }
+    return '<div class="st-card"><div class="st-k">Your PIN</div>' + f('pnCur', 'The PIN you have now', 'cur') + f('pnA', 'New PIN, 6 to 10 digits', 'a') + f('pnB', 'New PIN again', 'b') +
+      '<button type="button" class="st-save" data-st="pnsave"' + (pn.busy ? ' disabled' : '') + '>' + (pn.busy ? 'Saving\u2026' : 'Save the new PIN') + '</button>' + (pn.text ? '<div class="st-msg' + (pn.err ? ' err' : '') + '" role="status">' + e(pn.text) + '</div>' : '') + '</div>';
+  }
+  function pnSave() {
+    function no(t) { pn.text = t; pn.err = true; draw(); }
+    if (!/^\d{4,10}$/.test(pn.cur)) return no('Enter the PIN you have now.');
+    if (!/^\d{6,10}$/.test(pn.a)) return no('The new PIN needs 6 to 10 digits, numbers only.');
+    if (pn.a !== pn.b) { pn.b = ''; return no('The two new ones don\'t match. Enter the second one again.'); }
+    pn.busy = true; pn.text = ''; draw();
+    RL.sign('changepin', { pin: pn.cur, next: pn.a }).then(function () { pnReset('Your new PIN is on. Phones already signed in stay signed in. \u2713'); draw(); if (window.lockPeek) lockPeek(true); },
+      function (er) { pn.busy = false; if (er.code === 'wrong') pn.cur = ''; no(er.net ? 'No answer. Check your signal and try again.' : er.message); });
+  }
+  window.openPinChange = function () { pnReset(); pn.open = true; open(); var f = document.getElementById('pnCur'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } };
+  function close() { pnReset(); ov.classList.add('hide'); document.body.style.overflow = ''; }
   // Dec 6: when this phone's push state changes (e.g. after Turn on), refresh just the push line.
   window.addEventListener('rl-push', function () {
     if (!ov || ov.classList.contains('hide')) return;
@@ -115,13 +134,16 @@
         '<input id="stPhone" class="st-field" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="717-555-1234" value="' + e(cp) + '">' +
         '<button type="button" class="st-save" data-st="contact"' + (dirty ? '' : ' disabled') + '>Save contact info</button></div>';
     }
+    if (a && a.admin) html += pnCard();
     if (a) html += '<div class="st-card st-acct"><p class="st-note">Signed in as <b>' + e(a.name) + '</b>' + (a.admin ? ' (can edit all scores)' : '') + '</p><button type="button" class="st-out-btn" data-st="signout">Sign out</button></div>';
     if (msg.text) html += '<div class="st-msg' + (msg.err ? ' err' : '') + '">' + e(msg.text) + '</div>';
     // Dec 28: which version this phone is running (the rl-version line in index.html; the TEST build puts TEST in front).
     var ver = document.querySelector('meta[name="rl-version"]');
     if (ver) html += '<div class="st-ver">' + e(ver.content) + '</div>';
     html += '</div>';
+    var had = document.activeElement && ov.contains(document.activeElement) ? document.activeElement.id : '';
     ov.innerHTML = html;
+    if (had && /^pn/.test(had)) { var f1 = document.getElementById(had); if (f1 && !f1.disabled) f1.focus({ preventScroll: true }); }
   }
 
   // Dec 6: one row per alert type, Push and Email switches. Email needs an address saved above.
@@ -173,6 +195,7 @@
 
   // Typing in the contact boxes: remember it (so a redraw keeps it) and switch the Save button on.
   function onInput(ev) {
+    if (ev.target.hasAttribute('data-pn')) { pn[ev.target.getAttribute('data-pn')] = ev.target.value.trim(); return; }
     if (!st || st.loading || st.error) return;
     if (ev.target.id === 'stEmail') st.cEmail = ev.target.value;
     else if (ev.target.id === 'stPhone') st.cPhone = ev.target.value;
@@ -197,6 +220,8 @@
     if (!b) return;
     var act = b.getAttribute('data-st');
     if (act === 'close') { close(); return; }
+    if (act === 'pnopen') { pnReset(); pn.open = true; draw(); var f0 = document.getElementById('pnCur'); if (f0) f0.focus(); return; }
+    if (act === 'pnsave') { if (!pn.busy) pnSave(); return; }
     if (act === 'signin') { close(); RL.signIn(); return; }
     if (act === 'signout') { close(); RL.signOut(); return; }
     if (act === 'contact' && st && !st.loading) { saveContact(); return; }
