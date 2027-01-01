@@ -63,13 +63,17 @@
     }).join('') || '<div class="empty">Nothing fits. Try a wider range.</div>') + '</div>' +
       (a.length > limit ? '<button type="button" class="en-save p3-q" data-p3="more">Show more</button>' : '');
   }
-  function results() { var r = document.getElementById('p3res'); if (r) r.innerHTML = resHtml(); }
+  function simHtml() { return simKnown() ? '<button type="button" class="pk-chip p3-only' + (only ? ' on' : '') + '" aria-pressed="' + only + '" data-p3="only"><span>Only courses already on the sim</span></button>' : ''; }
+  function results() {   // the list (and the sim button, which waits for the list); the boxes being typed in stay as they are
+    var r = document.getElementById('p3res'), s = document.getElementById('p3sim');
+    if (s && !s.innerHTML) s.innerHTML = simHtml();
+    if (r) r.innerHTML = resHtml();
+  }
   function findHtml() {
     return top('Find a course') + '<div class="card ctp-card"><div class="p3-rng"><label>Shortest (yards)<input id="p3lo" type="number" inputmode="numeric" min="0" max="999" value="' + lo + '"></label>' +
       '<label>Longest (yards)<input id="p3hi" type="number" inputmode="numeric" min="0" max="999" value="' + hi + '"></label></div>' +
       '<div class="pk-short p3-pre">' + [[50, 125], [75, 100], [100, 150]].map(function (r) { return '<button type="button" data-p3="range" data-v="' + r.join(',') + '">' + r.join(' to ') + '</button>'; }).join('') + '</div>' +
-      (simKnown() ? '<button type="button" class="pk-chip p3-only' + (only ? ' on' : '') + '" aria-pressed="' + only + '" data-p3="only"><span>Only courses already on the sim</span></button>' : '') +
-      '</div><div id="p3res">' + resHtml() + '</div>';
+      '<div id="p3sim">' + simHtml() + '</div></div><div id="p3res">' + resHtml() + '</div>';
   }
   function courseHtml() {
     var y = cur.tees[tee][1], u = picked(), sub = [cur.place, cur.note].filter(Boolean).map(e).join('<br>');
