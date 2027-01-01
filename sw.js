@@ -5,8 +5,8 @@ importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 // as soon as they open the app; fall back to the saved copy only when offline.
 // League data comes from Google and is never cached here.
 // Each release: raise this number and the rl-version line at the top of index.html (shown in Settings) together.
-var CACHE = 'roost-links-v313';
-var SHELL = ['./', 'index.html', 'app.js', 'live.js', 'tee.js', 'settings.js', 'admin.js', 'flip.js', 'match.js', 'msg.js', 'puttstand.js', 'stats.js', 'bios.js', 'ctp.js', 'fine.js', 'tonight.js', 'scorebar.js', 'anim.js', 'bbb.js', 'earnings.js', 'hio.js', 'producer.js', 'interview.js', 'turn.js', 'setup.js', 'six.js', 'ass.js', 'bets.js', 'duo.js', 'night.js', 'notif.js', 'rules.js', 'app.css', 'theme.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+var CACHE = 'roost-links-v314';
+var SHELL = ['./', 'index.html', 'app.js', 'live.js', 'tee.js', 'settings.js', 'admin.js', 'flip.js', 'match.js', 'msg.js', 'puttstand.js', 'stats.js', 'bios.js', 'ctp.js', 'fine.js', 'tonight.js', 'scorebar.js', 'anim.js', 'bbb.js', 'earnings.js', 'hio.js', 'producer.js', 'interview.js', 'turn.js', 'setup.js', 'six.js', 'ass.js', 'bets.js', 'wolf.js', 'duo.js', 'night.js', 'notif.js', 'rules.js', 'app.css', 'theme.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

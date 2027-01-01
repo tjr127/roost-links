@@ -36,16 +36,18 @@ function group(s: State, f: F, now: number): { names: string[]; which: string } 
   return { names: f.card.slice(), which: "card" };
 }
 
+// Jan 1, 2027, Wolf: the wolf tees off first. first = { hole: name }, from the booth's check-in (the practice night sets it itself); a lock or Ty's own order wins.
+const lead = (s: State, a: string[], h: number) => { const w = s.first?.[h]; return w && a.includes(w) ? [w, ...a.filter((n) => n !== w)] : a; };
 const locked = (s: State, f: F, G: string[], h: number) => !!s.orders[h] && (!!s.locks[h] || G.some((n) => f.fin(n, h)));
 function order(s: State, f: F, G: string[], h: number): string[] {
   const keep = (a: string[]) => a.filter((n) => G.includes(n)).concat(G.filter((n) => !a.includes(n)));
   const i = f.holes.indexOf(h);
   // Dec 21: on the first hole an untouched order is just the lineup, so an old lock (scores cleared and replayed) can't stick
-  if (i <= 0 && !s.manual[h] && !G.some((n) => f.fin(n, h))) return G.slice();
+  if (i <= 0 && !s.manual[h] && !G.some((n) => f.fin(n, h))) return lead(s, G.slice(), h);
   if (locked(s, f, G, h)) return keep(s.orders[h]);
-  if (i <= 0) return G.slice();
+  if (i <= 0) return lead(s, G.slice(), h);
   const p = f.holes[i - 1], base = order(s, f, G, p), v = (n: string) => f.gross(n, p) ?? 999;
-  return base.map((n, k) => ({ n, k })).sort((a, b) => v(a.n) - v(b.n) || a.k - b.k).map((x) => x.n);
+  return lead(s, base.map((n, k) => ({ n, k })).sort((a, b) => v(a.n) - v(b.n) || a.k - b.k).map((x) => x.n), h);
 }
 
 /** Triples (Dec 27, 2026): GSPro's players are Team1, Team2..., so the order is of teams. teams = the men in hitting order; partners' rows hold
@@ -126,6 +128,7 @@ export function booth(s: State, rows: Row[], now: number, b: any) {
     const t = (Array.isArray(b.teams) ? b.teams : []).slice(0, 5).map((x: any) => (Array.isArray(x) ? x : []).slice(0, 3).map((n: any) => String(n).slice(0, 40)));
     if (t.length > 1) s.tri = t; else delete s.tri;
   }
+  if (b.first !== undefined) { const w = b.first, h = Number(w?.hole); if (w && h >= 1 && h <= 18 && w.name) s.first = { [h]: String(w.name).slice(0, 40) }; else delete s.first; }   // Wolf: who tees off first
   if (b.follow) act(s, rows, now, { op: "up", name: String(b.follow) });
   if (b.done) act(s, rows, now, { op: "done", name: String(b.done.name), hole: b.done.hole });
   if (b.shot) { const h = Number(b.shot.hole); const v = view(s, rows, now); if (v.hole === h && s.orders[h]) s.locks[h] = true; }

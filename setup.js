@@ -489,7 +489,7 @@
     var lgs = D().roundType !== 'Casual' && lgNight(), lgg = lgs && lgs.ghost;
     if (lgg) return '\ud83d\udc7b Ghost with ' + (lgg.mates || []).join(' & ') + (lgg.name ? ' · ' + lgg.name : ' · spin after the late round');
     if (!cfg) return D().roundType === 'Casual' ? 'Casual round · not set up yet' : 'Ghost player · casual night setup';
-    return fmtName(cfg) + (cfg.game && !oneBallFmt(cfg.fmt) && cfg.fmt !== 'mix' ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.h2h ? (cfg.h2h.amt ? ' · $' + cfg.h2h.amt : ' · just for fun') + ' matches' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '') + (cfg.pots.skins ? ' · $' + cfg.pots.skins + ' skins' : '') + (cfg.pots.lputt ? ' · $' + cfg.pots.lputt + ' low putts' : '') + (cfg.pots.hputt ? ' · $' + cfg.pots.hputt + ' high putts' : '');
+    return fmtName(cfg) + (cfg.game && !oneBallFmt(cfg.fmt) && cfg.fmt !== 'mix' ? ' · ' + gn(cfg.game) : '') + (cfg.pots.team ? ' · $' + cfg.pots.team + ' team' : '') + (cfg.h2h ? (cfg.h2h.amt ? ' · $' + cfg.h2h.amt : ' · just for fun') + ' matches' : '') + (cfg.pots.low ? ' · $' + cfg.pots.low + ' low net' : '') + (cfg.pots.skins ? ' · $' + cfg.pots.skins + ' skins' : '') + (cfg.pots.wolf ? ' · $' + cfg.pots.wolf + ' wolf' : '') + (cfg.pots.lputt ? ' · $' + cfg.pots.lputt + ' low putts' : '') + (cfg.pots.hputt ? ' · $' + cfg.pots.hputt + ' high putts' : '');
   };
 
   function post(body, done) {
@@ -508,11 +508,11 @@
     var r = window.assCalc ? assCalc(D()) : null; if (!r) return undefined;
     return { won: r.won, paid: r.paid, done: r.done, pts: r.pts, teams: r.teams, winners: r.winners, tb: r.tbUsed, left: r.left, tot: r.tot };
   }
-  // Dec 24: every bet of the night for Finish the night, the same money as Settle up: { net|team|skins|sputt|h2h: { name: [won, paid] } }.
+  // Dec 24: every bet of the night for Finish the night, the same money as Settle up: { net|team|skins|wolf|sputt|h2h: { name: [won, paid] } }.
   // Only once everybody is done and the ghost is spun for; else Earnings works it out from the posted rounds as before.
   function moneyFinish() {
-    var R = newPage() && window.nightRows ? nightRows(D()) : null; if (!R || !R.done || R.ghost) return undefined;
-    var K = { 'low net': 'net', skins: 'skins', 'low putts': 'sputt', 'high putts': 'sputt', 'head-to-head': 'h2h' }, o = {};
+    var R = newPage() && window.nightRows ? nightRows(D()) : null; if (!R || !R.done || R.ghost || R.wolfWait) return undefined;
+    var K = { 'low net': 'net', skins: 'skins', wolf: 'wolf', 'low putts': 'sputt', 'high putts': 'sputt', 'head-to-head': 'h2h' }, o = {};
     R.games.forEach(function (g) { if (g.k === 'Garbage' || g.k === 'putts') return; var k = K[g.k] || 'team', m = o[k] = o[k] || {}; Object.keys(g.net).forEach(function (p) { var x = m[p] || [0, 0]; m[p] = [x[0] + g.won[p], x[1] + g.paid[p]]; }); });
     return Object.keys(o).length ? o : undefined;
   }

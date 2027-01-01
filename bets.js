@@ -262,7 +262,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     var gb = garbOn() || !!(d.garbage && d.garbage.on && window.bbbLoaded && !bbbLoaded()), q = d.posted ? settlePast(d.posted) : null;
     if (q && q.games.length && !q.noTeam && (!gb || q.games.concat(q.held).some(function (g) { return /^garb/i.test(g.k); }))) return q;
     var R = nightRows(d), r = tally((d.cards || []).map(function (c) { return c.name; }), R.games.map(function (g) { return { k: g.k, net: g.net }; }), true);
-    r.done = R.done; r.ghost = R.ghost; r.garbWait = gb && !(garbOn() && window.bbbState && bbbState().final);
+    r.done = R.done; r.ghost = R.ghost; r.wolfWait = R.wolfWait; r.garbWait = gb && !(garbOn() && window.bbbState && bbbState().final);
     r.noTeam = d.roundType !== 'Casual' && !R.games.some(function (g) { return g.k === 'team'; });
     return r;
   }
@@ -339,7 +339,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     var t = ev.target.closest && ev.target.closest('[data-skn]'), k, box; if (!t) return; k = t.getAttribute('data-skn'); open[k] = !open[k];
     box = document.getElementById('skins'); if (!box) return; box.innerHTML = skinsHtml(window.data); t = box.querySelector('[data-skn="' + k + '"]'); if (t) t.focus({ preventScroll: true });
   });
-  function hasMoney(d) { var n = d && d.roundType === 'Casual' && d.night; if (!n) return false; var p = n.pots || {}; return !!(Number((n.h2h || {}).amt) || Number(p.team) || Number(p.low) || Number(p.skins) || Number(p.lputt) || Number(p.hputt)); }
+  function hasMoney(d) { var n = d && d.roundType === 'Casual' && d.night; if (!n) return false; var p = n.pots || {}; return !!(Number((n.h2h || {}).amt) || Number(p.team) || Number(p.low) || Number(p.skins) || Number(p.wolf) || Number(p.lputt) || Number(p.hputt)); }
   // Is there a Settle up tab? Casual: a bet from Night setup, or Garbage. League (Ty, Dec 26): only once everybody has finished.
   function settleOn(d) { if (!d) return false; if (d.roundType === 'Casual') return hasMoney(d) || garbOn(); return !!(d.cards || []).length && !!window.nightRows && nightRows(d).done; }
   var open = {};
@@ -387,7 +387,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
           (O ? '<div class="hv-d">' + (m.ghost ? '<div class="hb-n">' + e(ghostSay(m.a, m.part, m.others, m.spans.length)) + '</div>' : m.n && m.spans.length === 1 && m.done ? '<div class="hb-n">' + e(m.to === y ? 'You get ' + m.n : m.strokes) + '.</div>' : '') + (st ? table(m, r.mp, y) : '') + '</div>' : '') + '</div>';
       }).join('') + '</div>' + (thru ? '<div class="tleg hv-tip">Tap a match for the holes.</div>' : '');
   };
-  var GL = { 'low net': 'Low net', skins: 'Skins', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
+  var GL = { 'low net': 'Low net', skins: 'Skins', wolf: 'Wolf', team: 'Team', 'six-six-six': '666', ASS: 'ASS', 'high putts': 'High putts', 'low putts': 'Low putts', 'head-to-head': 'Matches', 'team points': 'Team', Garbage: 'Garbage',
     putts: 'Putting pot', putt: 'Putting pot', net: 'Low net', sputt: 'Putts', h2h: 'Matches', garb: 'Garbage' };
   var SETTLED = '2026-12-25';   // Dec 26 (Ty): every night up to this one has been settled, so it shows as paid on every phone
   // ---- paid marks everybody sees (Ty, Dec 26): kept on Supabase (Edge Function "settle"), one line per tap with who and when ----
@@ -442,6 +442,7 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
       d = d || window.data; if (!d || !settleOn(d)) { say('No bets to settle.'); return; }
       r = settleUp(d); if (!r) { el.innerHTML = ''; return; }
       if (!r.done) { say('This fills in when everybody has finished.'); return; }
+      if (r.wolfWait) { say(e(r.wolfWait)); return; }
       if (r.ghost) { say('Spin for the ghost first, then this shows who pays whom.'); return; }
       if (r.garbWait) { say('Garbage isn’t final yet. This fills in when it is.'); return; }
       setNight(nightIso(d));
@@ -489,5 +490,5 @@ var pot = CARRY.test(g.k) && Math.abs(sum) > men.length ? -sum : 0; if (pot) sum
     if ((marksOf(PN)[k] || {}).paid) { sayAt = ''; asking = asking === k ? '' : k; renderSettle(); return; }
     markPay(p, true);
   });
-  window.mixNight = mixNight; window.spanBets = spanBets; window.betsCount = betsCount; window.betsHalf = hf; window.h2hBets = h2hBets; window.h2hBetsOn = on; window.settleUp = settleUp; window.settleOn = settleOn; window.settlePast = settlePast; window.betsTally = tally; window.betsPay = betsPay; window.betsRisk = risk; window.betsSpans = spansOf; window.betsShare = share; window.betsFun = isFun; window.betsGhostSay = ghostSay;
+  window.mixNight = mixNight; window.spanBets = spanBets; window.betsCount = betsCount; window.betsHalf = hf; window.h2hBets = h2hBets; window.h2hBetsOn = on; window.settleUp = settleUp; window.nightIso = nightIso; window.settleOn = settleOn; window.settlePast = settlePast; window.betsTally = tally; window.betsPay = betsPay; window.betsRisk = risk; window.betsSpans = spansOf; window.betsShare = share; window.betsFun = isFun; window.betsGhostSay = ghostSay;
 })();

@@ -20,7 +20,7 @@
   function guests(d) { Object.keys(N.guests || {}).forEach(function (g) { if (d.entry && d.entry.players) d.entry.players.push({ name: g, guest: true }); if (d.handicaps && d.handicaps.players) d.handicaps.players.push({ name: g, index: String(N.guests[g]) }); }); }
 
   function board(d) {
-    guests(d); d.nightGuest = true; d.nightTriples = true; d.nightSkins = true;
+    guests(d); d.nightGuest = true; d.nightTriples = true; d.nightSkins = true; d.nightWolf = true;
     var hs = holes(), cfg = N.cfg, men = N.players, six = hs.length === 6, fmt = cfg ? cfg.fmt : 'own', teams = cfg ? cfg.teams || [] : [];
     var full = {}; men.forEach(function (p) { full[p] = ch18(d, p); });
     var teamOf = {}; teams.forEach(function (t) { t.forEach(function (p) { teamOf[p] = t; }); });
@@ -82,7 +82,7 @@
     var mix = nightMix_(c.mix, fmt, nine, teams); if (mix && mix.error) return { ok: false, error: mix.error };
     var cfg = { night: '', fmt: fmt, hcp: c.hcp === 'gross' ? 'gross' : 'net', allow: c.hcp === 'gross' ? 0 : fmt === 'own' || fmt === 'sha' ? (c.allow === undefined ? 1 : c.allow) : 1, sides: c.sides === 'six' ? 'six' : teams.length ? 'fixed' : 'none',
       game: teams.length || c.sides === 'six' ? c.game || 'Min' : '', count: c.count === 'stable' ? 'stable' : 'net', pots: c.pots || {}, tie: { team: (c.tie || {}).team === 'split' ? 'split' : 'tb', low: 'split' }, tb: c.tb || ['putts', 'split'], teams: teams, by: 'Ty', at: new Date().toISOString() };
-    if (c.sides === 'six') cfg.six = c.six; if (fmt === 'ass') cfg.sha = c.sha || 0.85; if (h2h) cfg.h2h = h2h; if (mix) { cfg.mix = mix; cfg.sha = c.sha || 0.85; } cfg.over = nightOver_(c.over, nine); cfg.fun = nightFun_(c.fun, cfg.pots, fmt); if (cfg.pots.skins || cfg.fun.skins) cfg.skinLeft = c.skinLeft === 'back' ? 'back' : 'split';
+    if (c.sides === 'six') cfg.six = c.six; if (fmt === 'ass') cfg.sha = c.sha || 0.85; if (h2h) cfg.h2h = h2h; if (mix) { cfg.mix = mix; cfg.sha = c.sha || 0.85; } cfg.over = nightOver_(c.over, nine); cfg.fun = nightFun_(c.fun, cfg.pots, fmt); var we = nightWolf_(cfg, c.wolf, players); if (we) return { ok: false, error: we }; if (cfg.pots.skins || cfg.fun.skins) cfg.skinLeft = c.skinLeft === 'back' ? 'back' : 'split';
     var gT = -1; teams.forEach(function (t, k) { if (t.indexOf('Ghost') >= 0) gT = k; });
     if (gT >= 0) { var el = players.filter(function (p) { return teams[gT].indexOf(p) < 0; }); var pg = prev && prev.ghost, same = pg && pg.name && pg.when === (c.ghostWhen === 'end' ? 'end' : 'start') && JSON.stringify(prev.teams) === JSON.stringify(teams); cfg.ghost = same ? pg : c.ghostWhen === 'end' ? { team: gT, when: 'end', name: '', spin: null } : { team: gT, when: 'start', name: el[Math.floor(Math.random() * el.length)] }; }
     N.players = sameMen && N.thru ? N.players : players; N.nine = nine; N.cfg = cfg; keep();
@@ -102,10 +102,17 @@
     else if (b.op !== 'get') return null;
     keep(); return { ok: true, night: N.cfg };
   }
+  // Jan 1: Wolf's picks (wolf.js asks the Edge Function "wolf" on the real app). Here they stay with the made-up night.
+  function wolf(path, b) {
+    var L = N.wolf || {}; if (!N.cfg || !N.cfg.wolf) return { ok: true, picks: {} };
+    if (path === 'pick') { if (holes().indexOf(Number(b.hole)) < 0 || N.cfg.wolf.indexOf(b.wolf) < 0 || (b.pick !== 'lone' && N.cfg.wolf.indexOf(b.pick) < 0)) return { ok: false, picks: L, error: 'That pick doesn\u2019t look right. Try again.' }; L[b.hole] = { w: b.wolf, p: b.pick, by: b.by }; N.wolf = L; keep(); }
+    return { ok: true, picks: L };
+  }
   window.MadeUp = {
+    wolf: wolf,
     on: function () { return !!N; }, state: function () { return N ? { thru: N.thru, holes: holes().length, set: !!N.cfg } : null; }, board: board, post: post,
     start: function () { N = { players: ['Ty', 'KOB', 'Donnie', 'Clint', 'Walty', 'Nick', 'Sunderman', 'Stonesniffer'], nine: '18', cfg: null, thru: 0, seed: String(Math.random()) }; keep(); },
     play: function (n) { N.thru = Math.min(holes().length, N.thru + n); keep(); },
-    fresh: function () { N.thru = 0; N.seed = String(Math.random()); keep(); }, stop: function () { N = null; keep(); }
+    fresh: function () { N.thru = 0; N.seed = String(Math.random()); delete N.wolf; keep(); }, stop: function () { N = null; keep(); }
   };
 })();

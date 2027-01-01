@@ -67,6 +67,12 @@
       if (path === 'settle/mark') { var me = JSON.parse(ls('roostAuth') || '{}'); sl.unshift({ id: sl.length + 1, from: b.from, to: b.to, c: b.c, paid: b.paid === true, by: me.name || '?', at: new Date().toISOString() }); ls(sk, JSON.stringify(sl)); }
       return { ok: true, marks: sl };
     }
+    // Jan 1: Wolf's picks: a made-up night keeps them on this phone, a practice night's come with the scores (the robots pick by themselves)
+    if (path === 'wolf/list' || path === 'wolf/pick') {
+      if (window.MadeUp && MadeUp.on()) return MadeUp.wolf(path.slice(5), b);
+      var wn = view && view.on && view.data.night, wp = (wn && wn.wolfPicks) || {};
+      return path === 'wolf/list' ? { ok: true, picks: wp } : { ok: false, picks: wp, error: 'The robots pick by themselves on a practice night.' };
+    }
     if (path !== 'turns/tap' || (b.op !== 'state' && b.op !== 'tv' && b.op !== 'mode')) return null;
     if (b.op === 'tv') pick.tv = b.tv; if (b.op === 'mode') pick.mode = b.mode;
     var t = new Date(), day = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);

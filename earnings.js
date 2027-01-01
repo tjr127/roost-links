@@ -14,7 +14,7 @@
   // Dec 4: Scramble and Alt Shot both play one ball per team (every partner's row holds the team's score).
   function oneBallFmt(f) { return f === 'scr' || f === 'alt' || f === 'tri'; }
   var BUY = { net: 5, team: 5, putt: 1, season: 70 }, PUTT_START = '2026-11-12', SEASON_PAY = [180, 130, 80], PLAYOFF_POOL = 450;
-  var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['skins', 'Skins'], ['putt', 'Putting pot (nightly)'], ['sputt', 'Putting side bets'], ['h2h', 'Head-to-head'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
+  var GAMES = [['net', 'Low net'], ['team', 'Team game'], ['skins', 'Skins'], ['wolf', 'Wolf'], ['putt', 'Putting pot (nightly)'], ['sputt', 'Putting side bets'], ['h2h', 'Head-to-head'], ['garb', 'Garbage'], ['ctp', 'CTP game'], ['season', 'Season & playoffs']];
   // Dec 5: Broadwater hurt for the season and is now a guest; Mike took his league spot (record and schedule).
   // Mike's $70 entry is waived. Broadwater paid his $70 and keeps his row here so his season money still shows.
   var FEE_WAIVED = ['Mike'], EX_MEMBERS = ['Broadwater'];
@@ -94,7 +94,7 @@
       if (cas && !cfg) return;
       // Dec 24: a casual night finished in the new setup brings its money along, bet by bet, the same as Settle up. Then nothing is worked out here.
       var M = cas && b.team && b.team.money, put = M ? function () {} : add, miss = function () { if (!M) noTeam.push(x); };
-      if (M) ['net', 'team', 'skins', 'sputt', 'h2h'].forEach(function (g) { Object.keys(M[g] || {}).forEach(function (p) { add(x.night, x.label, g, p, Number(M[g][p][0]) || 0, Number(M[g][p][1]) || 0); }); });
+      if (M) ['net', 'team', 'skins', 'wolf', 'sputt', 'h2h'].forEach(function (g) { Object.keys(M[g] || {}).forEach(function (p) { add(x.night, x.label, g, p, Number(M[g][p][0]) || 0, Number(M[g][p][1]) || 0); }); });
       var buyNet = cas ? Number((cfg.pots || {}).low) || 0 : BUY.net, buyTeam = cas ? Number((cfg.pots || {}).team) || 0 : BUY.team;
       var tbKeys = cas ? ((cfg.tie || {}).team === 'split' ? [] : (cfg.tb || []).filter(function (k) { return (k === 'net' && !oneBallFmt(cfg.fmt)) || k === 'putts'; })) : ['net', 'putts'];
       // low net

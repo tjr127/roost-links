@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roost Golf</title>
-<meta name="rl-version" content="v313, updated Dec 30">
+<meta name="rl-version" content="v314, updated Jan 1">
 <meta name="theme-color" content="#101412">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -231,14 +231,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css?v=261">
-<link rel="stylesheet" href="theme.css?v=313">
+<link rel="stylesheet" href="theme.css?v=314">
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script src="live.js?v=305"></script>
 <script src="six.js?v=302"></script>
 <script src="ass.js?v=228"></script>
-<script src="bets.js?v=313"></script>
+<script src="bets.js?v=314"></script>
+<script src="wolf.js?v=314"></script>
 <script src="duo.js?v=291"></script>
-<script src="night.js?v=312"></script>
+<script src="night.js?v=314"></script>
 <script src="app.js?v=263"></script>
 <script src="rules.js?v=305"></script>
 </head>
@@ -257,6 +258,7 @@
   <button type="button" data-tab="admin" data-group="adminhome adminenter adminsched adminmsg adminctp adminbbb adminhio adminsetup adminproducer admininterview adminorder admintv adminself" id="adminbtn" class="hide"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Admin</span></button>
 </nav>
 <main>
+  <div id="wolfpick" class="livebd"></div>
   <div id="tncard" class="livebd hide"></div>
   <nav class="subnav hide" data-for="board" aria-label="Board"><button type="button" data-tab="tonight">Head2Head</button><button type="button" data-tab="teams">Team</button><button type="button" data-tab="field">Individual</button><button type="button" data-tab="bbb" id="bbbpill" class="hide">Garbage</button><button type="button" data-tab="ctp" id="ctppill" class="hide">CTP</button><button type="button" data-tab="settle" id="settlepill" class="hide">Settle up</button></nav>
   <div id="bnrow" class="bnrow hide"><div id="bnttl"></div><div id="bnpick" class="bnchip"><label for="bnsel" class="bn-vh">Night</label><select id="bnsel"></select></div><label class="fsort" data-ctl="field"><span class="bn-vh">Sort by</span><select id="fieldsort" aria-label="Sort the field"><option value="net">Low net</option><option value="gross">Low gross</option><option value="pts">Stableford</option><option value="putts">Fewest putts</option></select></label></div>
@@ -276,6 +278,7 @@
     <div id="pastField" class="pastbd"></div>
     <div id="bbbrow" class="bbbrow livebd"><div id="puttbanner"></div><div id="bbbcard"></div></div>
     <div id="spanfield" class="livebd"></div>
+    <div id="wolf" class="livebd"></div>
     <div id="skins" class="livebd"></div>
     <div class="card livebd" id="fieldcard"></div>
   </section>
@@ -3067,6 +3070,7 @@ function renderField() {
 
     renderField();
     if (window.renderTonightCard) try { renderTonightCard(d); } catch (x) { console.error(x); }
+    if (window.wolfDraw) try { wolfDraw(); } catch (x) { console.error(x); }
     if (window.skinsHtml) try { document.getElementById('skins').innerHTML = skinsHtml(d); } catch (x) { console.error(x); }   // Dec 30: Skins
     if (window.spanBetsHtml) try { document.getElementById('spanteam').innerHTML = spanBetsHtml(d, ['team']); document.getElementById('spanfield').innerHTML = spanBetsHtml(d, ['low', 'lputt', 'hputt']); } catch (x) { console.error(x); }   // Dec 23: bets over part of the round
     if (curTab === 'settle' && window.renderSettle) try { renderSettle(d); } catch (x) { console.error(x); }
@@ -3320,7 +3324,7 @@ function renderField() {
 <script src="bios.js?v=228"></script>
 <script src="ctp.js?v=228"></script>
 <script src="fine.js?v=228"></script>
-<script src="tonight.js?v=313"></script>
+<script src="tonight.js?v=314"></script>
 <script src="scorebar.js?v=228"></script>
 <script src="anim.js?v=258"></script>
 <script src="bbb.js?v=296"></script>
@@ -3328,8 +3332,8 @@ function renderField() {
 <script src="producer.js?v=265"></script>
 <script src="interview.js?v=280"></script>
 <script src="turn.js?v=300"></script>
-<script src="setup.js?v=312"></script>
-<script src="earnings.js?v=312"></script>
+<script src="setup.js?v=314"></script>
+<script src="earnings.js?v=314"></script>
 <script src="notif.js?v=262"></script>
 <script>
   // Nov 24: on a refresh the last tab is reopened before these page scripts load, so draw it now that they're here.

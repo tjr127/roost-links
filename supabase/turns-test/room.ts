@@ -2,7 +2,8 @@
 import { act, booth, fresh, type Row, type State, view } from "./order.ts";
 import { league, lgStrokes, start as startLeague, startTwo, twoGroup, wantsTwo } from "./league.ts";
 import { groupOf, nextGroup, prom, startProm, strokes as promStrokes } from "./prom.ts";
-import { casual, firstHole, fmtBad, oneBall, lastHole, startCasual, strokes as casStrokes, wants } from "./casual.ts";
+import { casual, firstHole, fmtBad, holesOf, oneBall, lastHole, startCasual, strokes as casStrokes, wants } from "./casual.ts";
+import { wolfStep } from "./wolf.ts";
 import { assHoles, teamHoles } from "./ass.ts";
 import { teamName, teamNames, triBad, triHoles } from "./tri.ts";
 export type Man = { name: string; gspro: string[]; index: number };
@@ -59,6 +60,8 @@ function seatTwo(r: State, g: number) {
   const mode = r.turn.mode, n = r.n + 1; Object.assign(r, blank(n)); r.turn.mode = mode; r.league.at = g; r.players = (g ? r.league.late : r.league.early).slice(); r.set = true; r.want = r.players.length;
   say(r, (g ? "Late" : "Early") + " group is up: " + r.players.join(", ") + ".");
 }
+// Jan 1: Wolf. The robots' picks, and the wolf first on the tee.
+function wolf(r: State, men: Man[], shot?: { name: string; hole: number }) { if (r.casual?.wolf) wolfStep(r, holesOf(r), (n, h) => { const x = r.lg?.[n]?.[h]; return x ? x.g - casStrokes(r, men, n, h) : null; }, shot); }
 const look = (r: State, men: Man[], now: number) => ({ ...view(r.turn, rows(r, men), now), test: true });
 
 // One finished hole into the Prom book. True if it's new or changed. The nine follows the holes really played.
@@ -86,7 +89,7 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       r.players = r.plan.teams.flat(); r.want = r.players.length; startCasual(r);
       return { ...look(r, men, now), players: teamNames(r.casual.teams) };
     }
-    else if (b.league && r.players.length >= 2 && wants(r, day)) { const bad = fmtBad(r.plan, r.players); if (bad) return { ok: false, error: bad }; startCasual(r); }   // Dec 25: a casual night with matches, see casual.ts
+    else if (b.league && r.players.length >= 2 && wants(r, day)) { const bad = fmtBad(r.plan, r.players); if (bad) return { ok: false, error: bad }; startCasual(r); wolf(r, men); }   // Dec 25: a casual night with matches, see casual.ts
     else if (b.league && r.players.length >= 2) startLeague(r, men);   // Dec 22: a pretend league night
     return { ...look(r, men, now), players: r.players };
   }
@@ -130,7 +133,7 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       if (r.prom) book(r, name, h);
       if (r.league || r.casual) { r.lg ??= {}; r.lg[name] ??= {}; r.lg[name][hole] = { g: gross, putts: cz || Number(h.putts) || 0, ...(cz ? { cz } : {}), mull: Number(h.mulligans) || 0, shots: Array.isArray(h.shots) ? h.shots.slice(0, 20) : [] }; }
     }
-    dropGhosts(r, 0); look(r, men, now);
+    dropGhosts(r, 0); wolf(r, men); look(r, men, now);
     return { ok: true, test: true, results: res, notes: r.notes || [] };
   }
   if (route === "league" && r.prom) return prom(r, men, String(b.today ?? "").slice(0, 10), b.kind === "garbage" ? "garbage" : "data");
@@ -154,7 +157,7 @@ export function handle(route: string, r: State, men: Man[], now: number, b: any)
       if (up.length >= 2 || (b.shot && r.league.late.includes(sheetName(b.shot.name, men)))) seatTwo(r, 1);
     }
     if (Array.isArray(b.players)) { if (!r.set) for (const p of b.players.slice(0, 8)) add(r, sheetName(p, men)); }
-    if (b.shot) { hit(r, sheetName(b.shot.name, men)); sawHole(r, Number(b.shot.hole)); dropGhosts(r, Number(b.shot.hole)); }
+    if (b.shot) { hit(r, sheetName(b.shot.name, men)); sawHole(r, Number(b.shot.hole)); dropGhosts(r, Number(b.shot.hole)); wolf(r, men, { name: sheetName(b.shot.name, men), hole: Number(b.shot.hole) }); }
     q.players = r.players.slice();
     if (b.follow) q.follow = sheetName(b.follow, men);
     if (b.done) q.done = { ...b.done, name: sheetName(b.done.name, men) };

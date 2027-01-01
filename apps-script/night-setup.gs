@@ -126,6 +126,7 @@ function apiNight_(b) {
       // Dec 24: head-to-heads, Mix it up and bets over part of the round (night-h2h.gs). Checked before anything is written.
       var prevCfg = nightCfgNow_(ss), h2h = nightH2h_(c.h2h, players, fmt, nine, prevCfg && prevCfg.h2h);
       if (h2h && h2h.error) return { ok: false, error: h2h.error };
+      if (fmt === 'own' && (Number((c.pots || {}).wolf) || (c.fun || {}).wolf) && (players.length < 3 || players.length > 5)) return { ok: false, error: 'Wolf needs 3, 4 or 5 players.' };   // Jan 1
       var mix = nightMix_(c.mix, fmt, nine, teams);
       if (mix && mix.error) return { ok: false, error: mix.error };
       if (mix && teams.length * 2 !== players.length) return { ok: false, error: 'Mix it up needs everyone in pairs.' };
@@ -173,6 +174,7 @@ function apiNight_(b) {
         count: stable ? 'stable' : 'net',
         pots: { team: sides === 'none' ? 0 : nightNum_(pots.team, 0, 50, 5), low: fmt === 'own' ? nightNum_(pots.low, 0, 50, 0) : 0,
           skins: fmt === 'own' ? nightNum_(pots.skins, 0, 50, 0) : 0,   // Dec 30: own ball Skins
+          wolf: fmt === 'own' ? nightNum_(pots.wolf, 0, 50, 0) : 0,   // Jan 1: Wolf
           lputt: nightNum_(pots.lputt, 0, 50, 0), hputt: nightNum_(pots.hputt, 0, 50, 0) },   // Dec 4: putting side bets, $ a man (0 = off)
         tie: { team: tie.team === 'split' ? 'split' : 'tb', low: 'split' },
         tb: tb.length ? tb : ['putts', 'split'],
@@ -186,6 +188,7 @@ function apiNight_(b) {
       cfg.over = nightOver_(c.over, nine);
       cfg.fun = nightFun_(c.fun, cfg.pots, fmt);
       if (cfg.pots.skins || cfg.fun.skins) cfg.skinLeft = c.skinLeft === 'back' ? 'back' : 'split';   // Dec 30: leftover skins: shared by the winners, or money back
+      nightWolf_(cfg, c.wolf, players);   // Jan 1: Wolf's order, checked up top
       if (fmt === 'ass' || mix) cfg.sha = nightNum_(c.sha, 0.5, 1, 0.85);   // shamble % for holes 13-18
       apiProps_().setProperty(NIGHT_KEY_, JSON.stringify(cfg));
       SpreadsheetApp.flush();
