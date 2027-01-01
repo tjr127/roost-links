@@ -31,20 +31,20 @@
   function nextWolf(B, p) { for (var k = B.thru; k < B.full; k++) if (B.order[k % B.men] === p) return B.holes[k]; return ''; }
 
   // ---- the wolf's own phone, above the Tonight card ----
-  var sel = '';
+  var sel = '', forW = false, edit = false;
   window.wolfSel = function (v) { sel = v; draw(); };
   function pickHtml(B, y) {
-    if (!B || B.done || B.wolf !== y || !B.thru && !B.next) return '';
-    var oth = B.order.filter(function (p) { return p !== y; }), lone = sel === 'lone', hole = 'Hole ' + B.next, card = (data.cards[0].holes.filter(function (x) { return Number(x.hole) === B.next; })[0] || {}), par = card.par;
-    if (B.pick) { var al = B.pick === 'lone', ot = oth.filter(function (p) { return p !== B.pick; });
-      return '<div class="card wf wf-in"><div><small>' + hole + ', locked in</small><b>' + (al ? 'You\u2019re on your own' : 'You and ' + e(B.pick)) + '</b><span>against ' + e(J(al ? oth : ot)) + '</span></div><button type="button" class="su-link">Change</button></div>'; }
+    if (!B || B.done || !B.next || B.wolf !== y && !forW) return '';
+    var me1 = B.wolf === y, W = B.wolf, you = me1 ? 'you' : e(W), You = me1 ? 'You' : e(W), oth = B.order.filter(function (p) { return p !== W; }), lone = sel === 'lone', hole = 'Hole ' + B.next, card = (data.cards[0].holes.filter(function (x) { return Number(x.hole) === B.next; })[0] || {}), par = card.par;
+    if (B.pick && !edit) { var al = B.pick === 'lone', ot = oth.filter(function (p) { return p !== B.pick; });
+      return '<div class="card wf wf-in"><div><small>' + hole + ', locked in</small><b>' + (al ? (me1 ? 'You\u2019re' : e(W) + ' is') + ' alone' : You + ' and ' + e(B.pick)) + '</b><span>against ' + e(J(al ? oth : ot)) + '</span></div><button type="button" class="su-link" data-wfx="edit">Change</button></div>'; }
     var st = function (p) { var c = (data.cards || []).filter(function (x) { return x.name === p; })[0], q = c && c.holes.filter(function (x) { return Number(x.hole) === B.next; })[0], g = q ? num(q.s !== undefined ? q.s : q.strokes) : null; return window.WOLF_STROKES ? WOLF_STROKES(p, B.next) : g || 0; };
     var s = function (p) { var k = st(p); return k ? k + (k === 1 ? ' stroke' : ' strokes') : 'No stroke'; };
-    return '<div class="card wf"><div class="wf-h"><small>' + hole + (par ? ', par ' + par : '') + (B.last ? ', last place is the wolf' : '') + '</small><b>You\u2019re the wolf</b><span>Tee off first, watch the rest, then pick.</span></div>' +
-      '<div class="wf-g" role="group" aria-label="Pick your partner">' + oth.map(function (p) { return '<button type="button" data-wf="' + e(p) + '" aria-pressed="' + (sel === p) + '" class="' + (sel === p ? 'on' : '') + '"><b>' + e(p) + '</b><small>' + s(p) + '</small></button>'; }).join('') + '</div>' +
-      '<button type="button" data-wf="lone" aria-pressed="' + lone + '" class="wf-l' + (lone ? ' on' : '') + '"><b>Go it alone</b><small>You against all ' + oth.length + '</small></button>' +
-      '<div class="wf-s">' + (!sel ? '<p><span>With a partner</span><b>Win 2 each, lose 3 each</b></p><p><span>Alone</span><b>Win 4, lose 1 each</b></p>' : lone ? '<p><span>You win</span><b>4 points for you</b></p><p><span>They win</span><b>1 point each for ' + e(J(oth)) + '</b></p>' : '<p><span>You two win</span><b>2 points each</b></p><p><span>They win</span><b>3 each for ' + e(J(oth.filter(function (p) { return p !== sel; }))) + '</b></p>') + '</div>' +
-      '<button type="button" class="en-save"' + (sel ? '' : ' disabled') + '>' + (!sel ? 'Pick a partner or go alone' : lone ? 'Lock it in: alone' : 'Lock it in: you and ' + e(sel)) + '</button></div>';
+    return '<div class="card wf"><div class="wf-h"><small>' + hole + (par ? ', par ' + par : '') + '</small><b>' + (me1 ? 'You\u2019re the wolf' : 'Pick for ' + e(W)) + '</b><span>' + (edit ? 'The pick is still ' + (B.pick === 'lone' ? you + ' alone' : you + ' and ' + e(B.pick)) + ' until you lock in a new one.' : B.last && me1 ? 'Last place is the wolf on 17 and 18, and you\u2019re last with ' + ptsT(B.pts[W]) + '. Tee off first, then pick.' : me1 ? 'Tee off first, watch the rest, then pick.' : e(W) + ' is the wolf. This locks in the pick for everybody.') + '</span></div>' +
+      '<div class="wf-g" role="group" aria-label="Pick your partner">' + oth.map(function (p) { return '<button type="button" data-wf="' + e(p) + '" aria-pressed="' + (sel === p) + '" class="' + (sel === p ? 'on' : '') + '"><b>' + (p === y ? 'You' : e(p)) + '</b><small>' + s(p) + '</small></button>'; }).join('') + '</div>' +
+      '<button type="button" data-wf="lone" aria-pressed="' + lone + '" class="wf-l' + (lone ? ' on' : '') + '"><b>Go it alone</b><small>' + You + ' against all ' + oth.length + '</small></button>' +
+      '<div class="wf-s">' + (!sel ? '<p><span>With a partner</span><b>Win 2 each, lose 3 each</b></p><p><span>Alone</span><b>Win 4, lose 1 each</b></p>' : lone ? '<p><span>' + (me1 ? 'You win' : e(W) + ' wins') + '</span><b>4 points for ' + you + '</b></p><p><span>They win</span><b>1 point each for ' + e(J(oth)) + '</b></p>' : '<p><span>' + (me1 ? 'You two win' : e(W) + ' and ' + e(sel) + ' win') + '</span><b>2 points each</b></p><p><span>They win</span><b>3 each for ' + e(J(oth.filter(function (p) { return p !== sel; }).map(function (p) { return p === y ? 'you' : p; }))) + '</b></p>') + '</div>' +
+      '<button type="button" class="en-save"' + (sel ? '' : ' disabled') + '>' + (!sel ? 'Pick a partner or go alone' : lone ? 'Lock it in: ' + (me1 ? 'alone' : e(W) + ' alone') : 'Lock it in: ' + you + ' and ' + e(sel)) + '</button>' + (edit ? '<button type="button" class="su-link wf-no" data-wfx="no">Keep ' + (B.pick === 'lone' ? 'going alone' : e(B.pick)) + '</button>' : !me1 ? '<button type="button" class="su-link wf-no" data-wfx="no">Never mind</button>' : '') + '</div>';
   }
   // ---- the Wolf card on the Individual tab ----
   window.wolfHtml = function (d) {
@@ -55,10 +55,10 @@
     return '<div class="card hb-m skn wfc"><div class="hb-top"><b>Wolf</b><span class="hb-x">' + (B.done ? 'Final' : '') + '</span></div><div class="hb-k">$' + B.amt + ' a man, $' + pot + ' pot to the most points</div>' +
       '<div class="hb-s"><span>' + head + '</span><span class="hb-x">' + (B.done ? '' : B.thru ? 'Thru ' + B.thru : '') + '</span></div>' +
       '<table class="skn-m"><tr><th></th><th>Points</th><th>' + (B.done ? 'Up/down' : B.thru < B.full ? 'Next wolf' : '') + '</th></tr>' + L.map(function (p) {
-        var c = B.won[p] - B.amt; return '<tr' + (p === y ? ' class="me"' : '') + '><td>' + e(nm(p)) + '</td><td class="wf-p">' + B.pts[p] + '</td>' + (B.done ? '<td class="' + (c > 0 ? 'up' : 'dn') + '"><b>' + (c > 0 ? '+$' : '\u2212$') + Math.abs(c) + '</b></td>' : '<td>' + (B.wolf === p ? 'Now' : nextWolf(B, p) ? 'Hole ' + nextWolf(B, p) : '') + '</td>') + '</tr>'; }).join('') + '</table>' +
-      (!B.done && !B.pick && B.wolf !== y ? '<button type="button" class="su-link wf-for">Pick for ' + e(B.wolf) + '</button>' : '') +
+        var c = B.won[p] - B.amt; return '<tr' + (p === y ? ' class="me"' : '') + '><td>' + e(nm(p)) + '</td><td class="wf-p">' + B.pts[p] + '</td>' + (B.done ? '<td class="' + (c > 0 ? 'up' : 'dn') + '"><b>' + (c > 0 ? '+$' : '\u2212$') + Math.abs(c) + '</b></td>' : '<td>' + (B.wolf === p ? '<b class="wf-now">This hole</b>' : nextWolf(B, p) ? 'Hole ' + nextWolf(B, p) : '') + '</td>') + '</tr>'; }).join('') + '</table>' +
+      (!B.done && !B.pick && B.wolf !== y ? '<button type="button" class="su-link wf-for" data-wfx="for">' + e(B.wolf) + ' can\u2019t get to a phone? Pick for ' + e(B.wolf) + '</button>' : '') +
       (B.thru ? '<button type="button" class="hb-o" data-wfo="1" aria-expanded="' + O + '">' + (O ? 'Hide the holes' : 'Hole by hole') + '</button>' : '') +
-      (O ? '<table class="hb-t skn-t wf-t"><tr><th>Hole</th><th>Wolf</th><th>With</th><th>Won it</th><th>Each</th></tr>' + B.rows.map(function (r) { return '<tr><td>' + r.h + '</td><td>' + e(nm(r.wolf)) + '</td><td>' + (r.pick === 'lone' ? 'Alone' : e(nm(r.pick))) + '</td><td class="' + (r.win.length ? 'w' : '') + '">' + (r.win.length ? e(r.win.map(nm).join(', ')) : 'Tied') + '</td><td>' + (r.each ? '+' + r.each : '0') + '</td></tr>'; }).join('') + '</table>' : '') + '</div>';
+      (O ? '<table class="hb-t skn-t wf-t"><tr><th>Hole</th><th>Wolf</th><th>Net</th><th>Won it</th><th>Each</th></tr>' + B.rows.map(function (r) { return '<tr><td>' + r.h + '</td><td>' + e(nm(r.wolf)) + (r.pick === 'lone' ? ' alone' : ' + ' + e(r.pick === y ? 'you' : r.pick)) + '</td><td>' + Math.min(r.a, r.b) + ' v ' + Math.max(r.a, r.b) + '</td><td class="' + (r.win.length ? 'w' : '') + '">' + (r.win.length ? e(r.win.map(nm).join(', ')) : 'Tied') + '</td><td>' + (r.each ? '+' + r.each : '0') + '</td></tr>'; }).join('') + '</table><div class="hb-k wf-k">Net is the best ball on each side.</div>' : '') + '</div>';
   };
   window.wolfTile = function (B, y, tile) {
     var L = B.lead, mine = B.pts[y], lead = L.indexOf(y) >= 0;
@@ -71,5 +71,5 @@
     if (b) b.innerHTML = B ? wolfHtml(d) : ''; var tab = localStorage.getItem('tab') || ''; p.innerHTML = /admin/.test(tab) ? '' : pickHtml(B, me());
   }
   window.wolfDraw = draw;
-  document.addEventListener('click', function (ev) { var t = ev.target.closest && ev.target.closest('[data-wf],[data-wfo]'); if (!t) return; if (t.hasAttribute('data-wfo')) open.h = !open.h; else sel = t.getAttribute('data-wf'); draw(); });
+  document.addEventListener('click', function (ev) { var t = ev.target.closest && ev.target.closest('[data-wf],[data-wfo],[data-wfx]'); if (!t) return; var x = t.getAttribute('data-wfx'); if (x) { edit = x === 'edit'; forW = x === 'for'; sel = ''; if (x === 'for') scrollTo(0, 0); } else if (t.hasAttribute('data-wfo')) open.h = !open.h; else sel = t.getAttribute('data-wf'); draw(); });
 })();
