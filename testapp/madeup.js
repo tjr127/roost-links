@@ -7,7 +7,7 @@
 (function () {
   var KEY = 'roostTestNight', PAR = [4, 5, 3, 4, 5, 4, 3, 4, 4, 4, 5, 3, 4, 4, 4, 5, 3, 4], IDX = [15, 7, 17, 1, 5, 13, 9, 3, 11, 12, 6, 18, 14, 16, 4, 10, 8, 2];
   var TEES = [['Tips', 'Blue', [409, 529, 180, 448, 570, 361, 205, 452, 413, 357, 557, 137, 385, 355, 461, 537, 221, 489]], ['Long', 'White', [361, 509, 153, 404, 528, 343, 185, 397, 371, 301, 512, 102, 331, 314, 417, 478, 165, 415]]];
-  var SP = { 'Front': [1, 9], 'Back': [10, 18], '18': [1, 18], 'Front 6': [1, 6], 'Middle 6': [7, 12], 'Back 6': [13, 18] }, SCR = { 1: [1], 2: [0.35, 0.15], 3: [0.3, 0.2, 0.1], 4: [0.25, 0.2, 0.15, 0.1] };
+  var SP = { 'Front': [1, 9], 'Back': [10, 18], '18': [1, 18], 'Front 6': [1, 6], 'Middle 6': [7, 12], 'Back 6': [13, 18], 'First 10': [1, 10], 'First 12': [1, 12], 'First 15': [1, 15], 'First 16': [1, 16] }, SCR = { 1: [1], 2: [0.35, 0.15], 3: [0.3, 0.2, 0.1], 4: [0.25, 0.2, 0.15, 0.1] };
   var N = null; try { N = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (x) {}
   function keep() { try { if (N) localStorage.setItem(KEY, JSON.stringify(N)); else localStorage.removeItem(KEY); } catch (x) {} }
   function rd(x) { return Math.round(Math.round(x * 1000) / 1000); }
@@ -49,7 +49,7 @@
     });
     var sum = function (c, k) { return String(c.holes.reduce(function (a, h) { return a + (Number(h[k]) || 0); }, 0)); };
     d.field = !N.thru ? [] : d.cards.map(function (c) { return { player: c.name, thru: String(N.thru), gross: sum(c, 'g'), net: sum(c, 'n'), pts: sum(c, 'p'), putts: sum(c, 'pt') }; });
-    d.title = 'Made-up night, Whistling Straits' + (hs.length === 18 ? '' : ' ' + ({ Front: 'Front 9', Back: 'Back 9' }[N.nine] || N.nine)); d.roundType = 'Casual'; d.live = true; d.lg = null; d.matches = []; d.nightH2h = true; d.sixHoles = true;
+    d.title = 'Made-up night, Whistling Straits' + (hs.length === 18 ? '' : ' ' + ({ Front: 'Front 9', Back: 'Back 9' }[N.nine] || N.nine)); d.roundType = 'Casual'; d.live = true; d.lg = null; d.matches = []; d.nightH2h = true; d.sixHoles = true; d.nightHoles = true;
     d.night = cfg; if (cfg) cfg.night = d.title;
     d.garbage = { on: false, rev: 1 }; d.ctp = { on: false, rev: 0 }; d.cursed = { on: !!N.cursed }; d.putts = { mode: 'Low', carry: 0, tonight: false, pot: 0, players: men.length };
     d.handicaps = JSON.parse(JSON.stringify(d.handicaps || {})); d.handicaps.nine = N.nine; d.handicaps.holes = hs.length; d.handicaps.course = 'Whistling Straits';

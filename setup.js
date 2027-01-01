@@ -77,7 +77,7 @@
   function scoresIn() { return (D().cards || []).some(function (c) { return (c.holes || []).some(function (h) { return String(h.g) !== ''; }); }); }
   // Dec 19: the feed's course handicaps are for the holes on Tonight now. Picking other holes here scales them (an estimate;
   // the sheet works out the real ones on save).
-  function holesOf(n) { return n === '18' ? 18 : isSixHole(n) ? 6 : 9; }
+  function holesOf(n) { var f = /^First (\d+)$/.exec(n); return f ? Number(f[1]) : n === '18' ? 18 : isSixHole(n) ? 6 : 9; }
   function holeScale() { var was = String((D().handicaps || {}).nine || ''); return !S || !was || was === S.nine ? 1 : holesOf(S.nine) / holesOf(was); }
   function chOf(p) {
     var hp = ((D().handicaps || {}).players || []).filter(function (x) { return x.name === p; })[0];
@@ -431,7 +431,7 @@
     if (cfg && newPage()) {   // Dec 24: a card a step, each with its own Edit; Finish only once there are scores
       var hs = [].concat.apply([], (d.cards || []).map(function (c) { return c.holes || []; })), inn = hs.filter(function (h) { return String(h.g) !== ''; }).length, some = inn > 0, all = some && inn === hs.length, nn = String(cfg.nine || (d.handicaps || {}).nine || '18');
       if (note) out += '<div class="hio-msg' + (noteErr ? ' err' : '') + '" role="status">' + e(note) + '</div>';
-      out += nightPage.summary(cfg, { name: fmtName(cfg) === 'ASS' ? 'ASS' : fmtName(cfg).toLowerCase(), holes: nn === '18' ? '18 holes' : nn, strokes: cfg.hcp === 'gross' ? 'Gross, no strokes' : cfg.mix ? 'Net: alt shot 50%, scramble 35/15, shamble ' + Math.round((cfg.sha || 0.85) * 100) + '%' : oneBallFmt(cfg.fmt) ? 'Net, with team handicaps' : 'Net, ' + Math.round(cfg.allow * 100) + '% handicaps' }) + ghostPanel(cfg) +
+      out += nightPage.summary(cfg, { name: fmtName(cfg) === 'ASS' ? 'ASS' : fmtName(cfg).toLowerCase(), holes: nn === '18' ? '18 holes' : nn.replace(/^First (\d+)$/, '$1 holes'), strokes: cfg.hcp === 'gross' ? 'Gross, no strokes' : cfg.mix ? 'Net: alt shot 50%, scramble 35/15, shamble ' + Math.round((cfg.sha || 0.85) * 100) + '%' : oneBallFmt(cfg.fmt) ? 'Net, with team handicaps' : 'Net, ' + Math.round(cfg.allow * 100) + '% handicaps' }) + ghostPanel(cfg) +
         (some ? '<button type="button" class="' + (all ? 'en-save' : 'su-btn2') + '" data-su="finish"' + (busy ? ' disabled' : '') + '>Finish the night: save results and post rounds</button>' : '<div class="su-fine">Finish the night shows up here once there are scores.</div>') +
         '<button type="button" class="su-link nw-forget" data-su="forget">Forget this setup</button>';
     } else if (cfg) {

@@ -5,6 +5,7 @@
  * setup.js shows it instead of the step-by-step one once the board feed says nightH2h (night-h2h.gs on the server), and does the saving.
  *   nightSkins in the feed shows Skins (Dec 30, Ty: own ball, man against man; bets.js skinsNight).
  *   nightWolf in the feed shows Wolf (Jan 1, 2027: wolf.js); cfg.wolf = who's the wolf on 1, 2, 3... The men are saved in that order, so the first wolf is the first on the tee.
+ *   nightHoles in the feed (Jan 1, 2027, Ty: everybody is the wolf the same number of times): the Wolf step also picks 10 or 15 holes for five men, 12 or 16 for four. nine = 'First 12'. They count toward handicaps.
  *   One bet of each kind: h2h, team, six (666), low, skins, wolf, lputt, hputt. cfg.over = { team, low, skins, lputt, hputt }: which holes (bets.js OVER).
  *   Mix it up: cfg.fmt 'mix', cfg.mix = { segs: [{ fmt, game, w, from, to }], tie, tie2, pay }. ASS is its one-tap preset.
  */
@@ -15,7 +16,8 @@
   function num(v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (x) {} return null; }
   function J(a) { return a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
-  var SPAN = { '18': [1, 18], Front: [1, 9], Back: [10, 18], 'Front 6': [1, 6], 'Middle 6': [7, 12], 'Back 6': [13, 18] };
+  var SPAN = { '18': [1, 18], Front: [1, 9], Back: [10, 18], 'Front 6': [1, 6], 'Middle 6': [7, 12], 'Back 6': [13, 18], 'First 10': [1, 10], 'First 12': [1, 12], 'First 15': [1, 15], 'First 16': [1, 16] };
+  var WHOLES = { 4: [12, 16], 5: [10, 15] };
   var HOLES = [[['18', '18 holes'], ['Front', 'Front 9'], ['Back', 'Back 9']], [['Front 6', 'Front 6'], ['Middle 6', 'Middle 6'], ['Back 6', 'Back 6']]];
   var FMT = { own: ['Own ball', 'Everybody plays his own'], scr: ['Scramble', 'Play the best shot'], sha: ['Shamble', 'Best drive, then own ball'], alt: ['Alt shot', 'Pairs take turns'], tri: ['Triples', 'Threes take turns'], mix: ['Mix it up', 'ASS, or any mix of formats'] };
   var KB = { h2h: ['Head-to-head', 'Man against man'], team: ['Team game', 'Best ball, Vegas and more'], six: ['666', 'Partners swap every six'], low: ['Low net', 'Best net takes the pot'], skins: ['Skins', 'Low score alone wins the hole, ties carry'], wolf: ['Wolf', 'One man picks a partner each hole, or goes alone'], lputt: ['Low putts', 'Fewest putts takes it'], hputt: ['High putts', 'Most putts takes it'] };
@@ -77,6 +79,7 @@
     if (S.fmt !== 'own' && !get('team')) S.bets.unshift(bet('team', { game: 'Min' }));
     if (S.fmt !== 'own') S.bets = S.bets.filter(function (b) { return b.k !== 'six'; });
     if (S.men.length % 2 === 0 && !S.anyG && !S.keepG) S.ghost = 'no';
+    if (/^First/.test(S.nine) && !scoresIn() && !(lv('wolf') && (WHOLES[S.men.length] || []).indexOf(nH(S.nine)) >= 0)) S.nine = '18';   // those holes only go with Wolf
     if (S.nine !== '18') S.halves = false;
     var keep = function (a) { a = a.filter(function (p, i) { return S.men.indexOf(p) >= 0 && a.indexOf(p) === i; }); S.men.forEach(function (p) { if (a.indexOf(p) < 0) a.push(p); }); return a; };
     S.pairs = keep(S.pairs); S.six = keep(S.six); S.wolf = keep(S.wolf);
@@ -210,7 +213,7 @@
       var pre = [last && ['last', 'Same as last time', last.sum || '', false], ['mv', 'Matches and Vegas', n < 4 ? 'Needs 4 or more' : '$5 and $5', n < 4], ['six', '666', n !== 4 ? 'Needs exactly 4' : 'Partners swap', n !== 4], ['ass', 'ASS', n < 4 || n % 2 ? 'Needs an even 4 or more' : 'Alt, scramble, shamble', n < 4 || n % 2 > 0]].filter(Boolean);
       return h('Quick start') + '<div class="nw-quick">' + pre.map(function (p) { return '<button type="button" data-ns="pre:' + p[0] + '" class="' + (S.pre === p[0] ? 'on' : '') + '"' + (p[3] ? ' disabled' : '') + ' aria-pressed="' + (S.pre === p[0]) + '"><b>' + e(p[1]) + '</b><small>' + e(p[2]) + '</small></button>'; }).join('') + '</div>' +
         (S.ask ? '<div class="card nw-ask"><b>Replace your game and bets?</b><div class="su-row2"><button type="button" class="su-btn2" data-ns="askno">Keep mine</button><button type="button" class="su-btn2 am" data-ns="askyes">Replace</button></div></div>' : '') +
-        h('Holes') + '<div class="su-row3 su-over">' + [].concat.apply([], HOLES).map(function (o) { return opt('nine:' + o[0], o[1], '', S.nine === o[0], scoresIn() && S.nine !== o[0]); }).join('') + '</div>' +
+        h('Holes') + '<div class="su-row3 su-over">' + [].concat.apply([], HOLES).concat(/^First/.test(S.nine) ? [[S.nine, nH(S.nine) + ' holes']] : []).map(function (o) { return opt('nine:' + o[0], o[1], '', S.nine === o[0], scoresIn() && S.nine !== o[0]); }).join('') + '</div>' +
         h('Format') + '<div class="su-grid2">' + ['own', 'scr', 'sha', 'alt', 'tri', 'mix'].map(function (f) { return opt('fmt:' + f, FMT[f][0], fmtWhy(f) || (f === 'mix' ? 'A format for each stretch' : FMT[f][1]), S.fmt === f, !!fmtWhy(f)); }).join('') + '</div>' + (isMix() ? mixBox() : '') +
         (S.fmt === 'own' || S.fmt === 'sha' ? h('Team game') + '<button type="button" class="card nw-pick" data-ns="games"><span><b>' + e(x ? '666, ' + g6(x.game) : t ? gn(t.game) : 'No team game') + '</b><small>' + e(x ? 'Partners swap every six holes' : t ? gLine(t.game) : 'Every man for himself') + '</small></span><i>Change</i></button>' + (t && S.fmt === 'own' || t && S.fmt === 'sha' ? '<div class="su-row2 su-over">' + opt('count:net', 'Count strokes', '', t.count !== 'stable') + opt('count:stable', 'Count Stableford', '', t.count === 'stable') + '</div>' : '') : '') +
         h('Strokes') + '<div class="su-row2">' + opt('hcp:net', 'Net', 'Handicaps count', S.hcp === 'net') + opt('hcp:gross', 'Gross', 'No strokes', S.hcp === 'gross') + '</div>' +
@@ -243,8 +246,11 @@
         (ghOn() ? fine('\ud83d\udc7b The ghost is ' + (S.ghost === 'end' ? 'spun for after the round' : 'drawn when you save') + ', from the players who aren’t on his team.') : '') + est();
     },
     wolf: function () {
+      var W = D().nightHoles && (S.nine === '18' || /^First/.test(S.nine)) && WHOLES[S.wolf.length], top = '';
+      if (W) top = h('How many holes?') + '<div class="su-row3 su-over">' + W.concat(18).map(function (x) { var v = x === 18 ? '18' : 'First ' + x; return opt('nine:' + v, x + ' holes', x === 18 ? 'Uneven turns' : x / S.wolf.length + ' turns each', S.nine === v, S.nine !== v && (scoresIn() || !!lv('six'))); }).join('') + '</div>' +
+        (lv('six') ? fine('666 needs all 18.') : S.nine !== '18' ? fine('Everybody is the wolf ' + nH(S.nine) / S.wolf.length + ' times. The night ends after hole ' + nH(S.nine) + ', and so do the other bets.') : '') + h('Who’s the wolf first?');
       var q = S.wolf, n = q.length, a = SPAN[S.nine][0], z = SPAN[S.nine][1], tot = z - a + 1, full = Math.floor(tot / n) * n, left = []; for (var k = a + full; k <= z; k++) left.push(k);
-      return swapHelp(q) + '<div class="wfo">' + q.map(function (p, i) { var hs = []; for (var h0 = a + i; h0 < a + full; h0 += n) hs.push(h0); return '<button type="button" class="su-pl' + (S.sel === i ? ' on' : '') + '" data-ns="sw:wolf:' + i + '" aria-pressed="' + (S.sel === i) + '"><i>' + (i + 1) + '</i><b>' + e(p) + '</b><span>Holes ' + hs.join(', ') + '</span></button>'; }).join('') + '</div>' +
+      return top + swapHelp(q) + '<div class="wfo">' + q.map(function (p, i) { var hs = []; for (var h0 = a + i; h0 < a + full; h0 += n) hs.push(h0); return '<button type="button" class="su-pl' + (S.sel === i ? ' on' : '') + '" data-ns="sw:wolf:' + i + '" aria-pressed="' + (S.sel === i) + '"><i>' + (i + 1) + '</i><b>' + e(p) + '</b><span>Holes ' + hs.join(', ') + '</span></button>'; }).join('') + '</div>' +
         (left.length ? '<div class="nw-note">' + (left.length > 1 ? 'Holes ' : 'Hole ') + J(left.map(String)) + ': whoever is in last place is the wolf.</div>' : '') + '<button type="button" class="su-btn2" data-ns="mixup:wolf">Shuffle</button>' +
         h('Points on each hole') + '<div class="card su-rev">' + [['Wolf and partner win', '2 each'], ['The other side wins', '3 each'], ['Wolf wins alone', '4'], ['Wolf loses alone', '1 each for the rest'], ['Tied hole', 'No points']].map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + fine('The best net ball on each side counts. In GSPro, turn off Play out hole.');
     },
@@ -253,7 +259,7 @@
     }
   };
   function teamHc(m) { var v = m.map(ch0).sort(function (a, b) { return a - b; }), A = { 2: [0.35, 0.15], 3: [0.3, 0.2, 0.1], 4: [0.25, 0.2, 0.15, 0.1] }[v.length] || [1], t = 0; v.forEach(function (x, i) { t += x * (S.fmt === 'alt' || S.fmt === 'tri' ? 1 / v.length : A[i]); }); return Math.round(Math.round(t * 1000) / 1000); }
-  var HEAD = { who: 'Who’s playing?', game: 'What are you playing?', games: 'Pick the team game', money: 'What’s it for?', pairs: 'Who plays whom?', teams: 'Who’s on which team?', six: 'Who starts with whom?', wolf: 'Who’s the wolf first?' }, TAB = { who: 'Who', game: 'Game', money: 'Money', pairs: 'Matches', teams: 'Teams', six: 'Partners', wolf: 'Wolf' };
+  var HEAD = { who: 'Who’s playing?', game: 'What are you playing?', games: 'Pick the team game', money: 'What’s it for?', pairs: 'Who plays whom?', teams: 'Who’s on which team?', six: 'Who starts with whom?', wolf: 'Set up Wolf' }, TAB = { who: 'Who', game: 'Game', money: 'Money', pairs: 'Matches', teams: 'Teams', six: 'Partners', wolf: 'Wolf' };
 
   window.nightPage = {
     start: start,
