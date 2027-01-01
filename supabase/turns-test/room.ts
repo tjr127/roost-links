@@ -41,7 +41,8 @@ function sawHole(r: State, h: number) { if (!(h >= 1 && h <= 18)) return; if (r.
 export function rows(r: State, men: Man[]): Row[] {
   // Triples: the men's rows from the night's first hole on, as on the real server; order.ts turns them into teams.
   const tri = !!r.casual?.tri; if (tri) r.turn.tri = r.casual.teams;
-  const from = tri ? firstHole(r) : r.start; if (from === null) return [];
+  // Jan 1: Wolf too, so the wolf is up before the first shot
+  const from = tri || r.casual?.wolf ? firstHole(r) : r.start; if (from === null) return [];
   const end = r.casual ? lastHole(r) : r.start >= 10 || r.last >= 10 ? 18 : 9, out: Row[] = [];
   for (const n of r.players) for (let h = from; h <= end; h++) {
     const g = r.scores[n]?.[h] ?? null;
