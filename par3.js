@@ -7,6 +7,8 @@
  *   through the Supabase function "courses" (Ty's sign-in), which opens it in GSPro; the card says how far it is.
  * - "Never show this course again" (Ty, Jan 2, 2027) hides a course on every phone: par3_courses.hidden, set through the function "courses".
  *   "Hidden courses" under the list brings one back.
+ * - Regular courses played from their par 3 tees (Ty, Jan 2, 2027: behind a switch, it opens on the par 3 courses): par3_courses.regular, only the
+ *   ones downloaded on the sim. A hole without a par 3 tee has 0 yards in the list and is left out.
  * - ctp.js draws the admin page and asks p3Card() for the card; while the finder is open (p3Open) it leaves the page alone.
  */
 (function () {
@@ -14,7 +16,7 @@
   var LS = 'roostPar3', LSC = 'roostCtpCourse', PAGE = 8;
   var FN = SUPA + '/functions/v1/courses/', S = null, sending = false, sayErr = '', asked = 0, asking = false;   // S: what the sim is doing with the pick
   var L = null, C = null, at = 0, busy = false, failed = false;
-  var view = '', lo = 50, hi = 125, only = false, limit = PAGE, cur = null, tee = 0, off = {}, from = 'find', hid = null, hiding = false, hidErr = '';   // hid: the course just hidden, for Undo
+  var view = '', lo = 50, hi = 125, only = false, reg = false, limit = PAGE, cur = null, tee = 0, off = {}, from = 'find', hid = null, hiding = false, hidErr = '';   // hid: the course just hidden, for Undo
   try { L = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (x) {}
   try { C = JSON.parse(localStorage.getItem(LSC) || 'null'); } catch (x) {}
   function keep(k, v) { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (x) {} }
@@ -28,7 +30,7 @@
     if (busy || (L && Date.now() - at < 600000)) return;
     busy = true; failed = false;
     var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
-    fetch(SUPA + '/rest/v1/par3_courses?select=id,name,place,tees,note,on_sim,hidden&putting=is.false&order=id', { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+    fetch(SUPA + '/rest/v1/par3_courses?select=id,name,place,tees,note,on_sim,hidden,regular&putting=is.false&order=id', { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('courses ' + r.status); return r.json(); })
       .then(function (a) { if (!a.length) throw new Error('no courses'); L = a; at = Date.now(); keep(LS, L); }, function (x) { failed = true; console.error(x); })
       .catch(function (x) { failed = true; console.error(x); })
@@ -36,19 +38,20 @@
   }
 
   // ---------- finding ----------
-  function ok(y) { return y >= lo && y <= hi; }
+  function ok(y) { return y > 0 && y >= lo && y <= hi; }
+  function has(y) { return y > 0; }
   // A course's best tees for the range: the biggest share of holes that fit, then the most holes.
   function best(d) {
     var b = null;
     d.tees.forEach(function (t, i) {
-      var k = t[1].filter(ok).length, s = k / t[1].length;
+      var k = t[1].filter(ok).length, s = k / (t[1].filter(has).length || 1);
       if (k && (!b || s > b.s || (s === b.s && k > b.k))) b = { d: d, i: i, k: k, s: s };
     });
     return b;
   }
   function simKnown() { return (L || []).some(function (d) { return d.on_sim != null; }); }   // only once the sim's own list has been read
   function find() {
-    return (L || []).filter(function (d) { return !d.hidden; }).map(best).filter(function (r) { return r && (!only || r.d.on_sim); })
+    return (L || []).filter(function (d) { return !d.hidden && !!d.regular === reg && (!reg || d.on_sim); }).map(best).filter(function (r) { return r && (!only || reg || r.d.on_sim); })
       .sort(function (a, b) { return b.s - a.s || b.k - a.k || a.d.name.localeCompare(b.d.name); });
   }
   function picked() { return cur.tees[tee][1].map(function (y, i) { return [i + 1, y]; }).filter(function (h) { return !off[h[0]]; }); }
@@ -65,7 +68,7 @@
       '<h2 role="status">' + many(a.length, 'course') + '</h2><div class="card ctp-card">' + (a.slice(0, limit).map(function (r) {
       return '<button type="button" class="p3-row" data-p3="course" data-v="' + r.d.id + '" data-i="' + r.i + '"><span><b>' + e(r.d.name) + '</b><small>' + e(tn(r.d.tees[r.i][0])) + ' tees</small>' +
         (sim && r.d.on_sim != null ? '<small' + (r.d.on_sim ? ' class="p3-sim"' : '') + '>' + (r.d.on_sim ? 'On the sim' : 'Needs a download') + '</small>' : '') +
-        '</span><em>' + r.k + ' of ' + r.d.tees[r.i][1].length + '<small>holes fit</small></em></button>';
+        '</span><em>' + r.k + ' of ' + r.d.tees[r.i][1].filter(has).length + '<small>holes fit</small></em></button>';
     }).join('') || '<div class="empty">Nothing fits. Try a wider range.</div>') + '</div>' +
       (a.length > limit ? '<button type="button" class="en-save p3-q" data-p3="more">Show more</button>' : '') +
       (hidden().length ? '<button type="button" class="ctp-b p3-hb" data-p3="hidden">Hidden courses (' + hidden().length + ')</button>' : '');
@@ -83,10 +86,13 @@
       hid = v ? d : null; hiding = false; if (v) { limit = PAGE; load(); go('find'); } else draw();
     }, function (x) { console.error(x); hiding = false; hidErr = x.name === 'AbortError' || x instanceof TypeError ? 'Couldn\'t reach the server. Try again.' : x.message; draw(); });
   }
-  function simHtml() { return simKnown() ? '<button type="button" class="pk-chip p3-only' + (only ? ' on' : '') + '" aria-pressed="' + only + '" data-p3="only"><span>Only courses already on the sim</span></button>' : ''; }
+  function regHtml() {
+    return (L || []).some(function (d) { return d.regular && d.on_sim; }) ? '<div class="p3-kind" role="group" aria-label="Kind of course">' + [['Par 3 courses', false], ['Regular courses', true]].map(function (x) { return '<button type="button" class="pk-chip' + (reg === x[1] ? ' on' : '') + '" aria-pressed="' + (reg === x[1]) + '" data-p3="kind" data-v="' + (x[1] ? 1 : 0) + '"><span>' + x[0] + '</span></button>'; }).join('') + '</div>' : '';
+  }
+  function simHtml() { return regHtml() + (simKnown() && !reg ? '<button type="button" class="pk-chip p3-only' + (only ? ' on' : '') + '" aria-pressed="' + only + '" data-p3="only"><span>Only courses already on the sim</span></button>' : ''); }
   function results() {   // the list (and the sim button, which waits for the list); the boxes being typed in stay as they are
     var r = document.getElementById('p3res'), s = document.getElementById('p3sim');
-    if (s && !s.innerHTML) s.innerHTML = simHtml();
+    if (s && s.getAttribute('data-n') !== String((L || []).length)) { s.innerHTML = simHtml(); s.setAttribute('data-n', (L || []).length); }
     if (r) r.innerHTML = resHtml();
   }
   function findHtml() {
@@ -99,10 +105,10 @@
     var y = cur.tees[tee][1], u = picked(), sub = [cur.place, cur.note].filter(Boolean).map(e).join('<br>');
     return top(cur.name) + (sub ? '<div class="ctp-sub p3-sub">' + sub + '</div>' : '') +
       '<h2>Tees</h2><div class="pk-grid">' + cur.tees.map(function (t, i) {
-        return '<button type="button" class="pk-chip two' + (i === tee ? ' on' : '') + '" aria-pressed="' + (i === tee) + '" data-p3="tee" data-v="' + i + '"><span>' + e(tn(t[0])) + '</span><small>' + span(t[1]).replace(' yards', '') + '</small></button>';
+        return '<button type="button" class="pk-chip two' + (i === tee ? ' on' : '') + '" aria-pressed="' + (i === tee) + '" data-p3="tee" data-v="' + i + '"><span>' + e(tn(t[0])) + '</span><small>' + span(t[1].filter(has)).replace(' yards', '') + '</small></button>';
       }).join('') + '</div>' +
       '<h2>Holes</h2><div class="card ctp-card"><div class="p3-hs">' + y.map(function (v, i) {
-        var n = i + 1;
+        var n = i + 1; if (!has(v)) return '<button type="button" disabled aria-label="Hole ' + n + ', no par 3 tee"><small>' + n + '</small>–</button>';
         return '<button type="button" class="' + (off[n] ? '' : 'on') + '" aria-pressed="' + !off[n] + '" aria-label="Hole ' + n + ', ' + v + ' yards" data-p3="hole" data-v="' + n + '"><small>' + n + '</small>' + v + '</button>';
       }).join('') + '</div><div class="pk-count"><b>' + u.length + '</b> ' + (u.length === 1 ? 'hole' : 'holes') + ' picked. Tap to add or drop one.</div></div>' +
       '<div class="pin-bar"><button type="button" class="en-save" data-p3="use"' + (u.length ? '' : ' disabled') + '>Use this course</button><div class="pin-hint">' + (u.length ? 'Next you can open it on the sim from the ' + e(tn(cur.tees[tee][0])) + ' tees.' : 'Pick at least one hole.') + '</div></div>' +
@@ -152,7 +158,7 @@
   // ---------- what ctp.js uses ----------
   window.p3Open = function () { return !!view; };
   window.p3Plan = function () { return C ? { c: C.name, t: C.tee, h: C.holes } : null; };   // goes along with the game, so everybody can pick the next hole
-  window.p3Find = function () { if (!admin()) return; limit = PAGE; load(); go('find'); };
+  window.p3Find = function () { if (!admin()) return; limit = PAGE; reg = false; load(); go('find'); };
   window.p3Close = function () { view = ''; };
   window.p3Card = function () {
     if (!C) return '<h2>Course</h2><div class="card ctp-card"><div class="ctp-sub p3-lead">Optional. Find a par 3 course with holes at the distance you want.</div><button type="button" class="en-save p3-q" data-p3="open">Find a course</button></div>';
@@ -166,13 +172,14 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-p3]'); if (!b || b.disabled || !admin()) return;
     var k = b.getAttribute('data-p3'), v = b.getAttribute('data-v');
-    if (k === 'open') { limit = PAGE; load(); go('find'); return; }
+    if (k === 'open') { limit = PAGE; reg = false; load(); go('find'); return; }
     if (k === 'again') { load(); results(); return; }
     if (k === 'back') { go(view === 'hidden' || (view === 'course' && from === 'find') ? 'find' : ''); return; }
     if (k === 'hidden') { go('hidden'); return; }
     if (k === 'hide') { setHidden(cur, true); return; }
     if (k === 'unhide') { var u = hidden().filter(function (c) { return String(c.id) === v; })[0]; if (u) setHidden(u, false); return; }
     if (k === 'range') { lo = +v.split(',')[0]; hi = +v.split(',')[1]; limit = PAGE; draw(); return; }
+    if (k === 'kind') { reg = v === '1'; limit = PAGE; draw(); return; }
     if (k === 'only') { only = !only; limit = PAGE; draw(); return; }
     if (k === 'more') { limit += 20; results(); return; }
     if (k === 'course') { var d = L.filter(function (c) { return String(c.id) === v; })[0]; if (d) { setCourse(d, +b.getAttribute('data-i')); from = 'find'; go('course'); } return; }

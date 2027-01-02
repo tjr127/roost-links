@@ -7,7 +7,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 //
 // The course for closest to the pin, from Ty's phone to the 3090 (Jan 1, 2027; courses.sql):
 //   app, an admin's sign-in token:  send { course_id, tee, holes }, state, off; hide { course_id, hidden } (Jan 2: a course Ty never wants in the finder, or back again)
-//   3090, the agent key:            take (the waiting pick, once, and only in its first 3 minutes), say { id, state, note }
+//   3090, the agent key:            tees { courses } (par 3 tees of the regular courses); take (the waiting pick, once, and only in its first 3 minutes), say { id, state, note }
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const AS_URL = "https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec";
 const FRESH = 3 * 60e3, STUCK = 25 * 60e3;
@@ -66,6 +66,25 @@ async function phone(route: string, b: any) {
   if (e1 || e2) return out({ ok: false, error: "Couldn't save. Try again." }, 500);
   return await latest();
 }
+// Regular courses on the sim, played from their par 3 tees (Ty, Jan 2, 2027: a new download brings its own). courses: [{ name, place, yards }], 0 = no par 3 tee on that hole.
+// A course that is in the par 3 list already is left alone; on_sim follows the names list as for the others.
+async function tees(b: any) {
+  if (!(await boothOk(String(b.key ?? "")))) return out({ ok: false, error: "wrong key" }, 401);
+  const list = (Array.isArray(b.courses) ? b.courses : []).filter((c: any) => c && String(c.name ?? "").trim() && Array.isArray(c.yards) && c.yards.length >= 1 && c.yards.length <= 18 &&
+    c.yards.every((y: any) => Number.isInteger(y) && y >= 0 && y < 700) && c.yards.some((y: number) => y > 0));
+  if (!list.length || list.length > 1000) return out({ ok: false, error: "no courses" }, 400);
+  const { data, error } = await db.from("par3_courses").select("id,name,regular");
+  if (error || !data) return out({ ok: false, error: "could not read the courses" }, 500);
+  const by = new Map(data.map((c) => [norm(c.name), c])); let id = Math.max(900000, ...data.map((c) => c.id)); const rows = [];
+  for (const c of list) {
+    const k = norm(c.name), was = by.get(k); if (was && !was.regular) continue;
+    const row = { id: was ? was.id : ++id, name: String(c.name).trim().slice(0, 120), place: String(c.place ?? "").trim().slice(0, 120), tees: [["Par3", c.yards]], regular: true, on_sim: true };
+    by.set(k, row); rows.push(row);   // hidden isn't in here, so a hidden course stays hidden
+  }
+  const once = [...new Map(rows.map((r) => [r.id, r])).values()];
+  if (once.length) { const { error: e } = await db.from("par3_courses").upsert(once, { onConflict: "id" }); if (e) return out({ ok: false, error: "could not save" }, 500); }
+  return out({ ok: true, saved: once.length });
+}
 async function sim(route: string, b: any) {
   if (!(await boothOk(String(b.key ?? "")))) return out({ ok: false, error: "wrong key" }, 401);
   const now = new Date().toISOString();
@@ -86,6 +105,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return out({ ok: false, error: "bad request" }, 400); }
   const route = new URL(req.url).pathname.split("/").pop() ?? "";
   if (["send", "state", "off", "hide"].includes(route)) return await phone(route, b ?? {});
+  if (route === "tees") return await tees(b ?? {});
   if (["take", "say"].includes(route)) return await sim(route, b ?? {});
   if (!(await boothOk(String(b?.key ?? "")))) return out({ ok: false, error: "wrong key" }, 401);
   // The sim has about 80 courses: a handful means the PC couldn't read its list, and that must not wipe the labels

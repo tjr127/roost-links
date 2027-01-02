@@ -2668,3 +2668,5 @@ body:not([data-grp="board"]) #wolfpick { display: none; } .wf .hb-say { margin: 
 .p3-top button:focus-visible, .p3-row:focus-visible, .p3-hs button:focus-visible, .p3-rng input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .p3-hb{display:block;margin:14px auto 0;}
 .p3-hid{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.p3-kind{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+.p3-hs button[disabled]{opacity:.35;cursor:default;}

@@ -166,8 +166,9 @@
         if (READS[api]) return real(input, init);
       }
       if (url.href.indexOf(SUPA + 'rest/v1/app_config?key=eq.hio_fund&') === 0) return real(input, init);
-      if (url.href.indexOf(SUPA + 'rest/v1/par3_courses?select=') === 0) return real(url.href.replace(',hidden', ''), init).then(function (r) {   // the par 3 course list, read only, with this phone's own hidden ones
-        return !r.ok ? r : r.json().then(function (a) { var hm = hides(); a.forEach(function (d) { d.hidden = !!hm[d.id]; }); return new Response(JSON.stringify(a), { status: 200, headers: { 'Content-Type': 'application/json' } }); });
+      if (url.href.indexOf(SUPA + 'rest/v1/par3_courses?select=') === 0) return real(url.href.replace(',hidden,regular', ''), init).then(function (r) {   // the par 3 course list, read only, with this phone's own hidden ones
+        return !r.ok ? r : Promise.all([r.json(), real('par3-regular.json', { cache: 'no-store' }).then(function (q) { return q.ok ? q.json() : []; }, function () { return []; })]).then(function (x) { var a = x[0].concat(x[1]), hm = hides();   // the regular courses are only on TEST yet
+        a.forEach(function (d) { d.hidden = !!hm[d.id]; }); return new Response(JSON.stringify(a), { status: 200, headers: { 'Content-Type': 'application/json' } }); });
       });
       if (url.href.indexOf(SUPA + 'functions/v1/signin/players') === 0) return getBase().then(function (d) {
         return reply({ ok: true, players: ((d.entry && d.entry.players) || []).map(function (p) { return { name: p.name, guest: !!p.guest, hasPin: true, long: p.name === 'Ty' }; }) });

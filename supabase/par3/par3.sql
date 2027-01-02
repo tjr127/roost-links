@@ -13,6 +13,8 @@ create table if not exists public.par3_courses (
 );
 -- hidden (Jan 2, 2027): Ty never wants it in the finder. Set by the function "courses"; the refresh below leaves it alone.
 alter table public.par3_courses add column if not exists hidden boolean not null default false;
+-- regular (Jan 2, 2027): a regular course played from its par 3 tees, one the sim has. v324 and older don't know it and would show it with the others: add those rows only after the new app is live.
+alter table public.par3_courses add column if not exists regular boolean not null default false;
 alter table public.par3_courses enable row level security;
 revoke all on public.par3_courses from public, anon, authenticated;
 grant select on public.par3_courses to anon, authenticated;
