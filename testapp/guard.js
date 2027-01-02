@@ -84,10 +84,18 @@
   }
 
   // ---- Admin pages: answers made up on this phone, forgotten on reload ----
-  var pick = { tv: 'auto', mode: 'watch' };
+  var pick = { tv: 'auto', mode: 'watch' }, simPick = null;
   function sample(path, init) {
     var b = {}; try { b = JSON.parse(init.body) || {}; } catch (x) {}
     if (path.indexOf('signin/') === 0) return pinAnswer(path.slice(7), b);
+    // Jan 1: closest to the pin's course. Nothing goes to the golf PC from TEST: the steps are played through here
+    if (path.indexOf('courses/') === 0) {
+      if (path === 'courses/send') simPick = { t: Date.now(), p: { id: 1, course_id: b.course_id, tee: b.tee, holes: b.holes } };
+      if (path === 'courses/off') simPick = null;
+      var sp = simPick && Object.assign({}, simPick.p), ss = simPick ? (Date.now() - simPick.t) / 1000 : 0;
+      if (sp) { sp.state = ss < 4 ? 'sent' : ss < 16 ? 'opening' : 'ready'; sp.note = ss < 4 ? '' : ss < 10 ? 'Opening the course.' : ss < 16 ? 'Going to hole ' + sp.holes[0] + '.' : 'TEST: this is how it looks when it\'s open. Nothing went to the golf PC.'; }
+      return { ok: true, sim: true, pick: sp };
+    }
     if (path === 'producer/list') return { ok: true, booth: false, boothVer: 2, notes: [], co: null };
     if (path === 'interview/state') return { ok: true, booth: false, mic: false, iv: null };
     // Dec 26: Settle up's paid marks. Here they stay on this phone; the real app shares them.

@@ -4,8 +4,15 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // Which par 3 courses are on the sim (Ty, Jan 1, 2027): the 3090's Par3-Sim.ps1 sends the names of every course GSPro has downloaded,
 // and par3_courses.on_sim follows: true = downloaded, null = not (no label in Admin > CTP > Find a course).
 // Needs the GSPro agent key, checked against its hash in app_config. dry: true answers what would change and changes nothing.
+//
+// The course for closest to the pin, from Ty's phone to the 3090 (Jan 1, 2027; courses.sql):
+//   app, an admin's sign-in token:  send { course_id, tee, holes }, state, off
+//   3090, the agent key:            take (the waiting pick, once, and only in its first 3 minutes), say { id, state, note }
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
+const AS_URL = "https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec";
+const FRESH = 3 * 60e3, STUCK = 25 * 60e3;
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, authorization, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
 const norm = (s: unknown) => String(s ?? "").normalize("NFKC").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
 
 async function boothOk(key: string): Promise<boolean> {
@@ -16,10 +23,65 @@ async function boothOk(key: string): Promise<boolean> {
   return want.length === 64 && Array.from(h).map((v) => v.toString(16).padStart(2, "0")).join("") === want;
 }
 
+async function adminName(token: string): Promise<string | null> {   // the same check as Admin > Producer
+  if (!token) return null;
+  const { data } = await db.rpc("auth_token_admin", { p_token: token });
+  if (data) return String(data);
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const j = await (await fetch(AS_URL + "?api=whoami&token=" + encodeURIComponent(token) + "&_=" + Date.now(), { signal: ctl.signal })).json();
+    return j && j.ok && j.user && j.user.name && j.user.admin ? String(j.user.name) : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+async function latest() {   // what the phone shows
+  const [{ data: a, error }, { data: s }] = await Promise.all([
+    db.from("ctp_course").select("id,at,changed,course_id,name,tee,holes,state,note").order("id", { ascending: false }).limit(1),
+    db.from("ctp_sim").select("seen").maybeSingle()]);
+  if (error) return out({ ok: false, error: "could not read" }, 500);
+  const c = a && a[0];
+  if (c && c.state === "sent" && Date.now() - Date.parse(c.at) > FRESH) { c.state = "failed"; c.note = "The golf PC didn't answer. Is it on?"; }
+  if (c && c.state === "opening" && Date.now() - Date.parse(c.changed) > STUCK) { c.state = "failed"; c.note = "The golf PC stopped answering."; }
+  return out({ ok: true, pick: c && c.state !== "gone" ? c : null, sim: !!s && Date.now() - Date.parse(s.seen) < 60e3 });
+}
+async function phone(route: string, b: any) {
+  const who = await adminName(String(b.token ?? ""));
+  if (!who) return out({ ok: false, code: "auth", error: "Sign in again." }, 401);
+  if (route === "state") return await latest();
+  let row: any = null;
+  if (route === "send") {
+    const { data: c } = await db.from("par3_courses").select("id,name,tees").eq("id", Number(b.course_id) || 0).maybeSingle();
+    const tee = c && (c.tees as any[]).find((t) => t[0] === b.tee);
+    const holes = Array.isArray(b.holes) ? [...new Set(b.holes.map(Number))] as number[] : [];
+    if (!c || !tee || !holes.length || holes.some((h) => !Number.isInteger(h) || h < 1 || h > tee[1].length)) return out({ ok: false, error: "That course, tee or hole isn't in the list." }, 400);
+    row = { by_name: who, course_id: c.id, name: c.name, tee: tee[0], yards: tee[1], holes: holes.sort((x, y) => x - y) };
+  }
+  const now = new Date().toISOString();
+  const { error: e1 } = await db.from("ctp_course").update({ state: "gone", changed: now }).eq("state", "sent");   // one that the 3090 has already taken runs on
+  const { error: e2 } = row ? await db.from("ctp_course").insert(row) : { error: null };
+  if (e1 || e2) return out({ ok: false, error: "Couldn't save. Try again." }, 500);
+  return await latest();
+}
+async function sim(route: string, b: any) {
+  if (!(await boothOk(String(b.key ?? "")))) return out({ ok: false, error: "wrong key" }, 401);
+  const now = new Date().toISOString();
+  if (route === "take") {
+    await db.from("ctp_sim").upsert({ one: true, seen: now });
+    const { data, error } = await db.from("ctp_course").update({ state: "opening", changed: now, note: "" }).eq("state", "sent").gt("at", new Date(Date.now() - FRESH).toISOString()).select("id,name,tee,yards,holes");
+    return error ? out({ ok: false, error: "could not read" }, 500) : out({ ok: true, pick: data?.[0] ?? null });
+  }
+  if (!["opening", "ready", "failed"].includes(b.state)) return out({ ok: false, error: "what state?" }, 400);
+  const { error } = await db.from("ctp_course").update({ state: b.state, note: String(b.note ?? "").slice(0, 200), changed: now }).eq("id", Number(b.id) || 0).in("state", ["opening"]);
+  return error ? out({ ok: false, error: "could not save" }, 500) : out({ ok: true });
+}
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return out({ ok: false, error: "POST only" }, 405);
   let b: any;
   try { b = await req.json(); } catch { return out({ ok: false, error: "bad request" }, 400); }
+  const route = new URL(req.url).pathname.split("/").pop() ?? "";
+  if (["send", "state", "off"].includes(route)) return await phone(route, b ?? {});
+  if (["take", "say"].includes(route)) return await sim(route, b ?? {});
   if (!(await boothOk(String(b?.key ?? "")))) return out({ ok: false, error: "wrong key" }, 401);
   // The sim has about 80 courses: a handful means the PC couldn't read its list, and that must not wipe the labels
   if (!Array.isArray(b.names) || b.names.length < 10 || b.names.length > 5000) return out({ ok: false, error: "that is not a full course list" }, 400);

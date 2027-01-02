@@ -2,13 +2,15 @@
  * Find a course for closest to the pin (Jan 1, 2027, Ty: "Build it in test"; mock-up: ctp-mockup.html).
  * - Admin > CTP gets a Course card: find a par 3 course by yards, pick the tees and the holes. Optional, CTP runs the same without it.
  * - The courses live in Supabase, table par3_courses (supabase/par3/par3.sql), read here with the public read-only key;
- *   the last copy is kept on the phone. Nothing is saved to the server.
- * - The course picked stays on this phone only (localStorage roostCtpCourse). Ty loads it in GSPro himself.
+ *   the last copy is kept on the phone.
+ * - The course picked stays on this phone (localStorage roostCtpCourse) until Ty taps "Open it on the sim": then it goes to the sim PC
+ *   through the Supabase function "courses" (Ty's sign-in), which opens it in GSPro; the card says how far it is.
  * - ctp.js draws the admin page and asks p3Card() for the card; while the finder is open (p3Open) it leaves the page alone.
  */
 (function () {
   var SUPA = 'https://mrnoxorwnhudckkipuzj.supabase.co', KEY = 'sb_publishable_RjEOU1CRWGx2p8wyZW4z_g_-o-crpD0';   // read-only public key
   var LS = 'roostPar3', LSC = 'roostCtpCourse', PAGE = 8;
+  var FN = SUPA + '/functions/v1/courses/', S = null, sending = false, sayErr = '', asked = 0, asking = false;   // S: what the sim is doing with the pick
   var L = null, C = null, at = 0, busy = false, failed = false;
   var view = '', lo = 50, hi = 125, only = false, limit = PAGE, cur = null, tee = 0, off = {}, from = 'find';
   try { L = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (x) {}
@@ -85,7 +87,7 @@
         var n = i + 1;
         return '<button type="button" class="' + (off[n] ? '' : 'on') + '" aria-pressed="' + !off[n] + '" aria-label="Hole ' + n + ', ' + v + ' yards" data-p3="hole" data-v="' + n + '"><small>' + n + '</small>' + v + '</button>';
       }).join('') + '</div><div class="pk-count"><b>' + u.length + '</b> ' + (u.length === 1 ? 'hole' : 'holes') + ' picked. Tap to add or drop one.</div></div>' +
-      '<div class="pin-bar"><button type="button" class="en-save" data-p3="use"' + (u.length ? '' : ' disabled') + '>Use this course</button><div class="pin-hint">' + (u.length ? 'Then load it in GSPro from the ' + e(tn(cur.tees[tee][0])) + ' tees.' : 'Pick at least one hole.') + '</div></div>';
+      '<div class="pin-bar"><button type="button" class="en-save" data-p3="use"' + (u.length ? '' : ' disabled') + '>Use this course</button><div class="pin-hint">' + (u.length ? 'Next you can open it on the sim from the ' + e(tn(cur.tees[tee][0])) + ' tees.' : 'Pick at least one hole.') + '</div></div>';
   }
   function draw() {
     var b = box(); if (!b) return;
@@ -95,6 +97,39 @@
   }
   function go(v) { view = v; if (v) draw(); else ctpDraw(); window.scrollTo(0, 0); }
 
+  // ---------- the sim ----------
+  function call(what, b) {
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+    b.token = (RL.user() || {}).token || '';
+    return fetch(FN + what, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); if (!j.ok) throw new Error(j.error || 'no'); S = j; return j; }, function (x) { clearTimeout(t); throw x; });
+  }
+  function mine() {   // is what the sim has the pick on this card?
+    var p = S && S.pick; return p && C && p.course_id === C.course.id && p.tee === C.tee && p.holes.join() === C.holes.map(function (h) { return h[0]; }).join() ? p : null;
+  }
+  function moving() { var p = S && S.pick; return p && (p.state === 'sent' || p.state === 'opening') ? p : null; }
+  function simBox() {
+    var p = mine(), q = moving(), say = '', cls = '', btn = 'Open it on the sim', off = sending;
+    if (sending) say = 'Sending it to the golf PC…';
+    else if (sayErr) { say = sayErr; cls = ' bad'; }
+    else if (q && !p) { say = 'The sim is busy opening ' + q.name + '.'; off = q.state === 'opening'; }
+    else if (p && p.state === 'sent') { say = 'Sent. Waiting for the golf PC…'; off = true; }
+    else if (p && p.state === 'opening') { say = p.note || 'The golf PC is opening it…'; off = true; }
+    else if (p && p.state === 'ready') { say = p.note || 'It\'s open. Start the game below.'; cls = ' ok'; btn = 'Open it again'; }
+    else if (p && p.state === 'failed') { say = p.note || 'That didn\'t work.'; cls = ' bad'; btn = 'Try again'; }
+    else if (S && !S.sim) say = 'The golf PC isn\'t answering right now. Is it on?';
+    return '<button type="button" class="en-save p3-q" data-p3="sim"' + (off ? ' disabled' : '') + '>' + btn + '</button>' +
+      '<div class="ctp-sub p3-say' + cls + '" role="status">' + e(say) + '</div>' + (p && p.state === 'sent' && !sending ? '<button type="button" class="ctp-b" data-p3="off">Call it off</button>' : '');
+  }
+  function paint() { var s = document.getElementById('p3go'); if (!s) return; var h = simBox(); if (s.innerHTML !== h && s.getAttribute('data-h') !== h) { s.innerHTML = h; s.setAttribute('data-h', h); } }
+  function look() {   // while the card is on screen: often when the sim is at work, else now and then
+    if (asking || sending || document.hidden || view || !C || !admin() || !document.getElementById('p3go')) return;
+    if (Date.now() - asked < (moving() ? 3000 : 20000)) return;
+    asking = true; asked = Date.now();
+    call('state', {}).then(function () {}, function (x) { console.error(x); }).then(function () { asking = false; paint(); });
+  }
+  setInterval(look, 1000);
+
   // ---------- what ctp.js uses ----------
   window.p3Open = function () { return !!view; };
   window.p3Close = function () { view = ''; };
@@ -102,6 +137,7 @@
     if (!C) return '<h2>Course</h2><div class="card ctp-card"><div class="ctp-sub p3-lead">Optional. Find a par 3 course with holes at the distance you want.</div><button type="button" class="en-save p3-q" data-p3="open">Find a course</button></div>';
     return '<h2>Course</h2><div class="card ctp-card"><button type="button" class="p3-row" data-p3="edit"><span><b>' + e(C.name) + '</b><small>' + e(tn(C.tee)) + ' tees, ' + many(C.holes.length, 'hole') + ', ' + span(C.holes.map(function (h) { return h[1]; })) + '</small></span><em aria-hidden="true">›</em></button>' +
       '<div class="p3-list">' + C.holes.map(function (h) { return '<span>' + h[0] + '<b>' + h[1] + '</b></span>'; }).join('') + '</div>' +
+      '<div id="p3go">' + simBox() + '</div>' +
       '<div class="ctp-btns"><button type="button" class="ctp-b" data-p3="open">Change</button><button type="button" class="ctp-b" data-p3="clear">No course</button></div></div>';
   };
 
@@ -118,8 +154,16 @@
     if (k === 'course') { var d = L.filter(function (c) { return String(c.id) === v; })[0]; if (d) { setCourse(d, +b.getAttribute('data-i')); from = 'find'; go('course'); } return; }
     if (k === 'tee') { setCourse(cur, +v); draw(); return; }
     if (k === 'hole') { off[v] = !off[v]; draw(); return; }
-    if (k === 'use') { C = { course: cur, tee: cur.tees[tee][0], holes: picked(), lo: lo, hi: hi }; C.name = cur.name; keep(LSC, C); go(''); return; }
+    if (k === 'use') { C = { course: cur, tee: cur.tees[tee][0], holes: picked(), lo: lo, hi: hi }; C.name = cur.name; keep(LSC, C); sayErr = ''; go(''); return; }
     if (k === 'clear') { C = null; keep(LSC, null); ctpDraw(); return; }
+    if (k === 'sim' || k === 'off') {
+      if (sending) return;
+      sending = k === 'sim'; sayErr = ''; paint();
+      call(k === 'sim' ? 'send' : 'off', k === 'sim' ? { course_id: C.course.id, tee: C.tee, holes: C.holes.map(function (h) { return h[0]; }) } : {})
+        .catch(function (x) { console.error(x); sayErr = x.name === 'AbortError' || x instanceof TypeError ? 'Couldn\'t reach the server. Try again.' : x.message; })
+        .then(function () { sending = false; asked = Date.now(); paint(); });
+      return;
+    }
     if (k === 'edit') {   // back to the picked course, with the same tees, range and holes
       cur = C.course; lo = C.lo; hi = C.hi; tee = Math.max(0, cur.tees.map(function (t) { return t[0]; }).indexOf(C.tee)); off = {};
       cur.tees[tee][1].forEach(function (y, i) { if (!C.holes.some(function (h) { return h[0] === i + 1; })) off[i + 1] = true; });

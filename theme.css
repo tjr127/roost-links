@@ -2643,6 +2643,11 @@ body:not([data-grp="board"]) #wolfpick { display: none; } .wf .hb-say { margin: 
 .p3-row small { display: block; font: 500 13px/1.4 Inter, sans-serif; color: var(--muted); }
 .p3-row em { flex: none; font: 700 18px 'Space Grotesk', Inter, sans-serif; color: var(--amber); text-align: right; }
 .p3-row small.p3-sim { color: var(--win); }
+.p3-say { min-height: 18px; margin: 8px 0 0; }
+.p3-say:empty { min-height: 0; margin: 0; }
+.p3-say.ok { color: var(--win); }
+.p3-say.bad { color: var(--loss, #ff8a7a); }
+#p3go { margin: 10px 0; }
 .p3-hs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .p3-hs button { all: unset; box-sizing: border-box; min-height: 50px; padding: 5px 0; text-align: center; border-radius: 12px; background: #141916; border: 1px solid #2F3832; color: var(--muted); font: 600 16px 'Space Grotesk', Inter, sans-serif; cursor: pointer; }
 .p3-hs small { display: block; font: 500 13px Inter, sans-serif; }
