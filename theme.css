@@ -2622,7 +2622,7 @@ body:not([data-grp="board"]) #wolfpick { display: none; } .wf .hb-say { margin: 
 .wf-s { display: flex; flex-direction: column; gap: 6px; font-size: 14px; } .wf-s p { margin: 0; display: flex; justify-content: space-between; gap: 12px; } .wf-s span { color: var(--muted); flex: none; } .wf-s b { font-weight: 600; text-align: right; }
 .wf .en-save:not(:disabled) { border: 0; } .wf .en-save { width: 100%; font-size: 16px; font-weight: 700; cursor: pointer; }
 .wf-in { flex-direction: row; align-items: center; justify-content: space-between; } .wf-in div { display: flex; flex-direction: column; gap: 2px; } .wf-in b { font: 700 19px/1.2 var(--num), sans-serif; color: var(--amber); } .wf-in span { font-size: 15px; }
-.wfc .skn-m td:last-child { color: var(--muted); } .wfc .skn-m .wf-p { font: 700 19px var(--num), sans-serif; } .wfc .skn-m td.up { color: var(--win); } .wfc .skn-m td.dn { color: var(--loss); }
+.wfc .skn-m td:last-child { color: var(--muted); } .wfc .skn-m .wf-p { font: 700 19px var(--num), sans-serif; } .wfc .skn-m .wf-p.ld { color: var(--amber); } .wfc .skn-m td.up { color: var(--win); } .wfc .skn-m td.dn { color: var(--loss); }
 .wf-t td:nth-child(4) { white-space: normal; }
 .wfo { display: flex; flex-direction: column; } .wfo .su-pl { min-height: 56px; } .wfo .su-pl + .su-pl { margin-top: 8px; } .wfo .su-pl i { font: 700 18px var(--num), sans-serif; width: 20px; color: var(--amber); } .wfo .su-pl span { text-align: right; }
 .wf-no { min-height: 44px; align-self: center; } .wfc .wf-now { color: var(--amber); font-weight: 600; } .wf-t td:nth-child(3) { white-space: nowrap; } .wf-k { padding-top: 10px; } .wf-for { text-align: left; }
