@@ -2,7 +2,7 @@
 // scores, shaped like the real feed on a casual night, so the booth, the bar TV and the TEST app show it as they would. Whistling Straits
 // (GSPro: DPC Lake Michigan). Everybody on the card is a robot. Pure, no database, never saved anywhere but test_room.
 // What to play comes from state.plan in test_room (today's only), read when the launcher asks for a league night (league=on):
-//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6" | "First 12", over: { team, low, skins, lputt, hputt }, fun: { low, skins, lputt, hputt } (on for $0), h2h: { way, who, over, amt, pairs }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
+//   { day: "2026-12-25", nine: "18" | "Front" | "Back" | "Front 6" | "Middle 6" | "Back 6" | "First 10" | "First 12" | "First 15" | "First 16", over: { team, low, skins, lputt, hputt }, fun: { low, skins, lputt, hputt } (on for $0), h2h: { way, who, over, amt, pairs }, low, lputt, team, game, teams: [["Ty","KOB"],...] }
 // Dec 27: h2h.pairs = [["Ty","KOB"],["Tom","Nick"],["Clint"]] says who meets whom, the man by himself plays the ghost (without it: two by two in tee order).
 //   teams: a team can have "Ghost" in it, with ghostWhen: "end" (spun for after the round) or "start" (drawn at setup). game: Min, Max, Sum, Vegas or
 //   Reverse Vegas, net. The spin: set state.casual.ghost by SQL, spin = { state: "ready", at }, then name + spin = { state: "spun", at, spunAt }; the
@@ -19,7 +19,7 @@ import { COURSE_IDX, COURSE_PAR, COURSE_TEES, type Man } from "./league.ts";
 // plan.hcps = { Ty: 2 } takes the real card's handicaps, plan.tb = ["split"] the setup's tie-breakers.
 const crs = (r: S): S => r.casual?.course ?? { name: "Whistling Straits", par: COURSE_PAR, idx: COURSE_IDX, tees: COURSE_TEES };
 type S = Record<string, any>;
-const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18], "Front 6": [1, 6], "Middle 6": [7, 12], "Back 6": [13, 18], "First 12": [1, 12] };   // Jan 1: First 12, practice nights only (Ty: four men at Wolf, 12 holes, three wolf turns each). Not "Front": the booth reads that as nine
+const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18], "Front 6": [1, 6], "Middle 6": [7, 12], "Back 6": [13, 18], "First 10": [1, 10], "First 12": [1, 12], "First 15": [1, 15], "First 16": [1, 16] };   // Jan 1: First 12 (Jan 2: 10, 15, 16), practice nights only (Ty: four men at Wolf, 12 holes, three wolf turns each). Not "Front": the booth reads that as nine
 const span = (r: S) => SP[r.casual.nine] ?? SP["18"];
 export const firstHole = (r: S): number => span(r)[0];
 export const lastHole = (r: S): number => span(r)[1];
