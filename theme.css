@@ -709,6 +709,11 @@ nav.tabbar.more { -webkit-mask-image: linear-gradient(to right, #000 82%, rgba(0
 .ctp-t td.dn { color: var(--loss); }
 .ctp-t tr.gone td { opacity: .55; }
 .ctp-t i { font-style: normal; font-size: 13px; color: var(--muted); }
+.ctp-pay { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ctp-pay:first-child { border-top: 0; padding-top: 0; }
+.ctp-pay > span { flex: 1; min-width: 0; font-size: 16px; } .ctp-pay small { display: block; font-size: 14px; color: var(--muted); }
+.ctp-amt { font: 700 20px var(--num); } .ctp-amt.ok { color: var(--muted); }
+.ctp-pay em { font-style: normal; cursor: default; } .ctp-sq:first-child { margin-top: 0; }
 .ctp-admin .msg-confirm { margin-top: 12px; }
 .ctp-admin .en-save { border: 0; cursor: pointer; font-size: 16px; }
 /* CTP challenges (Nov 20) */

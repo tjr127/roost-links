@@ -1,6 +1,8 @@
 /*
  * Closest to the Pin side game (Nov 20, 2026). Rules and server: apps-script/ctp.gs.
  * - CTP tab: hidden until Ty starts a CTP game (data.ctp.on, or the fresh state fetched here) and gone after he ends it.
+ *   Jan 1, 2027 (Ty): Settle up. A man who leaves shows who he owes and how much; when the game is over everybody's payments show, and
+ *   the tab stays 18 hours so the men can see them. The server works it out (ctpSettle_ in ctp.gs, st.settle here).
  *   Shows who's up, the order with each shot, the leader, the pot, last hole's result, and wins / money tonight.
  * - Ty (admin) runs it from his phone: Admin > CTP to pick players and start; in the CTP tab he can enter or fix a shot,
  *   void a shot, add / remove players, change the order, re-hit the hole, undo, and end the game.
@@ -17,7 +19,9 @@
   function e(s) { return esc(s); }
   function admin() { var a = window.RL && RL.user(); return !!(a && a.admin); }
   function on() { return !!(st ? st.on : (window.data && data.ctp && data.ctp.on)); }
-  window.ctpOn = on;
+  function after() { var end = st ? (!st.on && owing() && st.ended) : (window.data && data.ctp && !data.ctp.on && data.ctp.ended); return !!end && Date.now() - end < 18 * 3600000; }
+  function owing() { var s = st && st.settle; return !!s && !!((s.all || []).length || s.left.some(function (x) { return x.lines.length; })); }
+  window.ctpOn = function () { return on() || after(); };
   function players() { var en = window.data && window.data.entry; return (en && en.players) || []; }
   function tonight() { var all = players().map(function (p) { return p.name; }); return ((window.data && window.data.cards) || []).map(function (c) { return c.name; }).filter(function (nm) { return all.indexOf(nm) >= 0; }); }
   window.ctpInfo = function () { return on() ? { on: true, hole: st ? st.n : null, pot: st ? st.pot : null } : { on: false }; };
@@ -35,10 +39,10 @@
   }
   function take(c) {
     if (!c) return;
-    var was = on();
+    var was = ctpOn();
     st = c;
     if (c.rev !== rev || !document.getElementById('ctpbody').innerHTML) { rev = c.rev; draw(); }
-    if (was !== on() && window.updateNav) updateNav();
+    if (was !== ctpOn() && window.updateNav) updateNav();
   }
   function act(body, okMsg) {
     if (busy) return;
@@ -62,7 +66,7 @@
   window.ctpDraw = function () { drawAdmin(); };
   window.ctpShown = function (tab) { if (tab !== 'adminctp' && window.p3Close) p3Close(); lastTab = tab; poll(tab === 'ctp' || tab === 'adminctp'); draw(); };
   window.renderCtp = function (d) {
-    if (d && d.ctp && ((!st && d.ctp.on) || (st && (d.ctp.rev > st.rev || d.ctp.on !== !!st.on)))) fetchState();   // the board says something changed
+    if (d && d.ctp && ((!st && ctpOn()) || (st && (d.ctp.rev > st.rev || d.ctp.on !== !!st.on)))) fetchState();   // the board says something changed
     draw();
   };
   document.addEventListener('visibilitychange', function () { if (!document.hidden && timer) fetchState(); });
@@ -137,10 +141,36 @@
     return html + '</div>';
   }
 
+  // Who pays whom. one = only this man's lines are about him (he left), so they read from his side.
+  function payLines(lines) {
+    var y = me(), A = admin(), nm = function (p) { return p === '*' ? 'the pot' : e(p); }, cap = function (p) { return p === '*' ? 'The pot' : e(p); };
+    return lines.map(function (x) {
+      var may = A || (y && (x.from === y || x.to === y)), v = e(JSON.stringify([x.from, x.to, x.amt]));
+      return '<div class="ctp-pay"><span><b>' + cap(x.from) + '</b><small>pays ' + nm(x.to) + '</small></span><b class="ctp-amt' + (x.paid ? ' ok' : '') + '">$' + x.amt + '</b>' +
+        (may ? '<button type="button" class="su-pill' + (x.paid ? ' hb-paid' : '') + '" data-ctp="' + (x.paid ? 'unpaid' : 'paid') + '" data-v="' + v + '"' + (busy ? ' disabled' : '') + ' aria-pressed="' + x.paid + '" aria-label="' + (x.paid ? 'Paid, tap to take it back: ' : 'Mark paid: ') + cap(x.from) + ' pays ' + nm(x.to) + ' $' + x.amt + '">' + (x.paid ? '✓ Paid' : 'Mark paid') + '</button>'
+          : '<em class="su-pill' + (x.paid ? ' hb-paid' : ' off') + '">' + (x.paid ? '✓ Paid' : 'Not paid') + '</em>') + '</div>';
+    }).join('');
+  }
+  function settle() {
+    var s = st && st.settle; if (!s) return '';
+    var open = function (x) { return !x.paid; }, left = s.left.filter(function (x) { return !st.on || x.lines.some(open); }), html = '';
+    if (!st.on && s.all) {
+      var played = (st.hist || []).some(function (h) { return h.r === 'win'; }), every = s.left.reduce(function (a, x) { return a.concat(x.lines); }, s.all), todo = every.filter(open).length;
+      if (!played) return '';
+      html += '<h2>SETTLE UP</h2><div class="card ctp-card">' + (s.all.length ? payLines(s.all) : '<div class="ctp-help ctp-sq">' + (s.left.length ? 'Nobody still here owes anybody.' : 'Nobody owes anybody.') + '</div>') + (every.length && !todo ? '<div class="ctp-help ctp-sq"><b>All settled.</b> Everybody\'s square.</div>' : '') + '</div>';
+    }
+    html += left.map(function (x) {
+      var pot = x.lines.filter(function (l) { return l.to === '*' && !l.paid; })[0], n = x.lines.filter(open).length;
+      return '<h2>' + e(x.p) + ' LEFT</h2><div class="card ctp-card">' + (x.lines.length ? payLines(x.lines) : '') + (!n ? '<div class="ctp-help ctp-sq">' + e(x.p) + ' is square with everybody.</div>' : '') +
+        (pot && st.on ? '<div class="ctp-help">Nobody has won that pot yet, so ' + e(x.p) + '\'s $' + pot.amt + ' stays in it for whoever does.</div>' : '') + '</div>';
+    }).join('');
+    return html + (msg && !st.on ? '<div class="esw-msg' + (err ? ' err' : '') + '">' + e(msg) + '</div>' : '');
+  }
+
   function drawTab() {
     var box = document.getElementById('ctpbody'); if (!box) return;
     if (!st || !st.on) {
-      box.innerHTML = '<div class="card ctp-card"><div class="empty">' + (st && st.ended ? 'CTP is over for tonight.' : 'No CTP game right now.') + '</div></div>' + (st && st.ended ? ledger() : '');
+      box.innerHTML = '<div class="card ctp-card"><div class="empty">' + (st && st.ended ? 'CTP is over for tonight.' : 'No CTP game right now.') + '</div></div>' + (st && st.ended ? settle() + ledger() : '');
       return;
     }
     var A = admin(), h = st.hole || { n: st.n, shots: [] };
@@ -174,6 +204,7 @@
     html += '</div>';
 
     if (ch) html += challengeCard(A, ch);
+    html += settle();
     // Order and shots
     html += '<h2>' + (ch ? 'HOLE ' + h.n + ' SHOTS' : 'ORDER') + '</h2><div class="card ctp-card">';
     st.order.forEach(function (p, i) {
@@ -262,7 +293,7 @@
       '<div class="pin-bar"><button type="button" class="en-save msg-go" data-ctp="start"' + (n >= 2 && !busy ? '' : ' disabled') + '>' + (n >= 2 ? 'Start CTP with ' + n : 'Start CTP') + '</button>' +
       '<div class="pin-hint">' + (n >= 2 ? 'Starting shows the CTP tab to everyone.' : 'Pick at least two players.') + '</div>' +
       (msg ? '<div class="esw-msg' + (err ? ' err' : '') + '" style="text-align:center;margin:0">' + e(msg) + '</div>' : '') + '</div>' +
-      (played ? ledger().replace('<h2>TONIGHT</h2>', '<h2>LAST CTP GAME</h2>') : st && st.ended ? '<div class="card pk-line"><b>Last CTP game</b><small>No holes played</small></div>' : '');
+      (played ? settle() + ledger().replace('<h2>TONIGHT</h2>', '<h2>LAST CTP GAME</h2>') : st && st.ended ? '<div class="card pk-line"><b>Last CTP game</b><small>No holes played</small></div>' : '');
   }
 
   // ---------- taps ----------
@@ -297,6 +328,7 @@
       return;
     }
     if (k === 'endyes') { confirmEnd = false; act({ op: 'end' }, 'CTP ended.'); return; }
+    if (k === 'paid' || k === 'unpaid') { var l = JSON.parse(v); act({ op: k, from: l[0], to: l[1], amt: l[2] }, k === 'paid' ? 'Marked paid.' : 'Not paid yet.'); return; }
     if (k === 'resolve') { act({ op: 'resolve' }); return; }
     if (k === 'chyes') { act({ op: 'answer', name: v, yes: true }, v + ' is challenging.'); return; }
     if (k === 'chno') { act({ op: 'answer', name: v, yes: false }, v + ' declined.'); return; }

@@ -8,6 +8,8 @@
 //   ties to the more recent win), then everyone with no wins in random order. The first hole is random.
 // - Players can be added or removed at any time; a player removed before hitting gets that hole's dollar back (Ty, Nov 28;
 //   was forfeited before), a player removed after hitting is locked in: keeps that shot and dollar, drops out next hole.
+// - Settle up (Ty, Jan 1, 2027): a man who leaves sees who he owes, or who owes him, and how much; ending the game shows it for everybody.
+//   A leaver's money stays in a pot nobody has won yet. See ctpSettle_ below.
 // State: Script Property CTP_STATE (JSON), with CTP_UNDO0..2 holding the last three states for Undo.
 // Each finished hole is also written to the "CTP Log" tab.
 // Wiring (Web.gs):
@@ -36,7 +38,7 @@ var CTP_KEY_ = 'CTP_STATE', CTP_UNDO_N_ = 3, CTP_HIST_ = 12, CTP_LOG_TAB_ = 'CTP
 
 function ctpNew_(players, now, rnd) {
   var st = { v: 2, on: true, id: String(now), started: now, rev: 0, n: 0, players: [], order: [], hole: null, pot: 0,
-    wins: {}, lastWin: {}, seq: 0, money: {}, out: [], last: null, hist: [], need: '', ch: null, potIn: {} };
+    wins: {}, lastWin: {}, seq: 0, money: {}, out: [], last: null, hist: [], need: '', ch: null, potIn: {}, owe: {}, held: {}, gone: [], paid: [] };
   players.forEach(function (p) { if (st.players.indexOf(p) < 0) { st.players.push(p); st.money[p] = 0; } });
   if (st.players.length < 2) throw new Error('Pick at least two players.');
   ctpStartHole_(st, ctpShuffle_(st.players.slice(), rnd), now);
@@ -51,7 +53,7 @@ function ctpShuffle_(a, rnd) {
 
 /** New hole with this order: everyone in it puts in $1. */
 function ctpStartHole_(st, order, now) {
-  st.out.forEach(function (p) { ctpDrop_(st, p); });
+  st.out.forEach(function (p) { ctpDrop_(st, p); ctpHold_(st, p); });
   st.out = [];
   order = order.filter(function (p) { return st.players.indexOf(p) >= 0; });
   st.players.forEach(function (p) { if (order.indexOf(p) < 0) order.push(p); });
@@ -73,6 +75,89 @@ function ctpDrop_(st, p) {
     delete st.ch.ans[p];
     if (st.ch.phase === 'shoot' && !st.ch.shots.some(function (s) { return s.p === p; })) st.ch.order = st.ch.order.filter(function (x) { return x !== p; });
   }
+}
+
+// ---------- settle up ----------
+// st.owe[a][b] = dollars a has lost to b in pots b won (since the game began). '*' = the pot itself: cash a leaver put in for a pot nobody had won.
+// st.held[p] = a leaver's dollars in the pot that's still open. st.gone = who has left, in order.
+// st.paid = [{ from, to, amt, by, t }], what has really changed hands. Undo keeps it: money that was handed over stays handed over.
+function ctpOwes_(st, a, b) { return (st.owe && st.owe[a] && st.owe[a][b]) || 0; }
+function ctpOwe_(st, a, b, amt) { if (!st.owe || a === b || !amt) return; if (!st.owe[a]) st.owe[a] = {}; st.owe[a][b] = (st.owe[a][b] || 0) + amt; }
+/** What a still has to give b (minus = b has to give a), payments counted. */
+function ctpNet_(st, a, b) {
+  var n = ctpOwes_(st, a, b) - ctpOwes_(st, b, a);
+  (st.paid || []).forEach(function (x) { if (x.from === a && x.to === b) n -= x.amt; else if (x.from === b && x.to === a) n += x.amt; });
+  return n;
+}
+/** He has left: what he has in the open pot stays there. */
+function ctpHold_(st, p) {
+  if (!st.owe) return;
+  if (st.gone.indexOf(p) < 0) st.gone.push(p);
+  if (st.potIn && st.potIn[p]) st.held[p] = st.potIn[p];
+}
+/** A pot is won: everybody who put money in owes it to the winner. A leaver who already paid the pot owes nothing more, the pot does. */
+function ctpBook_(st, w) {
+  if (!st.owe) return;
+  Object.keys(st.potIn || {}).forEach(function (p) {
+    var amt = st.potIn[p], h = st.held[p] || 0;
+    if (h && p !== w && -ctpNet_(st, p, '*') >= h) { ctpOwe_(st, p, '*', h); ctpOwe_(st, '*', w, h); }
+    else ctpOwe_(st, p, w, amt);
+  });
+  st.held = {};
+}
+/** Few payments that square these balances ({ name: dollars }, plus = gets money): equal amounts first, then biggest to biggest. */
+function ctpPayments_(bal) {
+  var out = [], list = function (s) { return Object.keys(bal).filter(function (p) { return bal[p] * s > 0; }).sort(function (a, b) { return (bal[b] - bal[a]) * s || (a < b ? -1 : 1); }); };
+  var pay = function (a, b, amt) { out.push({ from: a, to: b, amt: amt }); bal[a] += amt; bal[b] -= amt; };
+  list(-1).forEach(function (a) { var b = list(1).filter(function (x) { return bal[x] === -bal[a]; })[0]; if (b) pay(a, b, bal[b]); });
+  for (var i = 0; i < 99; i++) { var d = list(-1), c = list(1); if (!d.length || !c.length) break; pay(d[0], c[0], Math.min(-bal[d[0]], bal[c[0]])); }
+  return out;
+}
+/**
+ * Who pays whom: { left: [{ p, lines }], all: [lines] or null while the game runs }. A line = { from, to, amt, paid, by }.
+ * A man who left settles with each man he owes or is owed by, so he's done and nobody counts him again at the end.
+ * The men still there at the end settle in few payments.
+ */
+function ctpSettle_(st) {
+  var paid = st.paid || [], gone = (st.gone || []).filter(function (p) { return st.players.indexOf(p) < 0; }), names = Object.keys(st.money || {});
+  paid.forEach(function (x) { [x.from, x.to].forEach(function (p) { if (p !== '*' && names.indexOf(p) < 0) names.push(p); }); });
+  if (!st.owe) gone = [];   // a game from before this: only the balances are known
+  var had = function (test) { return paid.filter(test).map(function (x) { return { from: x.from, to: x.to, amt: x.amt, paid: true, by: x.by }; }); };
+  var left = gone.map(function (p) {
+    var L = had(function (x) { return x.from === p || x.to === p; });
+    names.concat('*').forEach(function (q) {
+      if (q === p) return;
+      var n = ctpNet_(st, p, q) + (q === '*' ? (st.held[p] || 0) : 0);
+      if (n) L.push({ from: n > 0 ? p : q, to: n > 0 ? q : p, amt: Math.abs(n), paid: false });
+    });
+    return { p: p, lines: L };
+  });
+  if (st.on) return { left: left, all: null };
+  var stay = names.filter(function (p) { return gone.indexOf(p) < 0; }), bal = {};
+  stay.forEach(function (p) { bal[p] = st.owe ? 0 : st.money[p]; stay.forEach(function (q) { if (p !== q) bal[p] += ctpOwes_(st, q, p) - ctpOwes_(st, p, q); }); });
+  var mine = paid.filter(function (x) { return stay.indexOf(x.from) >= 0 && stay.indexOf(x.to) >= 0; }), copy = JSON.parse(JSON.stringify(bal)), all = ctpPayments_(copy);
+  // the payments fit the plan: tick them off. Something else was paid (an earlier leaver who came back): work out what's left after it
+  var fits = mine.every(function (x) { var l = all.filter(function (y) { return !y.paid && y.from === x.from && y.to === x.to && y.amt === x.amt; })[0]; if (l) { l.paid = true; l.by = x.by; } return !!l; });
+  if (!fits) { mine.forEach(function (x) { bal[x.from] += x.amt; bal[x.to] -= x.amt; }); all = had(function (x) { return mine.indexOf(x) >= 0; }).concat(ctpPayments_(bal)); }
+  all.forEach(function (x) { x.paid = !!x.paid; });
+  stay.forEach(function (p) {
+    all = all.concat(had(function (x) { return (x.from === p && x.to === '*') || (x.from === '*' && x.to === p); }));
+    var n = ctpNet_(st, '*', p); if (n) all.push({ from: n > 0 ? '*' : p, to: n > 0 ? p : '*', amt: Math.abs(n), paid: false });
+  });
+  return { left: left, all: all };
+}
+/** Mark one line paid, or take the mark back. Ty, or one of the two men on the line. Works after the game has ended too. */
+function ctpMark_(st, b, isAdmin, now, who) {
+  var from = String(b.from || ''), to = String(b.to || ''), amt = Number(b.amt), s, same = function (x) { return x.from === from && x.to === to && x.amt === amt; };
+  if (!isAdmin && (!who || (who !== from && who !== to))) throw new Error('Only Ty or one of the two can mark this.');
+  if (!st.paid) st.paid = [];
+  if (b.op === 'unpaid') {
+    var at = st.paid.map(same).lastIndexOf(true); if (at < 0) throw new Error('That one isn\'t marked paid.');
+    st.paid.splice(at, 1); return;
+  }
+  s = ctpSettle_(st);
+  if (!s.left.reduce(function (a, x) { return a.concat(x.lines); }, s.all || []).some(function (x) { return same(x) && !x.paid; })) throw new Error('That payment has changed. Look again.');
+  st.paid.push({ from: from, to: to, amt: amt, by: who || 'Ty', t: now });
 }
 
 /** Order after a win: winner, then others with wins (most first, ties to the latest win), then the rest at random. */
@@ -141,6 +226,7 @@ function ctpPush_(st, res, now) {   // tie: one tie, all tie. Pot rolls over, sa
 function ctpWin_(st, res, w, ft, now, rnd) {
   res.r = 'win'; res.w = w; res.ft = ft; res.pot = st.pot;
   st.money[w] = (st.money[w] || 0) + st.pot;
+  ctpBook_(st, w);
   st.pot = 0; st.potIn = {};
   st.seq++; st.wins[w] = (st.wins[w] || 0) + 1; st.lastWin[w] = st.seq;
   ctpFinish_(st, res, ctpOrderAfterWin_(st, w, rnd), now);
@@ -255,6 +341,7 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
     if (st && st.on) throw new Error('CTP is already running. End it first.');
     return { st: ctpNew_([].concat(b.players || []).map(String), now, rnd), res: null };
   }
+  if (st && (op === 'paid' || op === 'unpaid')) { ctpMark_(st, b, isAdmin, now, who); return { st: st, res: null, keep: true }; }
   if (!st || !st.on) throw new Error('CTP isn\'t running.');
   if (st.ch === undefined) st.ch = null;
   var name = b.name == null ? '' : String(b.name);
@@ -333,6 +420,7 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
       if (inGame(name)) { st.out = st.out.filter(function (x) { return x !== name; }); }
       else {
         st.players.push(name);
+        if (st.owe) { st.gone = st.gone.filter(function (x) { return x !== name; }); delete st.held[name]; }   // back in: his money in the open pot is his own again
         if (st.money[name] == null) st.money[name] = 0;
         st.order.push(name);
         st.hole.ante.push(name);
@@ -352,6 +440,7 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
           if (st.potIn && st.potIn[name]) { st.potIn[name] -= 1; if (!st.potIn[name]) delete st.potIn[name]; }
           if (st.money[name] === 0 && !st.wins[name]) delete st.money[name];
         }
+        if (st.money[name] != null) ctpHold_(st, name);
       }
     } else if (op === 'order') {
       var want = [].concat(b.order || []).map(String);
@@ -371,7 +460,7 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
         Object.keys(back).forEach(function (p) { st.money[p] = (st.money[p] || 0) + back[p]; st.pot -= back[p]; });
         if (st.pot < 0) st.pot = 0;
       }
-      st.refund = back; st.potIn = {};
+      st.refund = back; st.potIn = {}; if (st.owe) st.held = {};
       st.on = false; st.ended = now; st.ch = null;
       return { st: st, res: null };
     } else throw new Error('Unknown CTP action.');
@@ -387,6 +476,7 @@ function ctpViewOf_(st) {
   var v = JSON.parse(JSON.stringify(st));
   if (v.ch === undefined) v.ch = null;
   v.up = ctpUp_(st);
+  v.settle = ctpSettle_(st); delete v.owe; delete v.held; delete v.paid;
   v.leader = ctpLeader_(st);
   var a = ctpActive_(st);
   v.phase = a.kind;
@@ -418,7 +508,7 @@ function ctpLoad_() {
 }
 
 function ctpView_() { return ctpViewOf_(ctpLoad_()); }
-function ctpBrief_() { var st = ctpLoad_(); return { on: !!(st && st.on), rev: st ? st.rev : 0 }; }
+function ctpBrief_() { var st = ctpLoad_(); return { on: !!(st && st.on), rev: st ? st.rev : 0, ended: (st && st.ended) || 0 }; }
 
 function apiCtp_(b) {
   try { return apiCtp0_(b); } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
@@ -428,7 +518,7 @@ function apiCtp0_(b) {
   var user = apiUser_(b.token), isAdmin = !!(user && user.admin);
   var isAgent = String(b.key || '') === AGENT_KEY_;
   if (b.op === 'state') return { ok: true, ctp: ctpView_() };
-  var isPlayer = !!(user && (b.op === 'answer' || b.op === 'leadopt'));
+  var isPlayer = !!(user && ['answer', 'leadopt', 'paid', 'unpaid'].indexOf(b.op) >= 0);
   if (!isAdmin && !isAgent && !isPlayer) return { ok: false, code: user ? 'denied' : 'auth', error: user ? 'Only Ty can run CTP.' : 'Please sign in again.' };
   if (isAgent && !isAdmin && ['shot', 'reveal', 'peek'].indexOf(b.op) < 0) return { ok: false, error: 'The watcher can only report shots and reveal buy-ins.' };
   if (b.op === 'peek') {   // the watcher needs the real buy-ins for the host's reveal, before the app shows them
@@ -452,6 +542,7 @@ function apiCtp0_(b) {
       props.deleteProperty('CTP_UNDO' + (CTP_UNDO_N_ - 1));
       var back = JSON.parse(prev);
       back.rev = (st ? st.rev : 0) + 1;
+      if (back.owe && st && st.id === back.id) back.paid = st.paid || [];   // money that changed hands isn't undone
       props.setProperty(CTP_KEY_, JSON.stringify(back));
       if (!!(st && st.on) !== !!back.on) boardBust_();
       return { ok: true, ctp: ctpViewOf_(back), undone: true };
@@ -461,6 +552,7 @@ function apiCtp0_(b) {
     out.st.rev = (st ? st.rev : 0) + 1;
     var s = JSON.stringify(out.st);
     if (s.length > 8500) { out.st.hist = out.st.hist.slice(-4); s = JSON.stringify(out.st); }
+    if (out.keep) { props.setProperty(CTP_KEY_, s); return { ok: true, ctp: ctpViewOf_(out.st) }; }   // a paid mark: nothing for Undo
     for (var k = CTP_UNDO_N_ - 1; k > 0; k--) {
       var pv = props.getProperty('CTP_UNDO' + (k - 1));
       if (pv) props.setProperty('CTP_UNDO' + k, pv);

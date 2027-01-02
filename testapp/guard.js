@@ -43,13 +43,14 @@
     // Dec 23: a made-up casual night on this phone (madeup.js) comes before the practice night.
     if (window.MadeUp && MadeUp.on()) return getBase().then(function (b) {
       var d = JSON.parse(JSON.stringify(b)); delete d._h; delete d.same; delete d._stale; delete d._gen; delete d.posted; if (d.entry) d.entry.on = {};
-      mark(); return reply({ ok: true, data: MadeUp.board(d) });
+      mark(); d = MadeUp.board(d); d.ctp = pinBrief(); return reply({ ok: true, data: d });
     });
     return Promise.all([getBase(), getView()]).then(function (a) {
       var d = JSON.parse(JSON.stringify(a[0])), v = a[1];
       delete d._h; delete d.same; delete d._stale; delete d._gen; delete d.posted;
       if (v && v.on) { Object.keys(v.data).forEach(function (k) { d[k] = v.data[k]; }); viewKey = JSON.stringify(v); }
       else viewKey = '';
+      d.ctp = pinBrief();
       if (d.entry) d.entry.on = {};   // nobody enters scores here
       return reply({ ok: true, data: d });
     });
@@ -81,6 +82,26 @@
     if (op === 'unlock') { delete P.who[b.name]; keep(); }
     if (op === 'unlock' || op === 'locks') return { ok: true, long: !!P.pin[ty], locks: Object.keys(P.who).filter(left).map(function (n) { var s = left(n); return { name: n, mins: s < 0 ? null : s }; }) };
     return null;
+  }
+
+  // ---- Jan 1, 2027: a closest to the pin game on this phone, with the sheet script's own rules (apps-script/ctp.gs, in made-rules.js). Nothing leaves the phone ----
+  function pinGame() { try { return JSON.parse(ls('roostTestCtp') || 'null'); } catch (x) { return null; } }
+  function pinView() { var g = pinGame(); return g ? ctpViewOf_(g.st) : { on: false, rev: 0 }; }
+  function pinBrief() { var g = pinGame(); return g ? { on: g.st.on, rev: g.st.rev, ended: g.st.ended || 0 } : { on: false, rev: 0, ended: 0 }; }
+  function pinPost(b) {
+    var g = pinGame() || { st: null, undo: [] }, me = {}, raw = JSON.stringify(g.st), rev = ((g.st || {}).rev || 0) + 1, out; try { me = JSON.parse(ls('roostAuth') || '{}') || {}; } catch (x) {}
+    try {
+      if (b.op === 'undo') { if (!g.undo.length) throw new Error('Nothing to undo.'); var was = g.st; g.st = JSON.parse(g.undo.shift()); g.st.paid = was.paid || []; }
+      else { out = ctpApply_(g.st, b, !!me.admin, Date.now(), Math.random, me.name || ''); if (b.op === 'start') g.undo = []; else if (!out.keep) g.undo = [out.pre || raw].concat(g.undo).slice(0, 3); g.st = out.st; }
+    } catch (x) { return { ok: false, error: x.message }; }
+    g.st.rev = rev; ls('roostTestCtp', JSON.stringify(g)); mark(); return { ok: true, ctp: ctpViewOf_(g.st) };
+  }
+  function pinHole() {   // everybody hits, nobody challenges, the leader takes the pot
+    for (var i = 0, n = pinGame().st.n; i < 40; i++) {
+      var s = pinGame().st, ch = s.ch; if (!s.on || s.n !== n) return;
+      if (ch && ch.phase === 'offer') pinPost({ op: 'answer', all: true }); else if (ch && ch.phase === 'lead') pinPost({ op: 'leadopt', amount: 0 });
+      else pinPost({ op: 'shot', green: Math.random() < .5, ft: 3 + Math.floor(Math.random() * 400) / 12 });
+    }
   }
 
   // ---- Admin pages: answers made up on this phone, forgotten on reload ----
@@ -138,7 +159,7 @@
         if (api === 'data') return url.searchParams.get('rebuild') ? Promise.resolve(reply({ ok: true })) : board();
         if (api === 'garbage' && plain && window.MadeUp && MadeUp.on()) return Promise.resolve(reply({ ok: true, garbage: { on: false, rev: 1 } }));
         if (api === 'garbage' && plain) return getView().then(function (v) { return v && v.on ? reply({ ok: true, garbage: v.garbage }) : real(input, init); });
-        if (api === 'ctp' && plain) return Promise.resolve(reply({ ok: true, ctp: { on: false, rev: 0 } }));
+        if (api === 'ctp' && plain) return Promise.resolve(reply({ ok: true, ctp: pinView() }));
         if (READS[api]) return real(input, init);
       }
       if (url.href.indexOf(SUPA + 'rest/v1/app_config?key=eq.hio_fund&') === 0) return real(input, init);
@@ -148,6 +169,7 @@
       });
     }
     if (method === 'POST' && url.href.indexOf(SUPA + 'functions/v1/') === 0) { var sm = sample(url.pathname.replace('/functions/v1/', ''), init || {}); if (sm) return Promise.resolve(reply(sm)); }
+    if (method === 'POST' && url.origin + url.pathname === LEAGUE) { var cb = {}; try { cb = JSON.parse(init.body) || {}; } catch (x) {} if (cb.action === 'ctp') return Promise.resolve(reply(pinPost(cb))); }
     if (method === 'POST' && url.origin + url.pathname === LEAGUE && window.MadeUp && MadeUp.on()) {
       var mb = null; try { mb = MadeUp.post(JSON.parse(init.body) || {}); } catch (x) { console.error(x); }
       if (mb) return Promise.resolve(reply(mb));
@@ -178,6 +200,7 @@
     var M = window.MadeUp && MadeUp.state(), bt = document.getElementById('testbtns');
     var bh = !M ? '<button type="button" data-mu="start">Try a casual night</button><button type="button" data-mu="pinon">Try PINs</button>' : (!M.set ? '<button type="button" data-mu="setup">Set it up</button>' : M.thru < M.holes ? '<button type="button" data-mu="play">Play a hole</button><button type="button" data-mu="all">Finish</button>' : '') + (M.thru ? '<button type="button" data-mu="fresh">New scores</button>' : '') + '<button type="button" data-mu="stop">Quit</button>';
     if (bt && pins()) { bh = '<button type="button" data-mu="pinoff">Stop PINs</button>'; if (bt.innerHTML !== bh) bt.innerHTML = bh; el.className = 'tb-on'; el.children[1].textContent = 'PIN practice. Everybody\'s PIN is 1234. Lock minutes run as seconds.'; return; }
+    var pg = pinGame(); if (pg) bh = (pg.st.on ? '<button type="button" data-mu="pinhole">Play a CTP hole</button>' : '') + '<button type="button" data-mu="pinquit">Quit CTP</button>';
     if (bt && bt.innerHTML !== bh) bt.innerHTML = bh;   // only when it changed, so a tap is never lost
     if (M) { el.className = 'tb-on'; el.children[1].textContent = 'Made-up night, ' + (!M.set ? 'not set up' : !M.thru ? 'on the first tee' : M.thru < M.holes ? 'thru ' + M.thru : 'finished'); return; }
     el.className = 'tb-' + state;
@@ -188,6 +211,8 @@
     document.body.insertBefore(el, document.body.firstChild); mark();
     el.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-mu]'), k = b && b.getAttribute('data-mu'), M = window.MadeUp; if (!k) return;
+      if (k === 'pinhole') { pinHole(); mark(); if (typeof window.load === 'function') window.load(); if (window.ctpShown) ctpShown(ls('tab')); return; }
+      if (k === 'pinquit') { ls('roostTestCtp', null); location.reload(); return; }
       if (k === 'pinon') { ls('roostTestPins', JSON.stringify({ who: {}, pin: {} })); mark(); RL.signIn(); return; }
       if (k === 'pinoff') { ls('roostTestPins', null); mark(); return; }
       if (k === 'setup' && window.RL && RL.user && (RL.user() || {}).admin) { showTab('adminsetup'); return; }
