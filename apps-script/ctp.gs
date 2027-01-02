@@ -40,13 +40,18 @@ var CTP_KEY_ = 'CTP_STATE', CTP_UNDO_N_ = 3, CTP_HIST_ = 12, CTP_LOG_TAB_ = 'CTP
 
 function ctpNew_(players, now, rnd, plan) {
   var st = { v: 2, on: true, id: String(now), started: now, rev: 0, n: 0, players: [], order: [], hole: null, pot: 0,
-    wins: {}, lastWin: {}, seq: 0, money: {}, out: [], last: null, hist: [], need: '', ch: null, potIn: {}, owe: {}, held: {}, gone: [], paid: [] };
+    wins: {}, lastWin: {}, seq: 0, money: {}, out: [], last: null, hist: [], need: '', ch: null, potIn: {}, owe: {}, held: {}, gone: [], paid: [], k: 1, turn: 1 };
   players.forEach(function (p) { if (st.players.indexOf(p) < 0) { st.players.push(p); st.money[p] = 0; } });
   if (st.players.length < 2) throw new Error('Pick at least two players.');
   ctpStartHole_(st, ctpShuffle_(st.players.slice(), rnd), now);
   ctpPlan_(st, plan);
   return st;
 }
+
+// ---------- holes and turns (Ty, Jan 2, 2027: "an important distinction", a hole nobody wins is played again) ----------
+// st.n counts every time around (the sheet's log, the sim and the booth go by it). What people see is the hole and the turn on it:
+// the course's own hole number, or without a course st.k = holes won + 1; st.turn = 1, and one more each time nobody takes the money.
+function ctpHoleNo_(st) { return st.plan ? st.at : st.k || st.n; }
 
 // ---------- the course and its next hole ----------
 // st.plan = { c: course, t: tees, h: [[hole, yards], ...] } or absent (no course picked: everything works as before). st.at = the course's hole being played.
@@ -55,7 +60,7 @@ function ctpNew_(players, now, rnd, plan) {
 var CTP_PICK_MS_ = 30000;
 function ctpPlan_(st, plan) {
   var h = ((plan && plan.h) || []).map(function (x) { return [Number(x[0]), Number(x[1]) || 0]; }).filter(function (x, i, a) { return x[0] >= 1 && x[0] <= 18 && x[0] % 1 === 0 && a.map(function (y) { return y[0]; }).indexOf(x[0]) === i; });
-  delete st.pick; st.done = []; st.won = {};
+  delete st.pick; st.done = []; st.won = {}; if (st.turn && h.length) st.turn = 1;
   if (!h.length) { delete st.plan; delete st.at; return; }
   st.plan = { c: String(plan.c || '').slice(0, 80), t: String(plan.t || '').slice(0, 20), h: h };
   st.at = h[0][0];
@@ -272,8 +277,9 @@ function ctpFinish_(st, res, next, now) {
   if (res.pot == null) res.pot = st.pot;
   if (st.ch && st.ch.hist.length) res.ch = st.ch.hist;
   st.need = '';
+  if (st.turn) { res.hn = ctpHoleNo_(st); res.turn = st.turn; if (res.r === 'win') { st.k++; st.turn = 1; } else st.turn++; }
   st.last = res;
-  st.hist.push({ n: res.n, r: res.r, w: res.w || '', ft: res.ft == null ? null : res.ft, pot: res.pot, tied: res.tied || [], chal: res.ch ? res.ch.length : 0 });
+  st.hist.push({ n: res.n, hn: res.hn || res.n, turn: res.turn || 1, r: res.r, w: res.w || '', ft: res.ft == null ? null : res.ft, pot: res.pot, tied: res.tied || [], chal: res.ch ? res.ch.length : 0 });
   if (st.hist.length > CTP_HIST_) st.hist = st.hist.slice(-CTP_HIST_);
   ctpStartHole_(st, next, now);
 }
@@ -517,6 +523,7 @@ function ctpViewOf_(st) {
   if (v.ch === undefined) v.ch = null;
   v.up = ctpUp_(st);
   v.settle = ctpSettle_(st); delete v.owe; delete v.held; delete v.paid;
+  v.hn = ctpHoleNo_(st); if (!v.turn) v.turn = 1;
   if (v.plan) v.left = ctpLeft_(st);
   if (v.pick) v.pick.ms = v.pick.by ? 0 : Math.max(0, v.pick.until - Date.now());   // time left, so nobody's clock has to be right
   v.leader = ctpLeader_(st);

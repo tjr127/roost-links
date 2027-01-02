@@ -25,7 +25,7 @@
   window.ctpOn = function () { return on() || after(); };
   function players() { var en = window.data && window.data.entry; return (en && en.players) || []; }
   function tonight() { var all = players().map(function (p) { return p.name; }); return ((window.data && window.data.cards) || []).map(function (c) { return c.name; }).filter(function (nm) { return all.indexOf(nm) >= 0; }); }
-  window.ctpInfo = function () { return on() ? { on: true, hole: st ? st.n : null, pot: st ? st.pot : null } : { on: false }; };
+  window.ctpInfo = function () { return on() ? { on: true, hole: st ? hn(st) : null, pot: st ? st.pot : null } : { on: false }; };
   function money(v) { v = Number(v) || 0; return (v < 0 ? '−$' : v > 0 ? '+$' : '$') + Math.abs(v); }
   function ft(x) { if (x == null) return ''; var i = Math.round(Number(x) * 12), f = Math.floor(i / 12); return f ? f + '′' + (i % 12) + '″' : (i % 12) + '″'; }   // under a foot: inches only
   function liveShots() { return st && st.ch ? (st.ch.phase === 'offer' ? [] : st.ch.shots) : (st && st.hole ? st.hole.shots : []); }
@@ -111,14 +111,17 @@
     drawAdmin();
   }
 
+  function hn(x) { return x.hn || x.n; }   // the real hole; n also counts the times a hole is played again
   function resultLine(r) {
     if (!r) return '';
     var chal = r.chal || (r.ch ? r.ch.length : 0), cx = chal ? ' after ' + chal + ' challenge' + (chal > 1 ? 's' : '') : '';
-    if (r.r === 'win') return '<b>' + e(r.w) + '</b> won hole ' + r.n + (r.ft != null ? ' at ' + ft(r.ft) : '') + cx + ' and takes <b>$' + r.pot + '</b>';
-    if (r.r === 'tie') return 'Hole ' + r.n + ': <b>' + e((r.tied || []).join(' & ')) + '</b> tied at ' + ft(r.ft) + cx + '. One tie, all tie: pot carries ($' + r.pot + ')';
-    return 'Hole ' + r.n + ': <b>no qualy</b>. Nobody on the green, pot carries ($' + r.pot + ')';
+    if (r.r === 'win') return '<b>' + e(r.w) + '</b> won hole ' + hn(r) + (r.turn > 1 ? ' on turn ' + r.turn : '') + (r.ft != null ? ' at ' + ft(r.ft) : '') + cx + ' and takes <b>$' + r.pot + '</b>';
+    if (r.r === 'tie') return 'Hole ' + hn(r) + turnDone(r) + ': <b>' + e((r.tied || []).join(' & ')) + '</b> tied at ' + ft(r.ft) + cx + '. One tie, all tie: pot carries ($' + r.pot + ')';
+    return 'Hole ' + hn(r) + turnDone(r) + ': <b>no qualy</b>. Nobody on the green, pot carries ($' + r.pot + ')';
   }
 
+  function turnDone(x) { return x.turn ? ', turn ' + x.turn : ''; }
+  function turnOf(x) { return x.turn > 1 ? ', turn ' + x.turn : ''; }
   function statusOf(p) {
     var s = shotOf(p), lead = st.leader;
     if (!s) return p === st.up ? '<span class="ctp-st up">Up</span>' : '<span class="ctp-st wait">–</span>';
@@ -209,7 +212,7 @@
     }
     var A = admin(), h = st.hole || { n: st.n, shots: [] };
     var up = st.up, first = st.order[0], picks = st.last && st.last.r === 'win' && st.last.w === first && !h.shots.length;
-    var html = (picking() ? pickHtml() : '') + '<div class="card ctp-card ctp-head"><div class="ctp-row1"><span class="ctp-hole">Hole ' + h.n + '</span><span class="ctp-pot">Pot $' + st.pot + '</span></div>';
+    var html = (picking() ? pickHtml() : '') + '<div class="card ctp-card ctp-head"><div class="ctp-row1"><span class="ctp-hole">Hole ' + hn(st) + turnOf(st) + '</span><span class="ctp-pot">Pot $' + st.pot + '</span></div>';
     var ch = st.ch;
     if (ch && ch.phase === 'lead') {
       html += '<div class="ctp-up chal"><small>No challengers</small>' + e(ch.leader) + '\'s call</div>' +
@@ -241,7 +244,7 @@
     if (ch) html += challengeCard(A, ch);
     html += settle();
     // Order and shots
-    html += '<h2>' + (ch ? 'HOLE ' + h.n + ' SHOTS' : 'ORDER') + '</h2><div class="card ctp-card">';
+    html += '<h2>' + (ch ? 'HOLE ' + hn(st) + ' SHOTS' : 'ORDER') + '</h2><div class="card ctp-card">';
     st.order.forEach(function (p, i) {
       var s = ch ? holeShotOf(p) : shotOf(p), leaving = (st.out || []).indexOf(p) >= 0, tap = A && !ch;
       html += '<div class="ctp-p' + (p === up && !ch ? ' isup' : '') + (tap ? ' tap' : '') + '"' + (tap ? ' data-ctp="open" data-v="' + e(p) + '"' : '') + '>' +
@@ -291,7 +294,7 @@
       names.map(function (p) {
         var m = st.money[p], gone = st.players.indexOf(p) < 0;
         return '<tr' + (gone ? ' class="gone"' : '') + '><td>' + e(p) + (gone ? ' <i>left</i>' : '') + '</td><td class="n">' + (st.wins[p] || 0) + '</td><td class="n ' + (m > 0 ? 'up' : m < 0 ? 'dn' : '') + '">' + money(m) + '</td></tr>';
-      }).join('') + '</table><div class="paykey">$1 a hole each. Money = winnings minus dollars put in' + (st.pot ? ', with $' + st.pot + ' in the pot now' : '') + '.' +
+      }).join('') + '</table><div class="paykey">$1 each, every turn. Money = winnings minus dollars put in' + (st.pot ? ', with $' + st.pot + ' in the pot now' : '') + '.' +
       (st.ended && st.refund && Object.keys(st.refund).length ? ' Ended with $' + Object.keys(st.refund).reduce(function (t, p) { return t + st.refund[p]; }, 0) + ' nobody had won yet: handed back to the players who put it in.' : '') + '</div></div>';
   }
 
@@ -307,7 +310,7 @@
     if (window.p3Open && p3Open()) return;   // Find a course is open (par3.js)
     var course = window.p3Card ? p3Card() : '';
     if (on()) {
-      box.innerHTML = '<div class="card esw"><div class="esw-top"><b>CTP is running</b><div class="esw-sub">Hole ' + (st ? st.n : '') + (st ? ', pot $' + st.pot : '') + '. Run it from the CTP tab: enter or fix shots, add or remove players, undo, end.</div></div>' +
+      box.innerHTML = '<div class="card esw"><div class="esw-top"><b>CTP is running</b><div class="esw-sub">Hole ' + (st ? hn(st) + turnOf(st) : '') + (st ? ', pot $' + st.pot : '') + '. Run it from the CTP tab: enter or fix shots, add or remove players, undo, end.</div></div>' +
         '<button type="button" class="en-save ctp-go" data-gotab="ctp">Open CTP on Nightly</button></div>' + course;
       return;
     }
@@ -317,7 +320,7 @@
     var pk = pick || {}, tn = tonight();
     var n = pl.filter(function (p) { return pk[p.name]; }).length;
     var played = st && st.ended && st.money && ((st.hist || []).length || Object.keys(st.money).some(function (k) { return st.money[k] || (st.wins && st.wins[k]); }));
-    box.innerHTML = '<div class="card esw msg"><div class="esw-top"><div class="esw-sub">$1 a hole each; closest on the green takes the pot. The first hole\'s order is random.</div></div></div>' + course + '<h2>Who\'s playing</h2><div class="card esw msg">' +
+    box.innerHTML = '<div class="card esw msg"><div class="esw-top"><div class="esw-sub">$1 each, every turn; closest on the green takes the pot. Nobody wins it: same hole, next turn. The first hole\'s order is random.</div></div></div>' + course + '<h2>Who\'s playing</h2><div class="card esw msg">' +
       (pl.length && window.pkHtml ? pkHtml({
         shortcuts: [tn.length ? ['Tonight\'s ' + tn.length, 'data-ctp="picktonight"'] : null, ['All', 'data-ctp="pickall"'], ['None', 'data-ctp="picknone"']],
         items: pl.map(function (p) { return { name: p.name, tag: p.guest ? 'guest' : '' }; }),
