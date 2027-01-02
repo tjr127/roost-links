@@ -73,13 +73,14 @@
       '<div class="ctp-up">' + (mine ? 'Your pick' : e(p.w) + '\'s pick') + '</div><div class="ctp-sub">' + (mine ? 'Anybody can tap it for you.' : 'You can tap it for ' + e(p.w) + '.') + (again ? '' : ' No pick: hole ' + st.at + ', ' + yds(st.at) + ' yards.') + '</div>' +
       '<div class="ctp-nh">' + st.left.map(function (h) { return '<button type="button" class="' + (nhSel === h ? 'on' : '') + '" aria-pressed="' + (nhSel === h) + '" data-ctp="nh" data-v="' + h + '"><small>Hole ' + h + '</small>' + yds(h) + ' yds</button>'; }).join('') + '</div>' +
       '<button type="button" class="en-save ctp-go" data-ctp="nhgo"' + (nhSel && !busy ? '' : ' disabled') + '>' + (nhSel ? 'Go to hole ' + nhSel : 'Tap a hole') + '</button>' +
+      '<button type="button" class="ctp-b ctp-keep" data-ctp="nhrnd"' + (busy ? ' disabled' : '') + '>Random hole</button>' +
       (again ? '<button type="button" class="ctp-b ctp-keep" data-ctp="nhkeep">Keep hole ' + st.at + '</button>' : '') + (msg ? '<div class="esw-msg' + (err ? ' err' : '') + '" role="status">' + e(msg) + '</div>' : '') +
       (admin() && window.p3Find ? '<button type="button" class="ctp-b ctp-keep" data-ctp="newcourse">Change course</button>' : '') + '</div>';
   }
   function simLine() {   // what the sim is on
     if (!st.plan) return '';
     var p = st.pick && !st.hole.shots.length ? st.pick : null;
-    return '<div class="ctp-sub">On the sim: hole ' + st.at + ', ' + yds(st.at) + ' yards' + (p ? '. ' + (p.by ? (p.by === p.w ? e(p.by) + ' picked it.' : e(p.by) + ' tapped it for ' + e(p.w) + '.') : 'Nobody picked, so it\'s the next one in order.') : '') + '</div>' +
+    return '<div class="ctp-sub">On the sim: hole ' + st.at + ', ' + yds(st.at) + ' yards' + (p ? '. ' + (p.by ? (p.rnd ? 'Random, ' + e(p.by) + ' tapped it.' : p.by === p.w ? e(p.by) + ' picked it.' : e(p.by) + ' tapped it for ' + e(p.w) + '.') : 'Nobody picked, so it\'s the next one in order.') : '') + '</div>' +
       (p && me() ? '<button type="button" class="ctp-b ctp-keep" data-ctp="nhagain">Pick a different hole</button>' : '');
   }
   setInterval(function () {
@@ -359,6 +360,7 @@
     if (k === 'nhagain') { again = true; nhSel = null; msg = ''; draw(); return; }
     if (k === 'newcourse') { if (window.showTab) showTab('adminctp'); if (window.p3Find) p3Find(); return; }
     if (k === 'nhkeep') { again = false; nhSel = null; msg = ''; draw(); return; }
+    if (k === 'nhrnd') { var ch3 = again; again = false; act({ op: 'pick', random: true, change: ch3 }); return; }
     if (k === 'nhgo') { var ch2 = again, h2 = nhSel; again = false; act({ op: 'pick', hole: h2, change: ch2 }); return; }
     if (k === 'start') {
       var names = players().map(function (p) { return p.name; }).filter(function (n) { return pick && pick[n]; });

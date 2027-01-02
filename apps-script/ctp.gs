@@ -50,12 +50,12 @@ function ctpNew_(players, now, rnd, plan) {
 
 // ---------- the course and its next hole ----------
 // st.plan = { c: course, t: tees, h: [[hole, yards], ...] } or absent (no course picked: everything works as before). st.at = the course's hole being played.
-// st.done = holes of the course somebody has won. st.pick = { until, w (winner), from (hole just won), by (who tapped, '' = nobody yet) }, gone at the first shot.
+// st.done = holes of the course somebody has won, st.won = { hole: who }. st.pick = { until, w (winner), from (hole just won), by (who tapped, '' = nobody yet), rnd (the random button) }, gone at the first shot.
 // While nobody has picked, st.at already holds the next hole in order, so running out of time needs no change.
 var CTP_PICK_MS_ = 30000;
 function ctpPlan_(st, plan) {
   var h = ((plan && plan.h) || []).map(function (x) { return [Number(x[0]), Number(x[1]) || 0]; }).filter(function (x, i, a) { return x[0] >= 1 && x[0] <= 18 && x[0] % 1 === 0 && a.map(function (y) { return y[0]; }).indexOf(x[0]) === i; });
-  delete st.pick; st.done = [];
+  delete st.pick; st.done = []; st.won = {};
   if (!h.length) { delete st.plan; delete st.at; return; }
   st.plan = { c: String(plan.c || '').slice(0, 80), t: String(plan.t || '').slice(0, 20), h: h };
   st.at = h[0][0];
@@ -66,17 +66,19 @@ function ctpNext_(st, w, now) {
   if (!st.plan) return;
   var from = st.at, all = st.plan.h.map(function (x) { return x[0]; }), left;
   if (st.done.indexOf(from) < 0) st.done.push(from);
+  (st.won = st.won || {})[from] = w;
   left = ctpLeft_(st);
-  if (!left.length) { st.done = []; left = all; }   // all played: every hole is back
+  if (!left.length) { st.done = []; st.won = {}; left = all; }   // all played: every hole is back
   for (var i = 1; i <= all.length; i++) { var n = all[(all.indexOf(from) + i) % all.length]; if (left.indexOf(n) >= 0) { st.at = n; break; } }
   if (left.length > 1) st.pick = { until: now + CTP_PICK_MS_, w: w, from: from, by: '' }; else delete st.pick;
 }
-function ctpPick_(st, b, now, who) {
-  var h = Number(b.hole), p = st.pick;
+function ctpPick_(st, b, now, rnd, who) {
+  var h = Number(b.hole), p = st.pick, a;
   if (!p || (st.hole && st.hole.shots.length)) throw new Error('Somebody has hit already, so this hole stays.');
-  if (ctpLeft_(st).indexOf(h) < 0) throw new Error('That hole isn\'t one of the holes left.');
+  if (b.random) { a = ctpLeft_(st).filter(function (n) { return !p.by || n !== st.at; }); if (p.by && !b.change) h = 0; else h = a[Math.floor(rnd() * a.length)]; }   // Ty, Jan 2: a random one of the holes left
+  if (!(b.random && !h) && ctpLeft_(st).indexOf(h) < 0) throw new Error('That hole isn\'t one of the holes left.');
   if (p.by && !b.change) { if (h === st.at) return; throw new Error(p.by + ' was first and picked hole ' + st.at + '.'); }
-  st.at = h; p.by = who || 'Ty';
+  st.at = h; p.by = who || 'Ty'; if (b.random) p.rnd = true; else delete p.rnd;
 }
 
 function ctpShuffle_(a, rnd) {
@@ -379,7 +381,7 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
   if (st && (op === 'paid' || op === 'unpaid')) { ctpMark_(st, b, isAdmin, now, who); return { st: st, res: null, keep: true }; }
   if (!st || !st.on) throw new Error('CTP isn\'t running.');
   if (st.ch === undefined) st.ch = null;
-  if (op === 'pick') { ctpPick_(st, b, now, who); return { st: st, res: null, keep: true }; }
+  if (op === 'pick') { ctpPick_(st, b, now, rnd, who); return { st: st, res: null, keep: true }; }
   if (op === 'plan') { if (!isAdmin) throw new Error('Only Ty can change the course.'); if (b.plan && ((st.hole && st.hole.shots.length) || st.ch)) throw new Error('Finish this hole first, then change the course.'); ctpPlan_(st, b.plan); return { st: st, res: null, keep: true }; }
   var name = b.name == null ? '' : String(b.name);
   if (op === 'answer') {
