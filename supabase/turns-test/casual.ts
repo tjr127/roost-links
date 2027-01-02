@@ -14,7 +14,10 @@
 //   Dec 30: skins: $ a man (own ball only), skinLeft: "split" | "back" = leftover skins to the skin winners, or money back. The app works them out (bets.js).
 //   Jan 1, 2027: wolf: $ a man (own ball, 3 to 5 men), wolfOrder: ["Clint","KOB",...] = who's the wolf on 1, 2, 3 (without it: tee order). fun: { wolf: 1 } for $0. The robots pick by themselves, see wolf.ts; wolfAlone: 0.5 = how often they go alone (0.2 without it).
 //   tees: { Donnie: "Medium" } = what the cards say; hcp: "gross" = no strokes tonight.
-import { COURSE_IDX as IDX, COURSE_PAR as PAR, COURSE_TEES as TEES, type Man } from "./league.ts";
+import { COURSE_IDX, COURSE_PAR, COURSE_TEES, type Man } from "./league.ts";
+// Jan 1, 2027: plan.course = { name, par: [18], idx: [18], tees: [[tee, color, [18 yards]], ...] } plays another course (The Wilds for Jan 2),
+// plan.hcps = { Ty: 2 } takes the real card's handicaps, plan.tb = ["split"] the setup's tie-breakers.
+const crs = (r: S): S => r.casual?.course ?? { name: "Whistling Straits", par: COURSE_PAR, idx: COURSE_IDX, tees: COURSE_TEES };
 type S = Record<string, any>;
 const SP: Record<string, [number, number]> = { Front: [1, 9], Back: [10, 18], "18": [1, 18], "Front 6": [1, 6], "Middle 6": [7, 12], "Back 6": [13, 18], "First 12": [1, 12] };   // Jan 1: First 12, practice nights only (Ty: four men at Wolf, 12 holes, three wolf turns each). Not "Front": the booth reads that as nine
 const span = (r: S) => SP[r.casual.nine] ?? SP["18"];
@@ -23,7 +26,7 @@ export const lastHole = (r: S): number => span(r)[1];
 export const holesOf = (r: S) => { const [a, b] = span(r); return Array.from({ length: b - a + 1 }, (_, i) => a + i); };
 const rd = (x: number) => Math.round(Math.round(x * 1000) / 1000) + 0;
 const teeOf = (n: string) => (n === "Ty" ? "Tips" : "Long");
-const own = (r: S, men: Man[], n: string) => r.casual.gross ? 0 : rd((men.find((m) => m.name === n)?.index ?? 12) * holesOf(r).length / 18);
+const own = (r: S, men: Man[], n: string) => r.casual.gross ? 0 : r.casual.hcps?.[n] !== undefined ? Number(r.casual.hcps[n]) : rd((men.find((m) => m.name === n)?.index ?? 12) * holesOf(r).length / 18);
 const ALLOW: Record<number, number[]> = { 2: [0.35, 0.15], 3: [0.3, 0.2, 0.1], 4: [0.25, 0.2, 0.15, 0.1] };   // SCR_ALLOW_ in scramble.gs
 /** One ball a team: every man on it has the team's score. */
 export const oneBall = (r: S) => r.casual?.fmt === "scr" || r.casual?.fmt === "alt";
@@ -39,7 +42,7 @@ export function hcp(r: S, men: Man[], n: string): number {
 }
 /** Strokes on a hole: the course handicap over tonight's holes, hardest first. */
 export function strokes(r: S, men: Man[], n: string, hole: number): number {
-  const c = Math.max(0, hcp(r, men, n)), hs = holesOf(r).sort((a, b) => IDX[a - 1] - IDX[b - 1]), k = hs.length;
+  const c = Math.max(0, hcp(r, men, n)), IDX = crs(r).idx, hs = holesOf(r).sort((a, b) => IDX[a - 1] - IDX[b - 1]), k = hs.length;
   return Math.floor(c / k) + (hs.indexOf(hole) < c % k ? 1 : 0);
 }
 export const wants = (r: S, today: string) => !!(r.plan && r.plan.day === today);
@@ -48,6 +51,8 @@ export function startCasual(r: S) {
   const p = r.plan, men: string[] = r.players.slice(), nine = SP[p.nine] ? p.nine : "18", c: S = { nine, day: p.day, low: Number(p.low) || 0, skins: Number(p.skins) || 0, skinLeft: p.skinLeft === "back" ? "back" : "split", lputt: Number(p.lputt) || 0, hputt: Number(p.hputt) || 0, team: 0, teams: [], game: "Min", h2h: null, over: nine === "18" ? p.over || {} : {}, fun: p.fun || {} };
   if (p.tees) c.tees = p.tees; if (p.hcp === "gross") c.gross = true;
   if (p.curse) c.curse = true;
+  if (p.course?.name && p.course.par?.length === 18 && p.course.idx?.length === 18 && p.course.tees?.length) c.course = p.course;
+  if (p.hcps) c.hcps = p.hcps; if (Array.isArray(p.tb)) c.tb = p.tb;
   if (Array.isArray(p.six) && p.six.length === 4 && new Set(p.six).size === 4 && men.length === 4 && p.six.every((n: string) => men.includes(n)) && nine === "18") { c.six = p.six.slice(); c.team = Number(p.team) || 0; if (GAME[p.game]) c.game = p.game; }
   if (p.fmt === "tri") c.tri = true;   // Dec 27: triples, r.players are the men, see tri.ts
   if (p.h2h && !c.tri && !["scr", "alt", "sha"].includes(p.fmt)) {
@@ -94,6 +99,7 @@ const pts = (net: number, par: number) => Math.max(0, Math.min(5, 2 - (net - par
 /** Everything the booth and the TEST app read. kind: "data" or "garbage" (off tonight). */
 export function casual(r: S, men: Man[], today: string, kind: string): S {
   if (kind === "garbage") return { ok: true, garbage: { on: false, rev: 1 } };
+  const { name: COURSE, par: PAR, idx: IDX, tees: TEES } = crs(r) as { name: string; par: number[]; idx: number[]; tees: [string, string, number[]][] };
   const C = r.casual, hs = holesOf(r), all: string[] = r.players, hole = (n: string, h: number) => r.lg?.[n]?.[h] ?? null;
   const net = (n: string, h: number): number | null => { const x = hole(n, h); return x ? x.g - strokes(r, men, n, h) : null; };
   const played = (n: string) => hs.filter((h) => hole(n, h)), thru = (n: string) => { const k = played(n).length; return k >= hs.length ? "F" : k ? "Thru " + k : ""; };
@@ -111,15 +117,15 @@ export function casual(r: S, men: Man[], today: string, kind: string): S {
     return me === "" ? { name: n, total: null, result: "", place: 0 } : { name: n, total: m, result: o.some((x) => x < m) ? "lose" : o.includes(m) ? "tie" : "win", place: o.filter((x) => x < m).length + 1 }; }).sort((x, y) => (x.total ?? 1e9) - (y.total ?? 1e9)); };
   const ghost = !G ? null : G.spin ? { ...G, spin: { ...G.spin, odds: odds() } } : G;
   const day = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
-  const title = day + ", Whistling Straits" + (C.nine === "18" ? "" : " " + C.nine + (/\d$/.test(C.nine) ? "" : " 9"));
+  const title = day + ", " + COURSE + (C.nine === "18" ? "" : " " + C.nine + (/\d$/.test(C.nine) ? "" : " 9"));
   return { ok: true, data: {
     title, roundType: "Casual", live: true, prom: false, lg: null, matches: [], nightH2h: true, nightSkins: true, nightWolf: true, sixHoles: true, cards, field, cursed: { on: !!C.curse }, ctp: { on: false, rev: 0 },
     night: { night: title, fmt: C.fmt ?? (C.tri ? "tri" : C.ass ? "mix" : "own"), ...(C.tri || ((C.fmt === "scr" || C.fmt === "alt") && !C.gross) ? { thc: C.teams.map((t: string[]) => hcp(r, men, t[0])) } : {}), ...(C.ass ? { mix: ASS_MIX, sha: C.ass.sha } : {}), hcp: C.gross ? "gross" : "net", allow: C.gross ? 0 : C.allow ?? 1, sides: C.six ? "six" : C.teams.length ? "fixed" : "none", ...(C.six ? { six: C.six } : {}), game: C.teams.length || C.six ? C.game : "", count: "net", pots: { team: C.team, low: C.low, skins: C.skins ?? 0, wolf: C.wolf?.amt ?? 0, lputt: C.lputt, hputt: C.hputt ?? 0 },
-      ...(C.skins || C.fun?.skins ? { skinLeft: C.skinLeft } : {}), ...(C.wolf ? { wolf: C.wolf.order, wolfPicks: C.wolf.picks } : {}), tie: { team: "tb", low: "split" }, tb: ["putts", "split"], teams: C.teams, over: C.over ?? {}, fun: C.fun ?? {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}), ...(ghost ? { ghost } : {}) },
+      ...(C.skins || C.fun?.skins ? { skinLeft: C.skinLeft } : {}), ...(C.wolf ? { wolf: C.wolf.order, wolfPicks: C.wolf.picks } : {}), tie: { team: "tb", low: "split" }, tb: C.tb ?? ["putts", "split"], teams: C.teams, over: C.over ?? {}, fun: C.fun ?? {}, by: "Ty", at: "", ...(C.h2h ? { h2h: C.h2h } : {}), ...(ghost ? { ghost } : {}) },
     teams: teams.map((t) => ({ team: t.team, score: t.score, game: C.game, players: t.names.join(", "), members: t.names.map((n) => ({ name: n, thru: thru(n) })) })), teamGame: C.six ? { scoring: "Net", game: C.game, desc: "" } : C.ass ? { scoring: "Net", game: "", desc: "" } : C.teams.length ? { scoring: "Net", game: C.game, desc: DESC[C.game] ?? "" } : {},
     teamDetail: !C.teams.length || C.ass ? null : { game: C.game, scoring: "Net", counted: "Total", desc: "", minPlayers: least, lowWins: true, holes: hs.map((h, i) => ({ col: i + 4, hole: h, par: String(PAR[h - 1]), counted: true })),
       teams: teams.map((t) => ({ name: t.team, players: t.names.map((n) => ({ name: n, scores: hs.map((h) => { const v = net(n, h); return v === null ? "" : String(v); }) })), team: t.by, birdie: hs.map(() => false), total: t.score, eligible: t.ok })) },
-    teeTimes: { night: today, label: "", type: "Casual", course: "Whistling Straits", state: "open", times: {}, confirmed: null, casual: true, guests: [] },
-    teeInfo: { course: "Whistling Straits", nine: C.nine === "18" ? "" : C.nine, tees: TEES.map(([tee, color, y]) => ({ tee, color, yards: hs.reduce((a, h) => a + y[h - 1], 0), total: y.reduce((a, b) => a + b, 0), holes: y })) },
+    teeTimes: { night: today, label: "", type: "Casual", course: COURSE, state: "open", times: {}, confirmed: null, casual: true, guests: [] },
+    teeInfo: { course: COURSE, nine: C.nine === "18" ? "" : C.nine, tees: TEES.map(([tee, color, y]) => ({ tee, color, yards: hs.reduce((a, h) => a + y[h - 1], 0), total: y.reduce((a, b) => a + b, 0), holes: y })) },
     putts: { mode: "Low", night: "", tonight: false, carry: 0, lastWin: null, next: "", players: all.length, pot: 0 }, garbage: { on: false, rev: 1 }, agentStats: { players: [], longest: 0 } } };
 }
