@@ -6,7 +6,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // Needs the GSPro agent key, checked against its hash in app_config. dry: true answers what would change and changes nothing.
 //
 // The course for closest to the pin, from Ty's phone to the 3090 (Jan 1, 2027; courses.sql):
-//   app, an admin's sign-in token:  send { course_id, tee, holes }, state, off
+//   app, an admin's sign-in token:  send { course_id, tee, holes }, state, off; hide { course_id, hidden } (Jan 2: a course Ty never wants in the finder, or back again)
 //   3090, the agent key:            take (the waiting pick, once, and only in its first 3 minutes), say { id, state, note }
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const AS_URL = "https://script.google.com/macros/s/AKfycbxEt_gBNSohywQFft5jS1Cszm7Axd-9D7fzy0UXoY5v7gHxddkL_MslGOpaqpxlUrCF/exec";
@@ -47,6 +47,11 @@ async function phone(route: string, b: any) {
   const who = await adminName(String(b.token ?? ""));
   if (!who) return out({ ok: false, code: "auth", error: "Sign in again." }, 401);
   if (route === "state") return await latest();
+  if (route === "hide") {
+    if (typeof b.hidden !== "boolean") return out({ ok: false, error: "bad request" }, 400);
+    const { data, error } = await db.from("par3_courses").update({ hidden: b.hidden }).eq("id", Number(b.course_id) || 0).select("id");
+    return error ? out({ ok: false, error: "Couldn't save. Try again." }, 500) : data.length ? out({ ok: true }) : out({ ok: false, error: "That course isn't in the list." }, 400);
+  }
   let row: any = null;
   if (route === "send") {
     const { data: c } = await db.from("par3_courses").select("id,name,tees").eq("id", Number(b.course_id) || 0).maybeSingle();
@@ -80,7 +85,7 @@ Deno.serve(async (req) => {
   let b: any;
   try { b = await req.json(); } catch { return out({ ok: false, error: "bad request" }, 400); }
   const route = new URL(req.url).pathname.split("/").pop() ?? "";
-  if (["send", "state", "off"].includes(route)) return await phone(route, b ?? {});
+  if (["send", "state", "off", "hide"].includes(route)) return await phone(route, b ?? {});
   if (["take", "say"].includes(route)) return await sim(route, b ?? {});
   if (!(await boothOk(String(b?.key ?? "")))) return out({ ok: false, error: "wrong key" }, 401);
   // The sim has about 80 courses: a handful means the PC couldn't read its list, and that must not wipe the labels

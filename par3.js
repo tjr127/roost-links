@@ -5,6 +5,8 @@
  *   the last copy is kept on the phone.
  * - The course picked stays on this phone (localStorage roostCtpCourse) until Ty taps "Open it on the sim": then it goes to the sim PC
  *   through the Supabase function "courses" (Ty's sign-in), which opens it in GSPro; the card says how far it is.
+ * - "Never show this course again" (Ty, Jan 2, 2027) hides a course on every phone: par3_courses.hidden, set through the function "courses".
+ *   "Hidden courses" under the list brings one back.
  * - ctp.js draws the admin page and asks p3Card() for the card; while the finder is open (p3Open) it leaves the page alone.
  */
 (function () {
@@ -12,7 +14,7 @@
   var LS = 'roostPar3', LSC = 'roostCtpCourse', PAGE = 8;
   var FN = SUPA + '/functions/v1/courses/', S = null, sending = false, sayErr = '', asked = 0, asking = false;   // S: what the sim is doing with the pick
   var L = null, C = null, at = 0, busy = false, failed = false;
-  var view = '', lo = 50, hi = 125, only = false, limit = PAGE, cur = null, tee = 0, off = {}, from = 'find';
+  var view = '', lo = 50, hi = 125, only = false, limit = PAGE, cur = null, tee = 0, off = {}, from = 'find', hid = null, hiding = false, hidErr = '';   // hid: the course just hidden, for Undo
   try { L = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (x) {}
   try { C = JSON.parse(localStorage.getItem(LSC) || 'null'); } catch (x) {}
   function keep(k, v) { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (x) {} }
@@ -26,7 +28,7 @@
     if (busy || (L && Date.now() - at < 600000)) return;
     busy = true; failed = false;
     var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
-    fetch(SUPA + '/rest/v1/par3_courses?select=id,name,place,tees,note,on_sim&putting=is.false&order=id', { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+    fetch(SUPA + '/rest/v1/par3_courses?select=id,name,place,tees,note,on_sim,hidden&putting=is.false&order=id', { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('courses ' + r.status); return r.json(); })
       .then(function (a) { if (!a.length) throw new Error('no courses'); L = a; at = Date.now(); keep(LS, L); }, function (x) { failed = true; console.error(x); })
       .catch(function (x) { failed = true; console.error(x); })
@@ -46,10 +48,11 @@
   }
   function simKnown() { return (L || []).some(function (d) { return d.on_sim != null; }); }   // only once the sim's own list has been read
   function find() {
-    return (L || []).map(best).filter(function (r) { return r && (!only || r.d.on_sim); })
+    return (L || []).filter(function (d) { return !d.hidden; }).map(best).filter(function (r) { return r && (!only || r.d.on_sim); })
       .sort(function (a, b) { return b.s - a.s || b.k - a.k || a.d.name.localeCompare(b.d.name); });
   }
   function picked() { return cur.tees[tee][1].map(function (y, i) { return [i + 1, y]; }).filter(function (h) { return !off[h[0]]; }); }
+  function hidden() { return (L || []).filter(function (d) { return d.hidden; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
   function setCourse(d, i) { cur = d; tee = i; off = {}; d.tees[i][1].forEach(function (y, k) { if (!ok(y)) off[k + 1] = true; }); }
 
   // ---------- drawing ----------
@@ -58,12 +61,27 @@
   function resHtml() {
     if (!L) return '<div class="card ctp-card"><div class="empty">' + (failed ? 'Couldn\'t load the courses.' : 'Loading the courses…') + '</div>' + (failed ? '<button type="button" class="en-save p3-q" data-p3="again">Try again</button>' : '') + '</div>';
     var a = find(), sim = simKnown();
-    return '<h2 role="status">' + many(a.length, 'course') + '</h2><div class="card ctp-card">' + (a.slice(0, limit).map(function (r) {
+    return (hid ? '<div class="card ctp-card p3-hid"><div class="ctp-sub" role="status">' + e(hid.name) + ' won\'t show up again.</div>' + bad() + '<button type="button" class="ctp-b" data-p3="unhide" data-v="' + hid.id + '"' + (hiding ? ' disabled' : '') + '>Undo</button></div>' : '') +
+      '<h2 role="status">' + many(a.length, 'course') + '</h2><div class="card ctp-card">' + (a.slice(0, limit).map(function (r) {
       return '<button type="button" class="p3-row" data-p3="course" data-v="' + r.d.id + '" data-i="' + r.i + '"><span><b>' + e(r.d.name) + '</b><small>' + e(tn(r.d.tees[r.i][0])) + ' tees</small>' +
         (sim && r.d.on_sim != null ? '<small' + (r.d.on_sim ? ' class="p3-sim"' : '') + '>' + (r.d.on_sim ? 'On the sim' : 'Needs a download') + '</small>' : '') +
         '</span><em>' + r.k + ' of ' + r.d.tees[r.i][1].length + '<small>holes fit</small></em></button>';
     }).join('') || '<div class="empty">Nothing fits. Try a wider range.</div>') + '</div>' +
-      (a.length > limit ? '<button type="button" class="en-save p3-q" data-p3="more">Show more</button>' : '');
+      (a.length > limit ? '<button type="button" class="en-save p3-q" data-p3="more">Show more</button>' : '') +
+      (hidden().length ? '<button type="button" class="ctp-b p3-hb" data-p3="hidden">Hidden courses (' + hidden().length + ')</button>' : '');
+  }
+  function bad() { return hidErr ? '<div class="ctp-sub p3-say bad" role="status">' + e(hidErr) + '</div>' : ''; }
+  function hiddenHtml() {
+    return top('Hidden courses') + '<div class="ctp-sub p3-sub">These never show up in Find a course.</div>' + bad() + '<div class="card ctp-card">' + (hidden().map(function (d) {
+      return '<div class="p3-row"><span><b>' + e(d.name) + '</b><small>' + e(d.place) + '</small></span><button type="button" class="ctp-b" data-p3="unhide" data-v="' + d.id + '" aria-label="Bring back ' + e(d.name) + '"' + (hiding ? ' disabled' : '') + '>Bring back</button></div>';
+    }).join('') || '<div class="empty">No hidden courses.</div>') + '</div>';
+  }
+  function setHidden(d, v) {   // saved first, then shown
+    if (hiding) return; hiding = true; hidErr = ''; draw();
+    call('hide', { course_id: d.id, hidden: v }, true).then(function () {
+      (L || []).forEach(function (c) { if (c.id === d.id) c.hidden = v; }); keep(LS, L); at = 0;
+      hid = v ? d : null; hiding = false; if (v) { limit = PAGE; load(); go('find'); } else draw();
+    }, function (x) { console.error(x); hiding = false; hidErr = x.name === 'AbortError' || x instanceof TypeError ? 'Couldn\'t reach the server. Try again.' : x.message; draw(); });
   }
   function simHtml() { return simKnown() ? '<button type="button" class="pk-chip p3-only' + (only ? ' on' : '') + '" aria-pressed="' + only + '" data-p3="only"><span>Only courses already on the sim</span></button>' : ''; }
   function results() {   // the list (and the sim button, which waits for the list); the boxes being typed in stay as they are
@@ -87,22 +105,23 @@
         var n = i + 1;
         return '<button type="button" class="' + (off[n] ? '' : 'on') + '" aria-pressed="' + !off[n] + '" aria-label="Hole ' + n + ', ' + v + ' yards" data-p3="hole" data-v="' + n + '"><small>' + n + '</small>' + v + '</button>';
       }).join('') + '</div><div class="pk-count"><b>' + u.length + '</b> ' + (u.length === 1 ? 'hole' : 'holes') + ' picked. Tap to add or drop one.</div></div>' +
-      '<div class="pin-bar"><button type="button" class="en-save" data-p3="use"' + (u.length ? '' : ' disabled') + '>Use this course</button><div class="pin-hint">' + (u.length ? 'Next you can open it on the sim from the ' + e(tn(cur.tees[tee][0])) + ' tees.' : 'Pick at least one hole.') + '</div></div>';
+      '<div class="pin-bar"><button type="button" class="en-save" data-p3="use"' + (u.length ? '' : ' disabled') + '>Use this course</button><div class="pin-hint">' + (u.length ? 'Next you can open it on the sim from the ' + e(tn(cur.tees[tee][0])) + ' tees.' : 'Pick at least one hole.') + '</div></div>' +
+      bad() + '<button type="button" class="ctp-b p3-hb" data-p3="hide"' + (hiding ? ' disabled' : '') + '>' + (hiding ? 'Hiding it…' : 'Never show this course again') + '</button>';
   }
   function draw() {
     var b = box(); if (!b) return;
     var a = document.activeElement, k = a && b.contains(a) && a.getAttribute('data-p3') ? '[data-p3="' + a.getAttribute('data-p3') + '"]' + (a.getAttribute('data-v') ? '[data-v="' + a.getAttribute('data-v') + '"]' : '') : '';
-    b.innerHTML = view === 'find' ? findHtml() : courseHtml();
+    b.innerHTML = view === 'find' ? findHtml() : view === 'hidden' ? hiddenHtml() : courseHtml();
     var f = k && b.querySelector(k); if (f) f.focus({ preventScroll: true });
   }
-  function go(v) { view = v; if (v) draw(); else ctpDraw(); window.scrollTo(0, 0); }
+  function go(v) { view = v; if (v !== 'find') hid = null; hidErr = ''; if (v) draw(); else ctpDraw(); window.scrollTo(0, 0); }
 
   // ---------- the sim ----------
-  function call(what, b) {
+  function call(what, b, quiet) {   // quiet: the answer isn't about the pick
     var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
     b.token = (RL.user() || {}).token || '';
     return fetch(FN + what, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: ctl ? ctl.signal : undefined })
-      .then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); if (!j.ok) throw new Error(j.error || 'no'); S = j; return j; }, function (x) { clearTimeout(t); throw x; });
+      .then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); if (!j.ok) throw new Error(j.error || 'no'); if (!quiet) S = j; return j; }, function (x) { clearTimeout(t); throw x; });
   }
   function mine() {   // is what the sim has the pick on this card?
     var p = S && S.pick; return p && C && p.course_id === C.course.id && p.tee === C.tee && p.holes.join() === C.holes.map(function (h) { return h[0]; }).join() ? p : null;
@@ -115,7 +134,7 @@
     else if (q && !p) { say = 'The sim is busy opening ' + q.name + '.'; off = q.state === 'opening'; }
     else if (p && p.state === 'sent') { say = 'Sent. Waiting for the golf PC…'; off = true; }
     else if (p && p.state === 'opening') { say = p.note || 'The golf PC is opening it…'; off = true; }
-    else if (p && p.state === 'ready') { say = p.note || 'It\'s open. Start the game below.'; cls = ' ok'; btn = 'Open it again'; }
+    else if (p && p.state === 'ready') { say = p.note || 'It\'s open.'; cls = ' ok'; btn = 'Open it again'; }
     else if (p && p.state === 'failed') { say = p.note || 'That didn\'t work.'; cls = ' bad'; btn = 'Try again'; }
     else if (S && !S.sim) say = 'The golf PC isn\'t answering right now. Is it on?';
     return '<button type="button" class="en-save p3-q" data-p3="sim"' + (off ? ' disabled' : '') + '>' + btn + '</button>' +
@@ -132,6 +151,8 @@
 
   // ---------- what ctp.js uses ----------
   window.p3Open = function () { return !!view; };
+  window.p3Plan = function () { return C ? { c: C.name, t: C.tee, h: C.holes } : null; };   // goes along with the game, so everybody can pick the next hole
+  window.p3Find = function () { if (!admin()) return; limit = PAGE; load(); go('find'); };
   window.p3Close = function () { view = ''; };
   window.p3Card = function () {
     if (!C) return '<h2>Course</h2><div class="card ctp-card"><div class="ctp-sub p3-lead">Optional. Find a par 3 course with holes at the distance you want.</div><button type="button" class="en-save p3-q" data-p3="open">Find a course</button></div>';
@@ -147,7 +168,10 @@
     var k = b.getAttribute('data-p3'), v = b.getAttribute('data-v');
     if (k === 'open') { limit = PAGE; load(); go('find'); return; }
     if (k === 'again') { load(); results(); return; }
-    if (k === 'back') { go(view === 'course' && from === 'find' ? 'find' : ''); return; }
+    if (k === 'back') { go(view === 'hidden' || (view === 'course' && from === 'find') ? 'find' : ''); return; }
+    if (k === 'hidden') { go('hidden'); return; }
+    if (k === 'hide') { setHidden(cur, true); return; }
+    if (k === 'unhide') { var u = hidden().filter(function (c) { return String(c.id) === v; })[0]; if (u) setHidden(u, false); return; }
     if (k === 'range') { lo = +v.split(',')[0]; hi = +v.split(',')[1]; limit = PAGE; draw(); return; }
     if (k === 'only') { only = !only; limit = PAGE; draw(); return; }
     if (k === 'more') { limit += 20; results(); return; }
@@ -155,10 +179,12 @@
     if (k === 'tee') { setCourse(cur, +v); draw(); return; }
     if (k === 'hole') { off[v] = !off[v]; draw(); return; }
     if (k === 'use') { C = { course: cur, tee: cur.tees[tee][0], holes: picked(), lo: lo, hi: hi }; C.name = cur.name; keep(LSC, C); sayErr = ''; go(''); return; }
-    if (k === 'clear') { C = null; keep(LSC, null); ctpDraw(); return; }
+    if (k === 'clear') { C = null; keep(LSC, null); if (window.ctpCourse) ctpCourse(); ctpDraw(); return; }
     if (k === 'sim' || k === 'off') {
       if (sending) return;
+      if (k === 'sim' && window.ctpBusy && ctpBusy()) { sayErr = 'Finish this hole first, then open the new course.'; paint(); return; }
       sending = k === 'sim'; sayErr = ''; paint();
+      if (sending && window.ctpCourse) ctpCourse();   // a game that's already on gets the new course too
       call(k === 'sim' ? 'send' : 'off', k === 'sim' ? { course_id: C.course.id, tee: C.tee, holes: C.holes.map(function (h) { return h[0]; }) } : {})
         .catch(function (x) { console.error(x); sayErr = x.name === 'AbortError' || x instanceof TypeError ? 'Couldn\'t reach the server. Try again.' : x.message; })
         .then(function () { sending = false; asked = Date.now(); paint(); });

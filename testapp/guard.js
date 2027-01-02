@@ -88,28 +88,31 @@
   function pinGame() { try { return JSON.parse(ls('roostTestCtp') || 'null'); } catch (x) { return null; } }
   function pinView() { var g = pinGame(); return g ? ctpViewOf_(g.st) : { on: false, rev: 0 }; }
   function pinBrief() { var g = pinGame(); return g ? { on: g.st.on, rev: g.st.rev, ended: g.st.ended || 0 } : { on: false, rev: 0, ended: 0 }; }
-  function pinPost(b) {
+  function pinPost(b, boss) {
     var g = pinGame() || { st: null, undo: [] }, me = {}, raw = JSON.stringify(g.st), rev = ((g.st || {}).rev || 0) + 1, out; try { me = JSON.parse(ls('roostAuth') || '{}') || {}; } catch (x) {}
     try {
       if (b.op === 'undo') { if (!g.undo.length) throw new Error('Nothing to undo.'); var was = g.st; g.st = JSON.parse(g.undo.shift()); g.st.paid = was.paid || []; }
-      else { out = ctpApply_(g.st, b, !!me.admin, Date.now(), Math.random, me.name || ''); if (b.op === 'start') g.undo = []; else if (!out.keep) g.undo = [out.pre || raw].concat(g.undo).slice(0, 3); g.st = out.st; }
+      else { out = ctpApply_(g.st, b, !!me.admin || !!boss, Date.now(), Math.random, me.name || ''); if (b.op === 'start') g.undo = []; else if (!out.keep) g.undo = [out.pre || raw].concat(g.undo).slice(0, 3); g.st = out.st; }
     } catch (x) { return { ok: false, error: x.message }; }
     g.st.rev = rev; ls('roostTestCtp', JSON.stringify(g)); mark(); return { ok: true, ctp: ctpViewOf_(g.st) };
   }
   function pinHole() {   // everybody hits, nobody challenges, the leader takes the pot
+    var g0 = pinGame(); if (g0.st.pick && !g0.st.pick.by) { g0.st.pick.until = 0; ls('roostTestCtp', JSON.stringify(g0)); }   // nobody picked: on to the next hole in order
     for (var i = 0, n = pinGame().st.n; i < 40; i++) {
       var s = pinGame().st, ch = s.ch; if (!s.on || s.n !== n) return;
-      if (ch && ch.phase === 'offer') pinPost({ op: 'answer', all: true }); else if (ch && ch.phase === 'lead') pinPost({ op: 'leadopt', amount: 0 });
-      else pinPost({ op: 'shot', green: Math.random() < .5, ft: 3 + Math.floor(Math.random() * 400) / 12 });
+      if (ch && ch.phase === 'offer') pinPost({ op: 'answer', all: true }, 1); else if (ch && ch.phase === 'lead') pinPost({ op: 'leadopt', amount: 0 }, 1);
+      else pinPost({ op: 'shot', green: Math.random() < .5, ft: 3 + Math.floor(Math.random() * 400) / 12 }, 1);
     }
   }
 
   // ---- Admin pages: answers made up on this phone, forgotten on reload ----
   var pick = { tv: 'auto', mode: 'watch' }, simPick = null;
+  function hides() { try { return JSON.parse(ls('roostTestHidden') || '{}') || {}; } catch (x) { return {}; } }
   function sample(path, init) {
     var b = {}; try { b = JSON.parse(init.body) || {}; } catch (x) {}
     if (path.indexOf('signin/') === 0) return pinAnswer(path.slice(7), b);
     // Jan 1: closest to the pin's course. Nothing goes to the golf PC from TEST: the steps are played through here
+    if (path === 'courses/hide') { var hm = hides(); hm[b.course_id] = !!b.hidden; ls('roostTestHidden', JSON.stringify(hm)); return { ok: true }; }   // hidden on this phone only
     if (path.indexOf('courses/') === 0) {
       if (path === 'courses/send') simPick = { t: Date.now(), p: { id: 1, course_id: b.course_id, tee: b.tee, holes: b.holes } };
       if (path === 'courses/off') simPick = null;
@@ -163,7 +166,9 @@
         if (READS[api]) return real(input, init);
       }
       if (url.href.indexOf(SUPA + 'rest/v1/app_config?key=eq.hio_fund&') === 0) return real(input, init);
-      if (url.href.indexOf(SUPA + 'rest/v1/par3_courses?select=') === 0) return real(input, init);   // the par 3 course list, read only
+      if (url.href.indexOf(SUPA + 'rest/v1/par3_courses?select=') === 0) return real(url.href.replace(',hidden', ''), init).then(function (r) {   // the par 3 course list, read only, with this phone's own hidden ones
+        return !r.ok ? r : r.json().then(function (a) { var hm = hides(); a.forEach(function (d) { d.hidden = !!hm[d.id]; }); return new Response(JSON.stringify(a), { status: 200, headers: { 'Content-Type': 'application/json' } }); });
+      });
       if (url.href.indexOf(SUPA + 'functions/v1/signin/players') === 0) return getBase().then(function (d) {
         return reply({ ok: true, players: ((d.entry && d.entry.players) || []).map(function (p) { return { name: p.name, guest: !!p.guest, hasPin: true, long: p.name === 'Ty' }; }) });
       });

@@ -10,6 +10,8 @@
 //   was forfeited before), a player removed after hitting is locked in: keeps that shot and dollar, drops out next hole.
 // - Settle up (Ty, Jan 1, 2027): a man who leaves sees who he owes, or who owes him, and how much; ending the game shows it for everybody.
 //   A leaver's money stays in a pot nobody has won yet. See ctpSettle_ below.
+// - Next hole (Ty, Jan 2, 2027): with a course picked, a win puts the holes not played yet on the bar TV and the phones. The winner picks by
+//   tradition, anybody may tap it; nobody in 30 seconds = the next hole in order. See ctpNext_ below.
 // State: Script Property CTP_STATE (JSON), with CTP_UNDO0..2 holding the last three states for Undo.
 // Each finished hole is also written to the "CTP Log" tab.
 // Wiring (Web.gs):
@@ -36,13 +38,45 @@ var CTP_KEY_ = 'CTP_STATE', CTP_UNDO_N_ = 3, CTP_HIST_ = 12, CTP_LOG_TAB_ = 'CTP
 //   bestFt, fixed (1 or 2 for the leader's flat challenge, else absent), hist [{k, cost, shots, free, fixed}] }
 //   phase 'lead' = waiting for the leader's choice (take the pot / $1 / $2).
 
-function ctpNew_(players, now, rnd) {
+function ctpNew_(players, now, rnd, plan) {
   var st = { v: 2, on: true, id: String(now), started: now, rev: 0, n: 0, players: [], order: [], hole: null, pot: 0,
     wins: {}, lastWin: {}, seq: 0, money: {}, out: [], last: null, hist: [], need: '', ch: null, potIn: {}, owe: {}, held: {}, gone: [], paid: [] };
   players.forEach(function (p) { if (st.players.indexOf(p) < 0) { st.players.push(p); st.money[p] = 0; } });
   if (st.players.length < 2) throw new Error('Pick at least two players.');
   ctpStartHole_(st, ctpShuffle_(st.players.slice(), rnd), now);
+  ctpPlan_(st, plan);
   return st;
+}
+
+// ---------- the course and its next hole ----------
+// st.plan = { c: course, t: tees, h: [[hole, yards], ...] } or absent (no course picked: everything works as before). st.at = the course's hole being played.
+// st.done = holes of the course somebody has won. st.pick = { until, w (winner), from (hole just won), by (who tapped, '' = nobody yet) }, gone at the first shot.
+// While nobody has picked, st.at already holds the next hole in order, so running out of time needs no change.
+var CTP_PICK_MS_ = 30000;
+function ctpPlan_(st, plan) {
+  var h = ((plan && plan.h) || []).map(function (x) { return [Number(x[0]), Number(x[1]) || 0]; }).filter(function (x, i, a) { return x[0] >= 1 && x[0] <= 18 && x[0] % 1 === 0 && a.map(function (y) { return y[0]; }).indexOf(x[0]) === i; });
+  delete st.pick; st.done = [];
+  if (!h.length) { delete st.plan; delete st.at; return; }
+  st.plan = { c: String(plan.c || '').slice(0, 80), t: String(plan.t || '').slice(0, 20), h: h };
+  st.at = h[0][0];
+}
+function ctpLeft_(st) { return st.plan.h.map(function (x) { return x[0]; }).filter(function (n) { return st.done.indexOf(n) < 0; }); }
+/** A hole was won: on to the next one, picked by the men when there's something to pick. */
+function ctpNext_(st, w, now) {
+  if (!st.plan) return;
+  var from = st.at, all = st.plan.h.map(function (x) { return x[0]; }), left;
+  if (st.done.indexOf(from) < 0) st.done.push(from);
+  left = ctpLeft_(st);
+  if (!left.length) { st.done = []; left = all; }   // all played: every hole is back
+  for (var i = 1; i <= all.length; i++) { var n = all[(all.indexOf(from) + i) % all.length]; if (left.indexOf(n) >= 0) { st.at = n; break; } }
+  if (left.length > 1) st.pick = { until: now + CTP_PICK_MS_, w: w, from: from, by: '' }; else delete st.pick;
+}
+function ctpPick_(st, b, now, who) {
+  var h = Number(b.hole), p = st.pick;
+  if (!p || (st.hole && st.hole.shots.length)) throw new Error('Somebody has hit already, so this hole stays.');
+  if (ctpLeft_(st).indexOf(h) < 0) throw new Error('That hole isn\'t one of the holes left.');
+  if (p.by && !b.change) { if (h === st.at) return; throw new Error(p.by + ' was first and picked hole ' + st.at + '.'); }
+  st.at = h; p.by = who || 'Ty';
 }
 
 function ctpShuffle_(a, rnd) {
@@ -230,6 +264,7 @@ function ctpWin_(st, res, w, ft, now, rnd) {
   st.pot = 0; st.potIn = {};
   st.seq++; st.wins[w] = (st.wins[w] || 0) + 1; st.lastWin[w] = st.seq;
   ctpFinish_(st, res, ctpOrderAfterWin_(st, w, rnd), now);
+  ctpNext_(st, w, now);
 }
 function ctpFinish_(st, res, next, now) {
   if (res.pot == null) res.pot = st.pot;
@@ -339,11 +374,13 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
   if (op === 'start') {
     if (!isAdmin) throw new Error('Only Ty can start CTP.');
     if (st && st.on) throw new Error('CTP is already running. End it first.');
-    return { st: ctpNew_([].concat(b.players || []).map(String), now, rnd), res: null };
+    return { st: ctpNew_([].concat(b.players || []).map(String), now, rnd, b.plan), res: null };
   }
   if (st && (op === 'paid' || op === 'unpaid')) { ctpMark_(st, b, isAdmin, now, who); return { st: st, res: null, keep: true }; }
   if (!st || !st.on) throw new Error('CTP isn\'t running.');
   if (st.ch === undefined) st.ch = null;
+  if (op === 'pick') { ctpPick_(st, b, now, who); return { st: st, res: null, keep: true }; }
+  if (op === 'plan') { if (!isAdmin) throw new Error('Only Ty can change the course.'); if (b.plan && ((st.hole && st.hole.shots.length) || st.ch)) throw new Error('Finish this hole first, then change the course.'); ctpPlan_(st, b.plan); return { st: st, res: null, keep: true }; }
   var name = b.name == null ? '' : String(b.name);
   if (op === 'answer') {
     // Challenge or decline: a player for himself, Ty for anyone, before the buy-ins are drawn.
@@ -398,6 +435,7 @@ function ctpApply_(st, b, isAdmin, now, rnd, who) {
       if (g === 1 && ft == null && b.over != null && !isNaN(Number(b.over))) shot.over = Number(b.over);   // farther than this (full panel)
       if (b.sp != null) shot.sp = Math.round(Number(b.sp) * 10) / 10;
       list.push(shot);
+      if (st.pick) { if (!st.pick.by && now < st.pick.until) st.at = st.pick.from; delete st.pick; }   // hit before anybody picked: the sim is still on the hole before
       if (act.kind === 'hole') st.hole.shots = list; else st.ch.shots = list;
       if (act.kind === 'challenge') st.ch.reveal = st.ch.order.slice();
     } else if (op === 'edit') {
@@ -477,6 +515,8 @@ function ctpViewOf_(st) {
   if (v.ch === undefined) v.ch = null;
   v.up = ctpUp_(st);
   v.settle = ctpSettle_(st); delete v.owe; delete v.held; delete v.paid;
+  if (v.plan) v.left = ctpLeft_(st);
+  if (v.pick) v.pick.ms = v.pick.by ? 0 : Math.max(0, v.pick.until - Date.now());   // time left, so nobody's clock has to be right
   v.leader = ctpLeader_(st);
   var a = ctpActive_(st);
   v.phase = a.kind;
@@ -518,7 +558,7 @@ function apiCtp0_(b) {
   var user = apiUser_(b.token), isAdmin = !!(user && user.admin);
   var isAgent = String(b.key || '') === AGENT_KEY_;
   if (b.op === 'state') return { ok: true, ctp: ctpView_() };
-  var isPlayer = !!(user && ['answer', 'leadopt', 'paid', 'unpaid'].indexOf(b.op) >= 0);
+  var isPlayer = !!(user && ['answer', 'leadopt', 'paid', 'unpaid', 'pick'].indexOf(b.op) >= 0);
   if (!isAdmin && !isAgent && !isPlayer) return { ok: false, code: user ? 'denied' : 'auth', error: user ? 'Only Ty can run CTP.' : 'Please sign in again.' };
   if (isAgent && !isAdmin && ['shot', 'reveal', 'peek'].indexOf(b.op) < 0) return { ok: false, error: 'The watcher can only report shots and reveal buy-ins.' };
   if (b.op === 'peek') {   // the watcher needs the real buy-ins for the host's reveal, before the app shows them

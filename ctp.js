@@ -15,6 +15,7 @@
   var pick = null;          // admin: players picked for a new game { name: true }
   var confirmEnd = false;
   var lastTab = '';
+  var nhSel = null, again = false, due = { k: 0, t: 0 };   // next hole: the one tapped, picking a different one, when the time is up on this phone's clock
 
   function e(s) { return esc(s); }
   function admin() { var a = window.RL && RL.user(); return !!(a && a.admin); }
@@ -40,7 +41,7 @@
   function take(c) {
     if (!c) return;
     var was = ctpOn();
-    st = c;
+    st = c; clock();
     if (c.rev !== rev || !document.getElementById('ctpbody').innerHTML) { rev = c.rev; draw(); }
     if (was !== ctpOn() && window.updateNav) updateNav();
   }
@@ -51,12 +52,44 @@
     body.action = 'ctp'; body.token = a.token;
     RL.post(body).then(function (j) {
       busy = false; msg = okMsg || ''; err = false;
-      if (j.ctp) { st = j.ctp; rev = j.ctp.rev; }
+      if (j.ctp) { st = j.ctp; rev = j.ctp.rev; clock(); }
       draw(); if (window.updateNav) updateNav();
     }, function (x) {
       busy = false; msg = x.message || 'That didn\'t save. Try again.'; err = true; draw();
     });
   }
+  // ---------- the next hole (Ty, Jan 2, 2027: the winner picks by tradition, anybody may tap it) ----------
+  function clock() {
+    var p = st && st.pick, k = p ? p.until : 0;
+    if (due.k !== k) { due = { k: k, t: p ? Date.now() + p.ms : 0 }; nhSel = null; again = false; if (p) { msg = ''; err = false; } }
+  }
+  function secs() { return Math.max(0, Math.ceil((due.t - Date.now()) / 1000)); }
+  function yds(h) { var x = st.plan.h.filter(function (y) { return y[0] === h; })[0]; return x ? x[1] : ''; }
+  function picking() { return !!(st && st.on && st.pick && !st.hole.shots.length && (again || (!st.pick.by && secs() > 0))); }
+  function pickHtml() {
+    var p = st.pick, mine = p.w === me();
+    var dist = (st.last && st.last.r === 'win') ? st.last.pot : 0;
+    return '<div class="card ctp-card ctp-head"><div class="ctp-row1"><span class="ctp-hole">' + (mine ? 'You won $' : e(p.w) + ' won $') + dist + '</span>' + (again ? '' : '<span class="ctp-pot" data-ctpsec>0:' + ('0' + secs()).slice(-2) + '</span>') + '</div>' +
+      '<div class="ctp-up">' + (mine ? 'Your pick' : e(p.w) + '\'s pick') + '</div><div class="ctp-sub">' + (mine ? 'Anybody can tap it for you.' : 'You can tap it for ' + e(p.w) + '.') + (again ? '' : ' No pick: hole ' + st.at + ', ' + yds(st.at) + ' yards.') + '</div>' +
+      '<div class="ctp-nh">' + st.left.map(function (h) { return '<button type="button" class="' + (nhSel === h ? 'on' : '') + '" aria-pressed="' + (nhSel === h) + '" data-ctp="nh" data-v="' + h + '"><small>Hole ' + h + '</small>' + yds(h) + ' yds</button>'; }).join('') + '</div>' +
+      '<button type="button" class="en-save ctp-go" data-ctp="nhgo"' + (nhSel && !busy ? '' : ' disabled') + '>' + (nhSel ? 'Go to hole ' + nhSel : 'Tap a hole') + '</button>' +
+      (again ? '<button type="button" class="ctp-b ctp-keep" data-ctp="nhkeep">Keep hole ' + st.at + '</button>' : '') + (msg ? '<div class="esw-msg' + (err ? ' err' : '') + '" role="status">' + e(msg) + '</div>' : '') +
+      (admin() && window.p3Find ? '<button type="button" class="ctp-b ctp-keep" data-ctp="newcourse">Change course</button>' : '') + '</div>';
+  }
+  function simLine() {   // what the sim is on
+    if (!st.plan) return '';
+    var p = st.pick && !st.hole.shots.length ? st.pick : null;
+    return '<div class="ctp-sub">On the sim: hole ' + st.at + ', ' + yds(st.at) + ' yards' + (p ? '. ' + (p.by ? (p.by === p.w ? e(p.by) + ' picked it.' : e(p.by) + ' tapped it for ' + e(p.w) + '.') : 'Nobody picked, so it\'s the next one in order.') : '') + '</div>' +
+      (p && me() ? '<button type="button" class="ctp-b ctp-keep" data-ctp="nhagain">Pick a different hole</button>' : '');
+  }
+  setInterval(function () {
+    var x = document.querySelector('[data-ctpsec]'); if (!x) return;
+    if (!picking()) { nhSel = null; draw(); return; }
+    var t = '0:' + ('0' + secs()).slice(-2); if (x.textContent !== t) x.textContent = t;
+  }, 250);
+  window.ctpBusy = function () { return !!(st && st.on && ((st.hole && st.hole.shots.length) || st.ch)); };   // somebody has hit: not the moment for another course
+  window.ctpCourse = function () { if (st && st.on && admin()) act({ op: 'plan', plan: window.p3Plan ? p3Plan() : null }); };
+
   function poll(want) {
     if (want && !timer) { fetchState(); timer = setInterval(function () { if (!document.hidden) fetchState(); }, 3000); }
     if (!want && timer) { clearInterval(timer); timer = null; }
@@ -175,7 +208,7 @@
     }
     var A = admin(), h = st.hole || { n: st.n, shots: [] };
     var up = st.up, first = st.order[0], picks = st.last && st.last.r === 'win' && st.last.w === first && !h.shots.length;
-    var html = '<div class="card ctp-card ctp-head"><div class="ctp-row1"><span class="ctp-hole">Hole ' + h.n + '</span><span class="ctp-pot">Pot $' + st.pot + '</span></div>';
+    var html = (picking() ? pickHtml() : '') + '<div class="card ctp-card ctp-head"><div class="ctp-row1"><span class="ctp-hole">Hole ' + h.n + '</span><span class="ctp-pot">Pot $' + st.pot + '</span></div>';
     var ch = st.ch;
     if (ch && ch.phase === 'lead') {
       html += '<div class="ctp-up chal"><small>No challengers</small>' + e(ch.leader) + '\'s call</div>' +
@@ -194,12 +227,13 @@
         '<div class="ctp-sub">' + e(up) + ' was beaten by ' + e(ch.best.join(' & ')) + ' at ' + ft(ch.bestFt) + '. One free shot to take it back.</div>';
     } else if (up) {
       html += '<div class="ctp-up"><small>Up now</small>' + e(up) + '</div>' +
-        (picks && up === first ? '<div class="ctp-sub">' + e(first) + ' won the last hole: picks the distance and hits first.</div>' : '') +
+        (picks && up === first ? '<div class="ctp-sub">' + e(first) + ' won the last hole' + (st.plan ? ' and hits first.' : ': picks the distance and hits first.') + '</div>' : '') +
         (st.next ? '<div class="ctp-sub">On deck: ' + e(st.next) + '</div>' : '');
     } else if (st.need === 'distance') html += '<div class="ctp-up wait">Waiting for a distance</div><div class="ctp-sub">More than one ball is on the green' + (A ? '. Enter the missing distance below.' : '. Ty is entering it.') + '</div>';
     else if (st.need === 'green') html += '<div class="ctp-up wait">Green or not?</div><div class="ctp-sub">A shot couldn\'t be read' + (A ? '. Mark it below.' : '. Ty is checking it.') + '</div>';
     else if (!ch) html += '<div class="ctp-up wait">Everyone has hit</div>' + (A ? '<button type="button" class="en-save ctp-go" data-ctp="resolve"' + (busy ? ' disabled' : '') + '>Decide this hole</button>' : '');
     if (st.leader && !(ch && (ch.phase === 'offer' || ch.phase === 'lead'))) html += '<div class="ctp-lead">Leader: <b>' + e(st.leader.tie.length ? st.leader.tie.join(' & ') + ' (tied)' : st.leader.p) + '</b> ' + ft(st.leader.ft) + '</div>';
+    if (!picking()) html += simLine();
     if (st.last) html += '<div class="ctp-last ' + st.last.r + '">' + resultLine(st.last) + '</div>';
     html += '</div>';
 
@@ -321,9 +355,14 @@
     if (k === 'end') { confirmEnd = true; draw(); return; }
     if (k === 'endno') { confirmEnd = false; draw(); return; }
     if (b.disabled) return;
+    if (k === 'nh') { nhSel = nhSel === +v ? null : +v; msg = ''; draw(); return; }
+    if (k === 'nhagain') { again = true; nhSel = null; msg = ''; draw(); return; }
+    if (k === 'newcourse') { if (window.showTab) showTab('adminctp'); if (window.p3Find) p3Find(); return; }
+    if (k === 'nhkeep') { again = false; nhSel = null; msg = ''; draw(); return; }
+    if (k === 'nhgo') { var ch2 = again, h2 = nhSel; again = false; act({ op: 'pick', hole: h2, change: ch2 }); return; }
     if (k === 'start') {
       var names = players().map(function (p) { return p.name; }).filter(function (n) { return pick && pick[n]; });
-      act({ op: 'start', players: names }, 'Started. Order is on the CTP tab.');
+      act({ op: 'start', players: names, plan: window.p3Plan ? p3Plan() : null }, 'Started. Order is on the CTP tab.');
       pick = null;
       return;
     }
